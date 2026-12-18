@@ -545,8 +545,8 @@ const ruRU: AppResource = {
       converted: 'Конвертирован',
     },
     stages: {
-      qualification: 'Квалификация',
-      proposal: 'Предложение',
+      inquiry: 'Квалификация',
+      sampling: 'Предложение',
       negotiation: 'Переговоры',
       won: 'Выиграна',
     },

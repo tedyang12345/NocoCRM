@@ -542,8 +542,8 @@ const viVN: AppResource = {
       converted: 'Đã chuyển đổi',
     },
     stages: {
-      qualification: 'Đánh giá',
-      proposal: 'Đề xuất',
+      inquiry: 'Đánh giá',
+      sampling: 'Đề xuất',
       negotiation: 'Đàm phán',
       won: 'Thắng',
     },

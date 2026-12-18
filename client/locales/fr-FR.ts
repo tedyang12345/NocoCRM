@@ -550,8 +550,8 @@ const frFR: AppResource = {
       converted: 'Converti',
     },
     stages: {
-      qualification: 'Qualification',
-      proposal: 'Proposition',
+      inquiry: 'Qualification',
+      sampling: 'Proposition',
       negotiation: 'Négociation',
       won: 'Gagnée',
     },

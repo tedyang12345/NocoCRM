@@ -1,0 +1,102 @@
+name: Trade CRM build
+
+# The foreign-trade CRM's own pipeline, run on every push to main and by
+# hand: it builds the packages (typecheck, `pnpm build`), then builds and
+# publishes the Docker image to GHCR from that build (DIST=prebuilt), so the
+# image holds exactly what was checked here.
+#
+#   docker pull ghcr.io/tedyang12345/nococrm:foreign-trade
+#
+# The image is private at first: make the package public on
+# https://github.com/tedyang12345?tab=packages or `docker login ghcr.io`
+# before pulling it on a server.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: trade-crm-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  IMAGE: ghcr.io/tedyang12345/nococrm
+
+jobs:
+  # The packages: dependencies installed, types checked, the client bundled
+  # and the server built for linux-x64 / Node 24, packed as dist.tar.gz.
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@c336a2788d9774dccfdeb4823a5058ccc9f07453 # v4.3.0; packageManager selects pnpm
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm build --target linux-x64 --node-version 24 --tar
+        env:
+          # The client build outgrows Node's default heap on the runner.
+          NODE_OPTIONS: --max-old-space-size=6144
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: storage/exports/dist.tar.gz
+          retention-days: 7
+          if-no-files-found: error
+
+  # The image: the dist built above, checked against the runtime's platform
+  # and published to GHCR (the Dockerfile's dist-prebuilt stage).
+  image:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: storage/exports
+      - name: Unpack the dist
+        run: |
+          tar -xzf storage/exports/dist.tar.gz -C .
+          test -d dist && test -f dist/package.json \
+            || { echo 'dist.tar.gz does not hold dist/ at its root' >&2; exit 1; }
+      - uses: docker/setup-buildx-action@e468171a9de216ec08956ac3ada2f0791b6bd435 # v3.5.0
+      - uses: docker/login-action@9780b0c442fbb1117ed29e0efdff1e18412f7567 # v3.3.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@263435318d21b8e681c14492fe198d362a7d2c83 # v6.5.0
+        with:
+          context: .
+          platforms: linux/amd64
+          push: true
+          build-args: |
+            DIST=prebuilt
+          tags: |
+            ${{ env.IMAGE }}:foreign-trade
+            ${{ env.IMAGE }}:sha-${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Summary
+        run: |
+          {
+            echo '### Trade CRM image published'
+            echo
+            echo '```'
+            echo "docker pull ${{ env.IMAGE }}:foreign-trade"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

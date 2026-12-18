@@ -13,6 +13,7 @@ import {
   Inbox,
   ListChecks,
   Mail,
+  NotebookPen,
   Radar,
   SquareCheckBig,
 } from 'lucide-react';
@@ -99,20 +100,27 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
     navigation: { title: 'crm.navigation.records' },
     children: [
       ...[
-        ['leads', Radar],
-        ['opportunities', Handshake],
-        ['companies', Building2],
-        ['contacts', UserRound],
-      ].map(([entity, icon]) => ({
+        ['leads', Radar, 'leads'],
+        ['opportunities', Handshake, 'opportunities'],
+        ['companies', Building2, 'companies'],
+        ['contacts', UserRound, 'contacts'],
+        // The follow-up records, a list of their own (the generic list
+        // page takes them: their table, filters and form come from the
+        // object's definition).
+        ['followUps', NotebookPen, 'follow-ups'],
+      ].map(([entity, icon, path]) => ({
         name: `crm-${String(entity)}`,
-        path: `/${String(entity)}`,
+        path: `/${String(path)}`,
         auth: 'required' as const,
         authz: page(`crm-${String(entity)}`),
         navigation: {
           title: `crm.entities.${String(entity)}`,
           icon: icon as typeof Radar,
         },
-        componentLoader: () => import('./pages/crm-list.js'),
+        componentLoader: () =>
+          entity === 'followUps'
+            ? import('./pages/crm-follow-ups.js')
+            : import('./pages/crm-list.js'),
       })),
       // How the business is going, read from the records above: the
       // analyses taken out of the overview, which keeps today's work.
@@ -292,7 +300,7 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
   // from the address.
   ...RECORD_ENTITIES.map((entity) => ({
     name: `crm-record-${entity}`,
-    path: `/${entity}/:id`,
+    path: `/${entity === 'followUps' ? 'follow-ups' : entity}/:id`,
     auth: 'required' as const,
     authz: page('crm-record'),
     componentLoader: () => import('./pages/crm-detail.js'),

@@ -546,8 +546,8 @@ const idID: AppResource = {
       converted: 'Dikonversi',
     },
     stages: {
-      qualification: 'Kualifikasi',
-      proposal: 'Proposal',
+      inquiry: 'Kualifikasi',
+      sampling: 'Proposal',
       negotiation: 'Negosiasi',
       won: 'Menang',
     },

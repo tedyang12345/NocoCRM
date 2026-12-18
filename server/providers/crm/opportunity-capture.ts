@@ -1,8 +1,8 @@
-import { askCapture, captureInput, requireCapture } from './ai-capture.js';
+import { loggingToken } from '@nocobase/app-server/logging';
 import type { Row } from '@nocobase/db';
 import type { ServiceResolver } from '@nocobase/service-provider';
 import { z } from 'zod';
-
+import { modelFailure, openSession, readWorkSkills } from './ai-model.js';
 import {
   captureFields,
   captureLabels,
@@ -10,12 +10,14 @@ import {
   optionsOf,
   todayIn,
 } from './form-capture.js';
+import { settingsGuidance } from './guidance.js';
 import { conditions, type Actor } from './authorization.js';
 import { findDuplicates, matchReasons } from './lead-merge.js';
 import { LONG_TEXT_LIMIT, TEXT_LIMIT } from './limits.js';
 import { normalizePhone } from './phone.js';
 import { CrmError, object, toText } from './schema.js';
 import type { CrmService } from './service.js';
+import { captureOn } from './agents.js';
 
 // "New opportunity" with the AI, as "new lead" is (lead-capture.ts): a
 // salesperson pastes what they have (a customer's email about buying more,
@@ -29,12 +31,11 @@ import type { CrmService } from './service.js';
 // checks and submits. They may then tell the AI what to change.
 
 const OPEN_STAGES = [
-  'contact',
-  'qualification',
-  'validation',
-  'proposal',
+  'lead',
+  'inquiry',
+  'quotation',
+  'sampling',
   'negotiation',
-  'contract',
 ] as const;
 export const ROLES = [
   'decisionMaker',
@@ -279,9 +280,16 @@ export async function captureOpportunity(
   timeZone: string,
 ): Promise<{ deal: CapturedDeal; reply?: string }> {
   await conditions(actor, 'opportunities', 'create');
-  const { input, pasted, instruction, adjusting } = captureInput(body);
+  const input = object(body);
+  const pasted = toText(input.text ?? '').trim();
+  if (!pasted) throw new CrmError('required', 400, 'text');
+  if (pasted.length > LONG_TEXT_LIMIT)
+    throw new CrmError('invalidInput', 400, 'text');
+  const instruction = toText(input.instruction ?? '').trim();
+  if (instruction.length > TEXT_LIMIT * 4)
+    throw new CrmError('invalidInput', 400, 'instruction');
   const { contacts: rows, ...current } = object(input.deal ?? {});
-
+  const adjusting = Boolean(instruction);
   if (adjusting && !Object.keys(current).length)
     throw new CrmError('required', 400, 'deal');
   // The people on the opportunity as the review has them, a contact named
@@ -306,7 +314,10 @@ export async function captureOpportunity(
       stage: { options: OPEN_STAGES },
     },
   );
-  await requireCapture(service, 'opportunities');
+  if (!(await service.assistantEnabled()))
+    throw new CrmError('assistantUnavailable', 409);
+  if (!(await captureOn(service, 'opportunities')))
+    throw new CrmError('captureOff', 409);
   // The form as it stands, its company by name.
   const companyName = companyOf
     ? await service
@@ -320,37 +331,56 @@ export async function captureOpportunity(
       key === 'company' ? companyName : (current[key] ?? null),
     ]),
   );
-  const answer = await askCapture(
-    container,
-    settings,
+  const session = await openSession(container, {
     timeZone,
-    'opportunity',
-    dealShape,
-    captureRequest({
-      task: adjusting ? ADJUST_TASK : TASK,
-      language,
-      context: {
-        fields,
-        ...(adjusting
-          ? {
-              form: {
-                values: formValues,
-                people: known.map(({ name, jobTitle, phone, email, role }) => ({
-                  name,
-                  jobTitle,
-                  phone,
-                  email,
-                  role,
-                })),
-              },
-            }
-          : {}),
-        today: todayIn(timeZone),
-      },
-      material: pasted,
-      ...(adjusting ? { instruction } : {}),
-    }),
-  );
+    guidance: settingsGuidance(settings),
+    // The form capture's, as a new lead's (lead-capture.ts).
+    work: 'capture',
+    method: await readWorkSkills(container, 'capture'),
+  });
+  if (!session) throw new CrmError('assistantUnavailable', 409);
+  const logger = container
+    .resolve(loggingToken)
+    .getLogger('crm-opportunity-capture');
+  let answer: z.infer<typeof dealShape> | null;
+  try {
+    answer = await session.askJson(
+      captureRequest({
+        task: adjusting ? ADJUST_TASK : TASK,
+        language,
+        context: {
+          fields,
+          ...(adjusting
+            ? {
+                form: {
+                  values: formValues,
+                  people: known.map(
+                    ({ name, jobTitle, phone, email, role }) => ({
+                      name,
+                      jobTitle,
+                      phone,
+                      email,
+                      role,
+                    }),
+                  ),
+                },
+              }
+            : {}),
+          today: todayIn(timeZone),
+        },
+        material: pasted,
+        ...(adjusting ? { instruction } : {}),
+      }),
+      dealShape,
+      AbortSignal.timeout(120_000),
+    );
+  } catch (error) {
+    throw modelFailure(error, 'captureFailed');
+  }
+  if (!answer) {
+    logger.warn('opportunity capture returned no usable opportunity');
+    throw new CrmError('captureFailed', 502);
+  }
   const d = answer.deal;
   // An adjustment's fields the reply does not return keep the form's.
   const found: Record<string, unknown> = adjusting

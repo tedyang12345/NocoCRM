@@ -540,8 +540,8 @@ const koKR: AppResource = {
       converted: '전환됨',
     },
     stages: {
-      qualification: '자격 검증',
-      proposal: '제안',
+      inquiry: '자격 검증',
+      sampling: '제안',
       negotiation: '협상',
       won: '수주',
     },

@@ -1,25 +1,23 @@
-import {
-  AiWorker,
-  askWorker,
-  researchCompany,
-  recentResearch,
-  dealPeople,
-} from './ai-worker.js';
 import { loggingToken } from '@nocobase/app-server/logging';
 import { jsonValue } from './values.js';
 import type { QueryAdapter, Row } from '@nocobase/db';
 import {
   createServiceToken,
+  type ServiceResolver,
   type ServiceToken,
 } from '@nocobase/service-provider';
+import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import {
   daysWithin,
+  jsonIn,
   openSession,
   readWorkSkills,
+  RUN_TURN_MS,
   runFailure,
 } from './ai-model.js';
 import { settingsGuidance } from './guidance.js';
+import { companySignalsToken } from './company-signals.js';
 import {
   COMPANY_PARTICULARS,
   companyQuestion,
@@ -29,9 +27,12 @@ import {
 } from './company-research.js';
 import {
   citedFindings,
+  keptResearch,
+  RESEARCH_FRESH_MS,
   type LeadResearch,
   type ResearchMiss,
 } from './lead-research.js';
+import { WebSearchError } from './web-research.js';
 import {
   EVALUATION,
   readEntry,
@@ -47,7 +48,6 @@ import type { Actor } from './authorization.js';
 import { crmActor } from './authorization.js';
 import {
   tasksOf,
-  clipNextStep,
   taskRules,
   applyStep,
   STEP_TYPES,
@@ -57,11 +57,12 @@ import {
   commentsOf,
   ownerChoices,
   planTask,
+  stringValues,
   unref,
 } from './lead-evaluation.js';
 import { followUpOpportunity } from './feedback.js';
 import { JobInterruptedError } from '@nocobase/jobs';
-import { markStarted } from './follow-up-jobs.js';
+import { markStarted, within, type FollowUpPayload } from './follow-up-jobs.js';
 import { LONG_TEXT_LIMIT, TEXT_LIMIT } from './limits.js';
 import { mailOf, mailboxOwnersOf } from './mail-context.js';
 import { whatsappOf, whatsappSection } from './whatsapp/service.js';
@@ -78,7 +79,7 @@ import {
   type CrmSettings,
 } from './schema.js';
 import type { CrmService } from './service.js';
-import { contactTime, dayIn } from './zone-time.js';
+import { contactTime } from './zone-time.js';
 import {
   aiLanguageOf,
   languageNames,
@@ -109,9 +110,7 @@ import { aiTexts } from '../../locales/crm-ai/texts/index.js';
 // The stages a recommendation may move a deal to: the open ones and won
 // (only on a signed contract); pausing and losing are recommendations of
 // their own.
-const MOVABLE = stages.filter(
-  (stage) => stage !== 'lost' && stage !== 'paused',
-);
+const MOVABLE = stages.filter((stage) => stage !== 'lost');
 // The stage and role names the model reads and repeats, in the language it
 // writes in.
 const stageNames = (language: AiLanguage): Record<string, string> =>
@@ -521,6 +520,14 @@ export async function latestOpportunityEvaluation(
 }
 
 // A calendar day in the business time zone, as a date field holds it.
+function dayIn(at: Date, timeZone: string): string {
+  return new Intl.DateTimeFormat('sv-SE', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(at);
+}
 
 // What the deal stands on, as the owner may read it: its company, the
 // people on it with their roles, the company's other deals, its approvals
@@ -601,12 +608,25 @@ async function contextOf(
         };
       }, null)
     : null;
-  const contacts = await dealPeople(
-    service,
-    actor,
-    opportunity,
-    ROLE_NAMES,
-    true,
+  const contacts = await Promise.all(
+    (Array.isArray(opportunity.contacts) ? opportunity.contacts : []).map(
+      (value) =>
+        quietly(async () => {
+          const link = object(value);
+          const contact = await service.get(
+            actor,
+            'contacts',
+            toText(link.contactId),
+          );
+          return {
+            name: contact.name ?? null,
+            jobTitle: contact.jobTitle ?? null,
+            role: ROLE_NAMES[toText(link.role)] ?? toText(link.role),
+            primary: Boolean(link.primary),
+            reachable: Boolean(contact.email),
+          };
+        }, null),
+    ),
   );
   // Whom an email as the next step goes to, as the card sends it
   // (email-step.tsx): the primary contact with an address, else the first
@@ -673,7 +693,7 @@ async function contextOf(
     : null;
   return {
     company,
-    contacts,
+    contacts: contacts.filter(Boolean),
     otherDeals,
     approvals,
     lead,
@@ -992,12 +1012,28 @@ ${revision ? `\n# Recommendation to revise\n${json(revision.verdict)}\n\n# Sales
 ${output(input.options)}`;
 }
 
-function clipUpdates(
+// The verdict within the CRM's lengths and the deal's values: the task
+// reference resolved to its id, a stage that is the current one dropped,
+// and updates that are well formed and change something.
+function clip(
   verdict: Parsed,
   opportunity: CrmRecord,
+  taskIds: Record<string, string>,
   options: CrmSettings['options'],
-  line: (value: string) => string,
-) {
+  // Whom the next step may go to, by name, and the tasks' names by
+  // reference, for any reference left in text.
+  people: {
+    owners?: Record<string, string>;
+    names?: Record<string, string>;
+  } = {},
+): OpportunityVerdict {
+  const line = (value: string): string =>
+    unref(value.trim(), people.names ?? {}).slice(0, TEXT_LIMIT * 2);
+  const stage =
+    verdict.stage && verdict.stage !== opportunity.stage ? verdict.stage : null;
+  const moving =
+    verdict.recommendation === 'advance' ||
+    verdict.recommendation === 'continue';
   const updates: OpportunityUpdate[] = [];
   for (const update of verdict.updates ?? []) {
     if (updates.some((u) => u.field === update.field)) continue;
@@ -1039,32 +1075,6 @@ function clipUpdates(
       current,
     });
   }
-  return updates;
-}
-
-// The verdict within the CRM's lengths and the deal's values: the task
-// reference resolved to its id, a stage that is the current one dropped,
-// and updates that are well formed and change something.
-function clip(
-  verdict: Parsed,
-  opportunity: CrmRecord,
-  taskIds: Record<string, string>,
-  options: CrmSettings['options'],
-  // Whom the next step may go to, by name, and the tasks' names by
-  // reference, for any reference left in text.
-  people: {
-    owners?: Record<string, string>;
-    names?: Record<string, string>;
-  } = {},
-): OpportunityVerdict {
-  const line = (value: string): string =>
-    unref(value.trim(), people.names ?? {}).slice(0, TEXT_LIMIT * 2);
-  const stage =
-    verdict.stage && verdict.stage !== opportunity.stage ? verdict.stage : null;
-  const moving =
-    verdict.recommendation === 'advance' ||
-    verdict.recommendation === 'continue';
-  const updates = clipUpdates(verdict, opportunity, options, line);
   return {
     // Advancing without a stage to move to is keeping at it.
     recommendation:
@@ -1083,9 +1093,22 @@ function clip(
       : null,
     reasons: verdict.reasons.slice(0, 3).map(line),
     risks: (verdict.risks ?? []).slice(0, 3).map(line),
-    nextStep: moving
-      ? clipNextStep(verdict.nextStep, line, taskIds, people.owners)
-      : null,
+    nextStep:
+      moving && verdict.nextStep
+        ? {
+            type: verdict.nextStep.type,
+            subject: line(verdict.nextStep.subject),
+            inDays: verdict.nextStep.inDays,
+            // The open task it carries on, by id; an unknown reference
+            // plans a new one.
+            taskId: verdict.nextStep.task
+              ? (taskIds[verdict.nextStep.task.trim()] ?? null)
+              : null,
+            ownerId: verdict.nextStep.owner
+              ? (people.owners?.[verdict.nextStep.owner.trim()] ?? null)
+              : null,
+          }
+        : null,
     prep: moving ? (verdict.prep ?? []).slice(0, 3).map(line) : [],
     questions: moving ? (verdict.questions ?? []).slice(0, 3).map(line) : [],
     email:
@@ -1117,8 +1140,19 @@ function clip(
 export const opportunityEvaluatorToken: ServiceToken<OpportunityEvaluator> =
   createServiceToken<OpportunityEvaluator>('crm.opportunityEvaluator');
 
-export class OpportunityEvaluator extends AiWorker<OpportunityVerdict> {
-  protected readonly entity = 'opportunities';
+export class OpportunityEvaluator {
+  private queue: Promise<void> = Promise.resolve();
+  private dispatch?: (payload: FollowUpPayload) => Promise<void>;
+
+  constructor(
+    private readonly service: CrmService,
+    private readonly container: ServiceResolver,
+  ) {}
+
+  // Whether follow-ups can run: there is a model to ask (ai-model.ts).
+  async available(): Promise<boolean> {
+    return this.service.assistantEnabled();
+  }
 
   // Records the follow-up as running and queues it; `by` is who asked, the
   // run reads as the deal's owner. A deal still open only: a won or lost
@@ -1154,48 +1188,184 @@ export class OpportunityEvaluator extends AiWorker<OpportunityVerdict> {
     );
     if (opportunity.stage === 'won' || opportunity.stage === 'lost')
       throw new CrmError('opportunityClosed', 409);
-    return this.start(
-      by,
+    const id = randomUUID();
+    const now = Date.now();
+    const createdAt = new Date(now).toISOString();
+    let revision: { entryId: string; instruction: string } | undefined;
+    if (revise) {
+      const instruction = toText(revise.instruction).trim();
+      if (!instruction || instruction.length > 1000)
+        throw new CrmError('invalidInput', 400, 'instruction');
+      const row = await this.service.database
+        .query()
+        .selectFrom('crmHistory')
+        .selectAll()
+        .where('id', '=', toText(revise.entryId))
+        .where('entity', '=', 'opportunities')
+        .where('recordId', '=', opportunityId)
+        .where('action', '=', 'ai')
+        .executeTakeFirst();
+      if (!row) throw new CrmError('notFound', 404);
+      if (readEntry(row).status !== 'pending')
+        throw new CrmError('evaluationDecided', 409);
+      revision = { entryId: toText(row.id), instruction };
+      await this.service.database
+        .query()
+        .insertInto('crmHistory')
+        .values({
+          id: randomUUID(),
+          entity: 'opportunities',
+          recordId: opportunityId,
+          actorId: by.id,
+          action: 'aiRevise',
+          source: null,
+          changes: JSON.stringify({ text: instruction, entryId: row.id }),
+          createdAt: new Date(now - 1).toISOString(),
+        })
+        .execute();
+    }
+    // One card waits at a time: a newer one replaces it.
+    await this.service.database
+      .query()
+      .updateTable('crmHistory')
+      .set({ aiStatus: 'superseded' })
+      .where('entity', '=', 'opportunities')
+      .where('recordId', '=', opportunityId)
+      .where('action', '=', 'ai')
+      .where('aiStatus', 'in', ['pending', 'running'])
+      .execute();
+    const ai = {
+      kind: EVALUATION,
+      ...(revision
+        ? {
+            revises: revision.entryId,
+            instruction: revision.instruction,
+            instructedById: by.id,
+          }
+        : {}),
+      ...(trigger ? { trigger } : {}),
+      ...(decidedApprovals?.length ? { decidedApprovals } : {}),
+    } as const;
+    await this.service.database
+      .query()
+      .insertInto('crmHistory')
+      .values({
+        id,
+        entity: 'opportunities',
+        recordId: opportunityId,
+        actorId: by.id,
+        action: 'ai',
+        source: 'ai',
+        aiStatus: 'running',
+        ai: JSON.stringify(ai),
+        changes: JSON.stringify({}),
+        createdAt,
+      })
+      .execute();
+    const owner = toText(opportunity.ownerId || by.id);
+    await this.enqueue(
+      id,
       opportunityId,
-      toText(opportunity.ownerId || by.id),
-      revise,
-      trigger,
-      decidedApprovals,
+      owner,
+      owner === by.id ? by.locale : undefined,
+    );
+    return {
+      id,
+      recordId: opportunityId,
+      status: 'running',
+      createdAt,
+      ai,
+    };
+  }
+
+  // Waits for everything queued so far (tests and shutdown).
+  async idle(): Promise<void> {
+    await this.queue;
+  }
+
+  // Where follow-ups go once the jobs service runs them (follow-up-jobs.ts),
+  // as for a lead (LeadEvaluator.useJobs).
+  useJobs(dispatch: (payload: FollowUpPayload) => Promise<void>): void {
+    this.dispatch = dispatch;
+  }
+
+  private async enqueue(
+    id: string,
+    opportunityId: string,
+    owner: string,
+    language: string | undefined,
+  ): Promise<void> {
+    if (this.dispatch)
+      try {
+        await this.dispatch({
+          entity: 'opportunities',
+          entryId: id,
+          language: language ?? null,
+        });
+        return;
+      } catch {
+        // The jobs service is not taking tasks: run it here instead.
+      }
+    this.queue = this.queue.then(() =>
+      this.run(id, opportunityId, owner, language).catch(() => undefined),
     );
   }
 
-  private async approvalHistory(opportunity: CrmRecord, opportunityId: string) {
-    // A kind whose latest approval was rejected is proposed again only
-    // once something has happened since (a task done, a comment): what
-    // was missing supplied, or the terms changed; not on the same facts.
-    // The deal's approvals with their full times, for the checks (the
-    // model reads them by day).
-    const dealApprovals = await this.service.database
+  // A follow-up task's run, as LeadEvaluator.runEntry: the card still
+  // running, as the deal's owner now; nothing otherwise.
+  async runEntry(
+    entryId: string,
+    language: string | null,
+    signal: AbortSignal,
+  ): Promise<void> {
+    const row = await this.service.database
       .query()
-      .selectFrom('crmApprovals')
-      .select(['name', 'topic', 'status', 'submittedAt', 'decidedAt'])
-      .where('opportunityId', '=', opportunityId)
-      .where('status', '!=', 'draft')
-      .execute();
-    const rejectedAt = new Map<string, string>();
-    for (const a of dealApprovals
-      .slice()
-      .sort((x, y) => instant(y.submittedAt) - instant(x.submittedAt)))
-      if (!rejectedAt.has(toText(a.topic)))
-        rejectedAt.set(
-          toText(a.topic),
-          toText(a.status) === 'rejected' && a.decidedAt
-            ? new Date(instant(a.decidedAt)).toISOString()
-            : '',
-        );
-    const resubmit = new Set<string>();
-    for (const [topic, at] of rejectedAt)
-      if (at && (await newsSince(this.service, opportunity, at, '')))
-        resubmit.add(topic);
-    return { dealApprovals, resubmit };
+      .selectFrom('crmHistory')
+      .selectAll()
+      .where('id', '=', entryId)
+      .where('entity', '=', 'opportunities')
+      .executeTakeFirst();
+    if (!row || toText(row.aiStatus) !== 'running') return;
+    const deal = await this.service.database
+      .query()
+      .selectFrom('crmOpportunities')
+      .select('ownerId')
+      .where('id', '=', toText(row.recordId))
+      .executeTakeFirst();
+    if (!deal) {
+      await this.finish(entryId, 'failed', {
+        ...readEntry<OpportunityVerdict>(row).ai,
+        error: 'notFound',
+      });
+      return;
+    }
+    await this.run(
+      entryId,
+      toText(row.recordId),
+      toText(deal.ownerId || row.actorId),
+      language ?? undefined,
+      signal,
+    );
   }
 
-  protected async run(
+  private async finish(
+    id: string,
+    status: EvaluationEntry['status'],
+    ai: EvaluationEntry<OpportunityVerdict>['ai'],
+  ): Promise<void> {
+    const { updatedCount } = await this.service.database
+      .query()
+      .updateTable('crmHistory')
+      .set({ aiStatus: status, ai: JSON.stringify(ai) })
+      .where('id', '=', id)
+      .where('aiStatus', '=', 'running')
+      .execute();
+    if (!updatedCount) return;
+    // A conversation that asked for it hears what it came to.
+    await this.service.aiFinished?.(id).catch(() => undefined);
+  }
+
+  private async run(
     id: string,
     opportunityId: string,
     ownerId: string,
@@ -1227,9 +1397,23 @@ export class OpportunityEvaluator extends AiWorker<OpportunityVerdict> {
         'opportunities',
         opportunityId,
       );
-      asked = (await this.entry(id))?.ai;
-      const before = asked?.revises
-        ? await this.entry(asked.revises)
+      const own = await this.service.database
+        .query()
+        .selectFrom('crmHistory')
+        .selectAll()
+        .where('id', '=', id)
+        .executeTakeFirst();
+      asked = own ? readEntry<OpportunityVerdict>(own).ai : undefined;
+      const revised = asked?.revises
+        ? await this.service.database
+            .query()
+            .selectFrom('crmHistory')
+            .selectAll()
+            .where('id', '=', asked.revises)
+            .executeTakeFirst()
+        : undefined;
+      const before = revised
+        ? readEntry<OpportunityVerdict>(revised)
         : undefined;
       const revision =
         asked?.instruction && before?.ai.result
@@ -1267,16 +1451,40 @@ export class OpportunityEvaluator extends AiWorker<OpportunityVerdict> {
           now: Date.now(),
         })
       ) {
-        ({ research, researchMiss } = await researchCompany(
-          this.container,
-          'opportunities',
-          companyQuestion(company, { language: aiLanguageOf(writeIn) }),
-          (error) => logger.warn({ error }, 'company research failed'),
-          signal,
-        ));
+        const signals = this.container.has(companySignalsToken)
+          ? this.container.resolve(companySignalsToken)
+          : null;
+        try {
+          const answer = await signals?.lookUp(
+            companyQuestion(company, { language: aiLanguageOf(writeIn) }),
+            'opportunities',
+          );
+          if (answer?.text.trim()) research = keptResearch(answer, new Date());
+          else researchMiss = answer ? 'failed' : 'unavailable';
+        } catch (error) {
+          if (signal?.aborted) throw error;
+          // The follow-up goes on without it, the card saying so.
+          logger.warn(
+            {
+              error:
+                error instanceof WebSearchError ? error.message : String(error),
+            },
+            'company research failed',
+          );
+          researchMiss = 'failed';
+        }
       }
-      const lookUp = recentResearch(research, history.latest);
+      const lookUp = research
+        ? { ...research, fresh: true }
+        : history.latest &&
+            Date.now() - Date.parse(history.latest.at) <= RESEARCH_FRESH_MS
+          ? { ...history.latest, fresh: false }
+          : null;
       // The verdict: the JSON object the prompt spells out, in the reply.
+      const ask = (content: string) =>
+        session.ask(content, within(RUN_TURN_MS, signal));
+      const read = (text: string) =>
+        shape.safeParse(stringValues(jsonIn(text)));
       const tasks = await tasksOf(
         this.service,
         actor,
@@ -1301,53 +1509,59 @@ export class OpportunityEvaluator extends AiWorker<OpportunityVerdict> {
         opportunity,
         writing,
       );
-      const parsed = await askWorker(
-        session,
-        shape,
-        prompt({
-          skill,
-          opportunity,
-          context,
-          tasks: tasks.rows,
-          comments: await commentsOf(
-            this.service,
-            actor,
-            'opportunities',
-            opportunityId,
-          ),
-          previous,
-          today: dayIn(new Date(), settings.timeZone),
-          locale: writeIn,
-          owner: owner ? toText(owner.name) : null,
-          options,
-          revision,
-          owners: Object.keys(owners),
-          signals: await signalsOf(this.service, actor, opportunity),
-          research: lookUp,
-          whatsapp: await whatsappOf(
-            this.container,
-            this.service.database.query(),
-            { entity: 'opportunities', id: toText(opportunity.id) },
-          ),
-          mail: await mailOf(
-            this.container,
-            ownerId,
-            await dealMailTarget(this.service, actor, opportunity),
-            settings.timeZone,
-            {
-              signal,
-              // And whoever else exchanged mail with the deal's people.
-              readers: await mailboxOwnersOf(
-                this.service.database,
-                'opportunities',
-                toText(opportunity.id),
-              ),
-            },
-          ),
-        }),
-        `The previous reply was not in the required format. Keeping the same conclusion, return only the required JSON object and nothing else.\n\n${output(options)}`,
-        signal,
+      let parsed = read(
+        await ask(
+          prompt({
+            skill,
+            opportunity,
+            context,
+            tasks: tasks.rows,
+            comments: await commentsOf(
+              this.service,
+              actor,
+              'opportunities',
+              opportunityId,
+            ),
+            previous,
+            today: dayIn(new Date(), settings.timeZone),
+            locale: writeIn,
+            owner: owner ? toText(owner.name) : null,
+            options,
+            revision,
+            owners: Object.keys(owners),
+            signals: await signalsOf(this.service, actor, opportunity),
+            research: lookUp,
+            whatsapp: await whatsappOf(
+              this.container,
+              this.service.database.query(),
+              { entity: 'opportunities', id: toText(opportunity.id) },
+            ),
+            mail: await mailOf(
+              this.container,
+              ownerId,
+              await dealMailTarget(this.service, actor, opportunity),
+              settings.timeZone,
+              {
+                signal,
+                // And whoever else exchanged mail with the deal's people.
+                readers: await mailboxOwnersOf(
+                  this.service.database,
+                  'opportunities',
+                  toText(opportunity.id),
+                ),
+              },
+            ),
+          }),
+        ),
       );
+      // A reply in another shape gets one more chance, in the same
+      // conversation, before the follow-up is given up.
+      if (!parsed.success)
+        parsed = read(
+          await ask(
+            `The previous reply was not in the required format. Keeping the same conclusion, return only the required JSON object and nothing else.\n\n${output(options)}`,
+          ),
+        );
       if (!parsed.success) {
         logger.warn(
           { issues: parsed.error.issues.slice(0, 5) },
@@ -1387,10 +1601,33 @@ export class OpportunityEvaluator extends AiWorker<OpportunityVerdict> {
         : revision
           ? before?.ai.researchedAt
           : undefined;
-      const { dealApprovals, resubmit } = await this.approvalHistory(
-        opportunity,
-        opportunityId,
-      );
+      // A kind whose latest approval was rejected is proposed again only
+      // once something has happened since (a task done, a comment): what
+      // was missing supplied, or the terms changed; not on the same facts.
+      // The deal's approvals with their full times, for the checks (the
+      // model reads them by day).
+      const dealApprovals = await this.service.database
+        .query()
+        .selectFrom('crmApprovals')
+        .select(['name', 'topic', 'status', 'submittedAt', 'decidedAt'])
+        .where('opportunityId', '=', opportunityId)
+        .where('status', '!=', 'draft')
+        .execute();
+      const rejectedAt = new Map<string, string>();
+      for (const a of dealApprovals
+        .slice()
+        .sort((x, y) => instant(y.submittedAt) - instant(x.submittedAt)))
+        if (!rejectedAt.has(toText(a.topic)))
+          rejectedAt.set(
+            toText(a.topic),
+            toText(a.status) === 'rejected' && a.decidedAt
+              ? new Date(instant(a.decidedAt)).toISOString()
+              : '',
+          );
+      const resubmit = new Set<string>();
+      for (const [topic, at] of rejectedAt)
+        if (at && (await newsSince(this.service, opportunity, at, '')))
+          resubmit.add(topic);
       const contacts = await proposedContacts(
         this.service,
         actor,
@@ -1410,7 +1647,8 @@ export class OpportunityEvaluator extends AiWorker<OpportunityVerdict> {
       // Terms still to be approved keep the deal short of the contract: an
       // advance there (or to won) is to keep at it while they are.
       const heldBack =
-        check.holdsBack && ['contract', 'won'].includes(toText(result.stage));
+        check.holdsBack &&
+        ['negotiation', 'won', 'repurchase'].includes(toText(result.stage));
       const standing = await standingUpdates(this.service, opportunity, id);
       const kept = {
         ...result,
@@ -1593,9 +1831,10 @@ export class OpportunityEvaluator extends AiWorker<OpportunityVerdict> {
       if (verdict.recommendation === 'advance' && verdict.stage)
         input.stage = verdict.stage;
       else if (verdict.recommendation === 'pause') {
-        input.stage = 'paused';
-        input.pauseReason = verdict.pauseReason ?? 'other';
-        input.resumeAt = dayIn(
+        // The old paused stage is not part of the foreign-trade stage
+        // system: a paused deal keeps its stage and its resume task is
+        // planned below.
+        input.nextFollowUpAt = dayIn(
           contactTime(verdict.resumeInDays ?? 30, settings.timeZone),
           settings.timeZone,
         );

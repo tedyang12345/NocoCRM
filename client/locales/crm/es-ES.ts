@@ -130,8 +130,6 @@ export const crmEsES: CrmWording = {
     retry: 'Reintentar',
     showAllIn: 'Ver los {{count}} en {{list}}',
     answering: 'La IA está respondiendo…',
-    noAnswer:
-      'La IA no respondió. Vuelve a los resultados y pregunta de nuevo.',
     backToResults: 'Volver a los resultados',
     continueAsking: 'Seguir preguntando',
     askAbout: 'Preguntar a la IA: {{text}}',
@@ -177,6 +175,8 @@ export const crmEsES: CrmWording = {
     partial: 'El proveedor ha rechazado estos destinatarios: {{recipients}}.',
     unknown:
       'No se ha podido confirmar si el correo se ha enviado. Revisa tu buzón antes de volver a enviarlo.',
+    failed:
+      'No se ha podido enviar el correo. Consulta el resultado de la entrega en tu buzón.',
     logFailed:
       'El correo se ha enviado, pero no se ha podido completar lo que debía seguirle. Actualiza la página e inténtalo de nuevo.',
     noAccount:
@@ -504,8 +504,11 @@ export const crmEsES: CrmWording = {
     sent: 'Correo enviado; la sugerencia se ha aceptado.',
     openComposer: 'Editar en el editor de correo',
     addCc: 'CC',
+    notReady: 'Rellena primero un destinatario, el asunto y el mensaje.',
     noMailbox:
       'Conecta un buzón para enviarlo desde aquí; por ahora, copia el borrador.',
+    noIdentity:
+      'Este buzón no tiene ninguna dirección desde la que pueda enviar.',
   },
   approvalQuick: {
     titlePlaceholder: 'Para qué es la aprobación',
@@ -539,9 +542,9 @@ export const crmEsES: CrmWording = {
   regionSearch: 'Buscar una provincia o un país…',
   regionNoMatch: 'No hay ninguna provincia ni ningún país con ese nombre',
   loadMore: 'Cargar más',
-  loadMoreFailed: 'No se pudo cargar más.',
   justNow: 'ahora mismo',
   tabScope: {
+    followUps: 'Follow-ups of this {{entity}}',
     tasks: 'Tareas vinculadas a este registro de {{entity}}',
     approvals: 'Aprobaciones de este registro de {{entity}}',
     contacts: 'Contactos de este registro de {{entity}}',
@@ -551,9 +554,6 @@ export const crmEsES: CrmWording = {
   },
   detailsGroup: 'Detalles',
   requiredField: 'Este campo es obligatorio',
-  invalidEmail: 'Introduce una dirección de correo válida',
-  nonNegative: 'Introduce cero o un número positivo',
-  invalidNumber: 'Introduce un número',
   openWebsite: 'Abrir el sitio web en una pestaña nueva',
   openLinkedin: 'Abrir LinkedIn en una pestaña nueva',
   noTasks: 'Aún no hay tareas',
@@ -1699,6 +1699,7 @@ export const crmEsES: CrmWording = {
     },
   },
   entity: {
+    followUps: 'follow-up',
     leads: 'lead',
     companies: 'empresa',
     contacts: 'contacto',
@@ -2643,6 +2644,7 @@ export const crmEsES: CrmWording = {
       'En seguimiento: sus noticias se revisan en la web cada semana. Haz clic para dejar de seguirla.',
   },
   entities: {
+    followUps: 'Follow-ups',
     leads: 'Leads',
     companies: 'Empresas',
     contacts: 'Contactos',
@@ -2651,6 +2653,20 @@ export const crmEsES: CrmWording = {
     approvals: 'Aprobaciones',
   },
   fields: {
+    customerLevel: 'Customer level',
+    mainCategory: 'Main procurement category',
+    lastContactAt: 'Last contact',
+    nextFollowUpAt: 'Next follow-up',
+    followUpCycle: 'Follow-up cadence (days)',
+    requirementNotes: 'Requirement notes',
+    wechat: 'WeChat / social',
+    tradeTerm: 'Trade term',
+    paymentMethod: 'Payment method',
+    followUpAt: 'Follow-up date',
+    method: 'Method',
+    content: 'Follow-up content',
+    feedback: 'Customer feedback & next plan',
+    nextPlan: 'Next plan',
     id: 'ID de registro',
     name: 'Nombre',
     leadName: 'Nombre',
@@ -2748,6 +2764,39 @@ export const crmEsES: CrmWording = {
     companyType: 'Tipo de empresa',
   },
   options: {
+    websiteInquiry: 'Website inquiry',
+    alibaba: 'Alibaba.com',
+    linkedin: 'LinkedIn',
+    coldEmail: 'Cold email',
+    socialMedia: 'Social media',
+    customsData: 'Customs data',
+    a: 'A',
+    b: 'B',
+    c: 'C',
+    FOB: 'FOB',
+    CIF: 'CIF',
+    EXW: 'EXW',
+    DDP: 'DDP',
+    tt: 'T/T',
+    lc: 'L/C',
+    dp: 'D/P',
+    da: 'D/A',
+    oa: 'O/A',
+    paypal: 'PayPal',
+    westernUnion: 'Western Union',
+    videoMeeting: 'Video meeting',
+    customerVisit: 'Customer visit',
+    sampleShipment: 'Sample shipment',
+    wechat: 'WeChat',
+    '3': 'Every 3 days',
+    '7': 'Every 7 days',
+    '14': 'Every 14 days',
+    '30': 'Every 30 days',
+    lead: 'Lead',
+    inquiry: 'Inquiry',
+    quotation: 'Quotation',
+    sampling: 'Sampling',
+    repurchase: 'Repeat order',
     manufacturing: 'Fabricación',
     technology: 'Tecnología / software',
     telecommunications: 'Telecomunicaciones',
@@ -2953,15 +3002,14 @@ export const crmEsES: CrmWording = {
     noRecipient:
       'Este cliente no tiene un número al que WhatsApp pueda enviar.',
     demoAccounts: 'No se han podido crear las cuentas de demostración.',
-    emailNotReady: 'Rellena primero un destinatario, el asunto y el mensaje.',
-    noSendIdentity:
-      'Este buzón no tiene ninguna dirección desde la que pueda enviar.',
-    mailNotSent:
-      'No se ha podido enviar el correo. Consulta el resultado de la entrega en tu buzón.',
-    importTooLarge: 'El archivo supera los 5 MB.',
-    importColumns:
-      'Cada encabezado de columna debe ser una clave de campo y aparecer una sola vez. Descarga la plantilla para verlas.',
-    invalidCsv:
-      'No se puede leer el archivo: cada fila necesita tantas celdas como el encabezado y los campos de lista necesitan JSON válido.',
+  },
+  followUpReminders: 'Follow-up reminders',
+  todayFollowUps: 'Due today',
+  overdueFollowUps: 'Overdue',
+  noFollowUpsToday: 'Nothing due today.',
+  noOverdueFollowUps: 'Nothing overdue.',
+  writeFollowUp: 'Log follow-up',
+  followUpGroups: {
+    detail: 'Follow-up details',
   },
 };

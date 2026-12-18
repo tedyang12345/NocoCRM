@@ -30,8 +30,8 @@ type Phase = (typeof PHASES)[number];
 const LEAD_STATUSES = ['new', 'working', 'converted'] as const;
 
 const DEAL_STAGES = [
-  'qualification',
-  'proposal',
+  'inquiry',
+  'sampling',
   'negotiation',
   'won',
 ] as const;

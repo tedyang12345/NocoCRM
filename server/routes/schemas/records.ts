@@ -41,6 +41,7 @@ export const objectNames: Record<Entity, ObjectNames> = {
   },
   tasks: { one: 'Task', many: 'Tasks', param: 'taskId' },
   approvals: { one: 'Approval', many: 'Approvals', param: 'approvalId' },
+  followUps: { one: 'Follow-up', many: 'Follow-ups', param: 'followUpId' },
 };
 
 // An opportunity's contact: who, and their part in the deal.
@@ -95,7 +96,7 @@ function recordSchema(entity: Entity) {
   const shape: Record<string, z.ZodType> = {
     id: z.string(),
     name: z.string().optional(),
-    ownerId: entity === 'leads' ? z.string().nullish() : z.string().optional(),
+    ownerId: z.string().optional(),
     createdById: z.string().optional(),
     createdAt: z.string().optional(),
     updatedAt: z.string().optional(),

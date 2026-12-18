@@ -16,7 +16,13 @@ export function toText(value: unknown): string {
 }
 
 export type Entity =
-  'leads' | 'companies' | 'contacts' | 'opportunities' | 'tasks' | 'approvals';
+  | 'leads'
+  | 'companies'
+  | 'contacts'
+  | 'opportunities'
+  | 'tasks'
+  | 'approvals'
+  | 'followUps';
 export interface CrmRecord extends Row {
   id: string;
   name: string;
@@ -55,18 +61,49 @@ export interface EntityDefinition {
   statuses: string[];
   columns: string[];
 }
+// The foreign-trade CRM's twelve preset source channels. Existing values
+// from before the preset remain readable (they are stored as they were).
 export const sources: string[] = [
-  'website',
-  'marketing',
   'exhibition',
-  'search',
-  'ai',
+  'websiteInquiry',
+  'alibaba',
+  'linkedin',
+  'coldEmail',
   'customerReferral',
   'employeeReferral',
   'partner',
-  'outbound',
+  'search',
+  'socialMedia',
+  'customsData',
   'other',
 ];
+export const customerLevels: string[] = ['a', 'b', 'c'];
+export const tradeTerms: string[] = ['FOB', 'CIF', 'EXW', 'DDP', 'other'];
+export const paymentMethods: string[] = [
+  'tt',
+  'lc',
+  'dp',
+  'da',
+  'oa',
+  'paypal',
+  'westernUnion',
+  'other',
+];
+export const followUpMethods: string[] = [
+  'email',
+  'phone',
+  'whatsapp',
+  'videoMeeting',
+  'customerVisit',
+  'sampleShipment',
+  'wechat',
+  'linkedin',
+  'exhibition',
+  'other',
+];
+// Follow-up cadence in days: the next follow-up is planned this many days
+// after the follow-up that was saved, unless one is picked by hand.
+export const followUpCycles: string[] = ['3', '7', '14', '30'];
 export const industries: string[] = [
   'manufacturing',
   'technology',
@@ -129,27 +166,28 @@ export const currencies: string[] = [
   'AUD',
   'CAD',
 ];
+// Foreign-trade deal stages: lead -> inquiry -> quotation -> sampling ->
+// negotiation -> won -> repurchase, plus lost to close a customer. Every
+// stage but lost is included in the follow-up reminders.
 export const stages: string[] = [
-  'contact',
-  'qualification',
-  'validation',
-  'proposal',
+  'lead',
+  'inquiry',
+  'quotation',
+  'sampling',
   'negotiation',
-  'contract',
   'won',
+  'repurchase',
   'lost',
-  'paused',
 ];
 export const probabilities: Record<string, number> = {
-  contact: 0.1,
-  qualification: 0.25,
-  validation: 0.45,
-  proposal: 0.6,
+  lead: 0.1,
+  inquiry: 0.25,
+  quotation: 0.45,
+  sampling: 0.6,
   negotiation: 0.75,
-  contract: 0.9,
   won: 1,
+  repurchase: 1,
   lost: 0,
-  paused: 0,
 };
 const field = (
   key: string,
@@ -268,11 +306,12 @@ export const definitions: Record<Entity, EntityDefinition> = {
     columns: [
       'name',
       'status',
-      'type',
-      'industry',
-      'employees',
+      'stage',
+      'customerLevel',
+      'mainCategory',
       'country',
       'source',
+      'nextFollowUpAt',
       'ownerId',
       'updatedAt',
     ],
@@ -287,6 +326,11 @@ export const definitions: Record<Entity, EntityDefinition> = {
         'inactive',
         'churned',
       ]),
+      // The customer's current trade stage, updated automatically when a
+      // follow-up moves it (service.ts, save of followUps).
+      field('stage', 'select', false, stages),
+      field('customerLevel', 'select', false, customerLevels),
+      field('mainCategory'),
       field('churnReason', 'select', false, churnReasons),
       field('type', 'select', false, [
         'direct',
@@ -305,6 +349,12 @@ export const definitions: Record<Entity, EntityDefinition> = {
       field('website', 'url'),
       // Its LinkedIn page, as a person's profile.
       field('linkedin', 'url'),
+      // Follow-up settings: last contact, next follow-up and the cadence
+      // (3/7/14/30 days) that plans the next one from the last follow-up.
+      field('lastContactAt', 'datetime'),
+      field('nextFollowUpAt', 'datetime'),
+      field('followUpCycle', 'select', false, followUpCycles),
+      field('requirementNotes', 'textarea'),
       field('description', 'textarea'),
       attachments,
     ],
@@ -318,6 +368,7 @@ export const definitions: Record<Entity, EntityDefinition> = {
       'jobTitle',
       'email',
       'phone',
+      'wechat',
       'employed',
       'ownerId',
     ],
@@ -325,6 +376,8 @@ export const definitions: Record<Entity, EntityDefinition> = {
       field('name', 'text', true),
       company,
       ...person,
+      // WeChat or another social account.
+      field('wechat'),
       owner,
       { ...source, required: false },
       field('gender', 'select', true, ['male', 'female', 'unknown']),
@@ -354,6 +407,10 @@ export const definitions: Record<Entity, EntityDefinition> = {
       field('stage', 'select', true, stages),
       field('amount', 'number'),
       field('currency', 'select', true, currencies),
+      // Trade terms and payment method: the amount's basis and how it is
+      // paid.
+      field('tradeTerm', 'select', false, tradeTerms),
+      field('paymentMethod', 'select', false, paymentMethods),
       field('expectedCloseAt', 'date'),
       source,
       field('businessType', 'select', false, [
@@ -365,6 +422,9 @@ export const definitions: Record<Entity, EntityDefinition> = {
         'other',
       ]),
       field('contacts', 'contacts'),
+      // Updated automatically when a follow-up is saved.
+      field('lastContactAt', 'datetime'),
+      field('nextFollowUpAt', 'datetime'),
       field('description', 'textarea'),
       field('lostReason', 'select', false, lostReasons),
       field('pauseReason', 'select', false, pauseReasons),
@@ -422,6 +482,38 @@ export const definitions: Record<Entity, EntityDefinition> = {
       ]),
       field('approverId', 'relation', false, undefined, 'users'),
       field('description', 'textarea'),
+      attachments,
+    ],
+  },
+  // A follow-up record: what was said, how, and what comes next. Saving one
+  // updates its customer (company) and deal: current stage, last contact
+  // and next follow-up (service.ts).
+  followUps: {
+    table: 'crmFollowUps',
+    statuses: [],
+    columns: [
+      'companyId',
+      'method',
+      'followUpAt',
+      'content',
+      'nextFollowUpAt',
+      'ownerId',
+    ],
+    fields: [
+      field('companyId', 'relation', true, undefined, 'companies'),
+      field('contactId', 'relation', false, undefined, 'contacts'),
+      field('opportunityId', 'relation', false, undefined, 'opportunities'),
+      owner,
+      // Required: when, how (one of ten methods) and what was said.
+      field('followUpAt', 'datetime', true),
+      field('method', 'select', true, followUpMethods),
+      field('content', 'textarea', true),
+      // Optional: the customer's feedback and the next plan, the stage to
+      // move to, and the next follow-up time.
+      field('feedback', 'textarea'),
+      field('nextPlan', 'textarea'),
+      field('stage', 'select', false, stages),
+      field('nextFollowUpAt', 'datetime'),
       attachments,
     ],
   },
@@ -575,6 +667,12 @@ export const defaultSettings: CrmSettings = {
       'other',
     ],
     companyType: ['direct', 'partner', 'reseller', 'other'],
+    customerLevel: customerLevels,
+    tradeTerm: tradeTerms,
+    paymentMethod: paymentMethods,
+    followUpMethod: followUpMethods,
+    followUpCycle: followUpCycles,
+    stage: stages,
     churnReason: churnReasons,
     currency: currencies,
     lostReason: lostReasons,

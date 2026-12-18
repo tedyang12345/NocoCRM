@@ -547,8 +547,8 @@ const ptBR: AppResource = {
       converted: 'Convertido',
     },
     stages: {
-      qualification: 'Qualificação',
-      proposal: 'Proposta',
+      inquiry: 'Qualificação',
+      sampling: 'Proposta',
       negotiation: 'Negociação',
       won: 'Ganha',
     },

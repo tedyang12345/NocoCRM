@@ -1,11 +1,11 @@
-import { AuthenticationProvider } from '@nocobase/app-plugin-authentication/client';
-import type { ApiCall } from '@nocobase/app-testing/client';
-import { QueryClient, useQueryClient } from '@tanstack/react-query';
-import { screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useEffect, type ReactElement, type ReactNode } from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { crmMetadata, renderCrm } from '../helpers/crm-client.js';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  definitions,
+  defaultSettings,
+} from '../../server/providers/crm/schema.js';
+import { crmZh } from '../../client/locales/crm/index.js';
 
 // The assistant can answer, so the cards offer Discuss (tests/setup/agent-chat-fake).
 vi.mock('@nocobase/app-plugin-agents/client/chat', async (importOriginal) =>
@@ -15,54 +15,17 @@ vi.mock('@nocobase/app-plugin-agents/client/chat', async (importOriginal) =>
 );
 
 const state = vi.hoisted(() => ({
+  api: vi.fn(),
+  assign: true,
+  // Whether there is a model to ask (the workspace's `assistant`).
+  assistant: true,
   // The mailboxes the reader may send from.
   senders: [] as { id: string; address: string }[],
   // The email step's send, which the card's "accept all" calls.
   send: vi.fn(),
 }));
-// Whether the reader may assign, and whether there is a model to ask (the
-// workspace's `assistant`).
-let assign = true;
-let assistant = true;
-// What a write answers (the AI writing up the notes answers its text).
-let answer: unknown = { data: {} };
-// The records a card names, read one at a time (useRecord): act-1 long gone
-// by (overdue); any other task still ahead, already prepared; and the lead.
-const recordOf = (entity: string, id: string) =>
-  entity === 'tasks'
-    ? {
-        id,
-        name: '首次电话',
-        status: 'open',
-        ownerId: 'rep',
-        dueAt:
-          id === 'act-1'
-            ? '2020-01-01T02:00:00.000Z'
-            : '2099-01-01T02:00:00.000Z',
-        description:
-          id === 'act-1'
-            ? ''
-            : '**准备要点**\n- 梳理方案\n\n**邮件草稿**\n\n方案\n\n您好。',
-      }
-    : { id, name: '张伟', company: '沃格光电', ownerId: 'rep' };
-const api = vi.fn((call: ApiCall): unknown => {
-  if (call.method !== 'GET') return answer;
-  const id = call.query?.ids;
-  if (typeof id === 'string')
-    return {
-      data: [recordOf(call.path, id)],
-      meta: { total: 1, page: 1, pageSize: 1, titles: {}, names: {} },
-    };
-  return undefined;
-});
-// The writes the card sent, as path, method and body.
-const writes = () =>
-  api.mock.calls
-    .map(([call]) => call)
-    .filter((call) => call.method !== 'GET')
-    .map((call) => [call.path, call.method, call.json] as const);
 // No mail here: the Mail plugin needs the application root, which these
-// tests do not mount, so the email step and the mail hooks are stand-ins.
+// tests do not mount.
 // The email step has tests of its own (email-step.test.tsx).
 vi.mock('../../client/components/crm/email-step.js', () => ({
   // As the real one: sent with the whole card, what else it writes goes
@@ -99,81 +62,98 @@ vi.mock('../../client/components/crm/mail.js', async (importOriginal) => ({
     composer: null,
   }),
 }));
+vi.mock('../../client/components/crm/api.js', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('../../client/components/crm/api.js')>();
+  return {
+    ...actual,
+    useCrmApi: () => state.api,
+    useRefresh: () => () => Promise.resolve(),
+    useRecord: (entity: string | undefined, id: unknown) => ({
+      data: !entity
+        ? undefined
+        : {
+            record:
+              entity === 'tasks'
+                ? {
+                    id,
+                    name: '首次电话',
+                    status: 'open',
+                    ownerId: 'rep',
+                    // act-1 long gone by (overdue); any other still ahead,
+                    // already prepared.
+                    dueAt:
+                      id === 'act-1'
+                        ? '2020-01-01T02:00:00.000Z'
+                        : '2099-01-01T02:00:00.000Z',
+                    description:
+                      id === 'act-1'
+                        ? ''
+                        : '**准备要点**\n- 梳理方案\n\n**邮件草稿**\n\n方案\n\n您好。',
+                  }
+                : { id, name: '张伟', company: '沃格光电', ownerId: 'rep' },
+            titles: {},
+            names: {},
+          },
+    }),
+    useCrmText: () => ({
+      text: (key: string, values?: Record<string, unknown>): string => {
+        const value = key
+          .split('.')
+          .reduce<unknown>(
+            (node, part) => (node as Record<string, unknown>)?.[part],
+            crmZh,
+          );
+        return typeof value === 'string'
+          ? value.replace(/\{\{(\w+)\}\}/g, (_, k: string) =>
+              String(values?.[k] ?? ''),
+            )
+          : key;
+      },
+      language: 'zh-CN',
+    }),
+    useMetadata: () => ({
+      data: {
+        userId: 'manager',
+        assign: state.assign,
+        assistant: state.assistant,
+        settings: {
+          ...defaultSettings,
+          timeZone: 'Asia/Shanghai',
+          aiLanguage: 'zh-CN',
+        },
+        definitions,
+        users: [
+          {
+            id: 'rep',
+            name: '赵敏',
+            roles: ['sales-representative'],
+            disabled: false,
+            canApprove: false,
+          },
+          {
+            id: 'manager',
+            name: '李明',
+            roles: ['sales-manager'],
+            disabled: false,
+            canApprove: true,
+          },
+        ],
+        permissions: {},
+      },
+    }),
+  };
+});
+
+// The long text's fold measures itself; jsdom has no observer to do so.
+globalThis.ResizeObserver ??= class {
+  observe(): void {}
+  unobserve(): void {}
+  disconnect(): void {}
+} as unknown as typeof ResizeObserver;
 
 const { VerdictPanel } =
   await import('../../client/components/crm/lead-evaluation.js');
-
-// The card in the manager's workspace, in Chinese, once the workspace and
-// every record it names are read.
-let queries: QueryClient | undefined;
-function Settled({ children }: { children: ReactNode }): ReactElement {
-  const client = useQueryClient();
-  useEffect(() => {
-    queries = client;
-  });
-  return <>{children}</>;
-}
-async function render(ui: ReactElement) {
-  const view = await renderCrm(<Settled>{ui}</Settled>, {
-    api,
-    locale: 'zh-CN',
-    user: { id: 'manager', name: '李明' },
-    metadata: {
-      userId: 'manager',
-      assign,
-      assistant,
-      settings: {
-        ...crmMetadata().settings,
-        timeZone: 'Asia/Shanghai',
-        aiLanguage: 'zh-CN',
-      },
-      users: [
-        {
-          id: 'rep',
-          name: '赵敏',
-          roles: ['sales-representative'],
-          disabled: false,
-          canApprove: false,
-        },
-        {
-          id: 'manager',
-          name: '李明',
-          roles: ['sales-manager'],
-          disabled: false,
-          canApprove: true,
-        },
-      ],
-    },
-  });
-  await settled();
-  return {
-    ...view,
-    // Rendered again inside the same providers, so the card keeps its state.
-    rerender: async (next: ReactElement) => {
-      await view.rerender(
-        <AuthenticationProvider>
-          <Settled>{next}</Settled>
-        </AuthenticationProvider>,
-      );
-      await settled();
-    },
-  };
-}
-// Every read the card started has come back: no query in use is still
-// waiting for its first answer, and none is being read.
-const settled = async () => {
-  await waitFor(() => {
-    const active = queries?.getQueryCache().findAll({ type: 'active' }) ?? [];
-    expect(active.length).toBeGreaterThan(0);
-    expect(
-      active.filter(
-        (query) =>
-          query.state.status === 'pending' ||
-          query.state.fetchStatus === 'fetching',
-      ),
-    ).toEqual([]);
-  });
-};
 
 const entry = {
   id: 'entry-1',
@@ -194,33 +174,19 @@ const entry = {
   },
 };
 
-// The long text's fold measures itself; jsdom has no observer to do so.
 beforeEach(() => {
-  queries = undefined;
-  if (!('ResizeObserver' in globalThis))
-    vi.stubGlobal(
-      'ResizeObserver',
-      class {
-        observe(): void {}
-        unobserve(): void {}
-        disconnect(): void {}
-      },
-    );
-  api.mockClear();
-  answer = { data: {} };
-  assign = true;
-  assistant = true;
+  state.api.mockReset();
+  state.api.mockResolvedValue({ data: {} });
+  state.assign = true;
+  state.assistant = true;
   state.senders = [];
   state.send.mockReset();
   state.send.mockResolvedValue(undefined);
 });
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
 
 describe('the task a follow-up card creates', () => {
   it('lays it out and accepts it as the person changed it', async () => {
-    await render(
+    render(
       <VerdictPanel
         entry={entry}
         recordId='lead-1'
@@ -265,17 +231,15 @@ describe('the task a follow-up card creates', () => {
     ).toBe('**准备要点**\n- 梳理方案\n\n**要问的问题**\n- 覆盖哪些环节？');
     await userEvent.keyboard('{Escape}');
     await userEvent.click(screen.getByRole('button', { name: '全部采纳' }));
-    await waitFor(() =>
-      expect(writes()).toContainEqual([
-        'leads/lead-1/evaluations/entry-1/decide',
-        'POST',
-        { decision: 'accept', fields: [], task: { name: '发送方案资料' } },
-      ]),
+    expect(state.api).toHaveBeenCalledWith(
+      'leads/lead-1/evaluations/entry-1/decide',
+      'POST',
+      { decision: 'accept', fields: [], task: { name: '发送方案资料' } },
     );
   });
 
   it('edits the start as yyyy-mm-dd HH:mm on a 24-hour clock', async () => {
-    await render(
+    render(
       <VerdictPanel
         entry={entry}
         recordId='lead-1'
@@ -284,7 +248,7 @@ describe('the task a follow-up card creates', () => {
       />,
     );
     await userEvent.dblClick(screen.getByRole('button', { name: '时间' }));
-    const start = await screen.findByRole('textbox', { name: '时间' });
+    const start = screen.getByRole('textbox', { name: '时间' });
     expect(start).not.toHaveAttribute('type', 'datetime-local');
     expect((start as HTMLInputElement).value).toMatch(
       /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/,
@@ -293,21 +257,19 @@ describe('the task a follow-up card creates', () => {
     await userEvent.type(start, '2026-10-09 15:45{Enter}');
     await userEvent.click(screen.getByRole('button', { name: '全部采纳' }));
     // Typed on the laptop's clock, sent as the instant it names.
-    await waitFor(() =>
-      expect(writes()).toContainEqual([
-        'leads/lead-1/evaluations/entry-1/decide',
-        'POST',
-        {
-          decision: 'accept',
-          fields: [],
-          task: { dueAt: new Date(2026, 9, 9, 15, 45).toISOString() },
-        },
-      ]),
+    expect(state.api).toHaveBeenCalledWith(
+      'leads/lead-1/evaluations/entry-1/decide',
+      'POST',
+      {
+        decision: 'accept',
+        fields: [],
+        task: { dueAt: new Date(2026, 9, 9, 15, 45).toISOString() },
+      },
     );
   });
-  it('keeps the owner for whoever may not assign', async () => {
-    assign = false;
-    await render(
+  it('keeps the owner for whoever may not assign', () => {
+    state.assign = false;
+    render(
       <VerdictPanel
         entry={entry}
         recordId='lead-1'
@@ -320,8 +282,8 @@ describe('the task a follow-up card creates', () => {
     expect(screen.queryByRole('button', { name: '负责人' })).toBeNull();
   });
 
-  it('is not laid out on a card the reader cannot decide', async () => {
-    await render(
+  it('is not laid out on a card the reader cannot decide', () => {
+    render(
       <VerdictPanel
         entry={entry}
         recordId='lead-1'
@@ -345,11 +307,11 @@ describe('a follow-up card without a model to ask', () => {
           onChanged={() => Promise.resolve()}
         />,
       );
-    const first = await card();
+    const first = card();
     expect(screen.getByPlaceholderText('告诉 AI 怎么改')).toBeTruthy();
     first.unmount();
-    assistant = false;
-    await card();
+    state.assistant = false;
+    card();
     // What the AI concluded, and taking it or leaving it, stay.
     expect(screen.getByText('将创建的任务')).toBeTruthy();
     expect(screen.getByRole('button', { name: '全部采纳' })).toBeTruthy();
@@ -370,14 +332,15 @@ describe('a follow-up card without a model to ask', () => {
     expect(
       await screen.findByText('还没有配置 AI 模型，请联系管理员。'),
     ).toBeTruthy();
-    expect(writes().some(([path]) => path.includes('revise'))).toBe(false);
+    expect(state.api).not.toHaveBeenCalledWith(
+      expect.stringContaining('revise'),
+      expect.anything(),
+    );
     await userEvent.click(screen.getByRole('button', { name: '全部采纳' }));
-    await waitFor(() =>
-      expect(writes()).toContainEqual([
-        'leads/lead-1/evaluations/entry-1/decide',
-        'POST',
-        expect.objectContaining({ decision: 'accept' }),
-      ]),
+    expect(state.api).toHaveBeenCalledWith(
+      'leads/lead-1/evaluations/entry-1/decide',
+      'POST',
+      expect.objectContaining({ decision: 'accept' }),
     );
   });
 });
@@ -404,7 +367,7 @@ describe('the planned task description', () => {
 
 describe('a follow-up that carries on an overdue task', () => {
   it('asks whether it was done, and records what came of it', async () => {
-    await render(
+    render(
       <VerdictPanel
         entry={{
           ...entry,
@@ -438,16 +401,14 @@ describe('a follow-up that carries on an overdue task', () => {
       '对方下周看演示',
     );
     await userEvent.click(screen.getByRole('button', { name: '全部采纳' }));
-    await waitFor(() =>
-      expect(writes()).toContainEqual([
-        'leads/lead-1/evaluations/entry-1/decide',
-        'POST',
-        {
-          decision: 'accept',
-          fields: [],
-          task: { mode: 'report', outcome: '对方下周看演示' },
-        },
-      ]),
+    expect(state.api).toHaveBeenCalledWith(
+      'leads/lead-1/evaluations/entry-1/decide',
+      'POST',
+      {
+        decision: 'accept',
+        fields: [],
+        task: { mode: 'report', outcome: '对方下周看演示' },
+      },
     );
     // Not done: moved instead, which needs no outcome.
     await userEvent.click(screen.getByRole('radio', { name: '未完成，改期' }));
@@ -525,8 +486,8 @@ describe('a follow-up that carries on a planned task', () => {
     },
   });
 
-  it('says when the task is ready as it is', async () => {
-    await render(
+  it('says when the task is ready as it is', () => {
+    render(
       <VerdictPanel
         entry={carry({ subject: '方案', body: '您好。' })}
         recordId='lead-1'
@@ -539,8 +500,8 @@ describe('a follow-up that carries on a planned task', () => {
     expect(screen.getByRole('button', { name: '全部采纳' })).toBeTruthy();
   });
 
-  it('says what accepting changes on it', async () => {
-    await render(
+  it('says what accepting changes on it', () => {
+    render(
       <VerdictPanel
         entry={carry({ subject: '方案', body: '您好，附上案例。' })}
         recordId='lead-1'
@@ -555,8 +516,10 @@ describe('a follow-up that carries on a planned task', () => {
   });
 
   it('may be told as done though not yet due, the notes written up by the AI', async () => {
-    answer = { data: { text: '**对方反馈**\n- 下周看演示' } };
-    await render(
+    state.api.mockResolvedValue({
+      data: { text: '**对方反馈**\n- 下周看演示' },
+    });
+    render(
       <VerdictPanel
         entry={carry({ subject: '方案', body: '您好。' })}
         recordId='lead-1'
@@ -569,12 +532,10 @@ describe('a follow-up that carries on a planned task', () => {
     const outcome = screen.getByRole('textbox', { name: '结果' });
     await userEvent.type(outcome, '张总说下周看演示');
     await userEvent.click(screen.getByRole('button', { name: 'AI 整理' }));
-    await waitFor(() =>
-      expect(writes()).toContainEqual([
-        'tasks/act-2/organiseFeedback',
-        'POST',
-        { text: '张总说下周看演示' },
-      ]),
+    expect(state.api).toHaveBeenCalledWith(
+      'tasks/act-2/organiseFeedback',
+      'POST',
+      { text: '张总说下周看演示' },
     );
     expect(
       (
@@ -591,19 +552,17 @@ describe('a follow-up that carries on a planned task', () => {
     expect(again).toBeChecked();
     await userEvent.click(again);
     await userEvent.click(screen.getByRole('button', { name: '全部采纳' }));
-    await waitFor(() =>
-      expect(writes().at(-1)).toEqual([
-        'leads/lead-1/evaluations/entry-1/decide',
-        'POST',
-        expect.objectContaining({
-          decision: 'accept',
-          task: expect.objectContaining({
-            mode: 'report',
-            outcome: '**对方反馈**\n- 下周看演示',
-            followUp: false,
-          }),
+    expect(state.api).toHaveBeenLastCalledWith(
+      'leads/lead-1/evaluations/entry-1/decide',
+      'POST',
+      expect.objectContaining({
+        decision: 'accept',
+        task: expect.objectContaining({
+          mode: 'report',
+          outcome: '**对方反馈**\n- 下周看演示',
+          followUp: false,
         }),
-      ]),
+      }),
     );
   });
 });
@@ -617,7 +576,7 @@ describe("a deal's follow-up card", () => {
       result: {
         recommendation: 'advance' as const,
         confidence: 'medium' as const,
-        stage: 'validation',
+        stage: 'quotation',
         summary: '演示做过，客户试用反馈良好',
         reasons: ['上周演示（备注）'],
         risks: ['还没见过拍板人'],
@@ -650,7 +609,7 @@ describe("a deal's follow-up card", () => {
   });
 
   it('advances the stage with the updates still ticked and plans the next step', async () => {
-    await render(
+    render(
       <VerdictPanel
         entity='opportunities'
         entry={deal({})}
@@ -671,23 +630,21 @@ describe("a deal's follow-up card", () => {
       '技术评估会',
     );
     await userEvent.click(screen.getByRole('button', { name: '全部采纳' }));
-    await waitFor(() =>
-      expect(writes()).toContainEqual([
-        'opportunities/opp-1/evaluations/entry-2/decide',
-        'POST',
-        {
-          decision: 'accept',
-          fields: ['expectedCloseAt'],
-          companyFields: [],
-          task: {},
-        },
-      ]),
+    expect(state.api).toHaveBeenCalledWith(
+      'opportunities/opp-1/evaluations/entry-2/decide',
+      'POST',
+      {
+        decision: 'accept',
+        fields: ['expectedCloseAt'],
+        companyFields: [],
+        task: {},
+      },
     );
   });
 
   // The terms on the table, each with where it stands against the approvals.
-  it('lists the terms and where each stands', async () => {
-    await render(
+  it('lists the terms and where each stands', () => {
+    render(
       <VerdictPanel
         entity='opportunities'
         entry={deal({
@@ -719,9 +676,9 @@ describe("a deal's follow-up card", () => {
   });
 
   // Followed up after its approvals were decided: which, and how.
-  it('names the approvals whose outcomes started it', async () => {
+  it('names the approvals whose outcomes started it', () => {
     const entry = deal({});
-    await render(
+    render(
       <VerdictPanel
         entity='opportunities'
         entry={{
@@ -748,7 +705,7 @@ describe("a deal's follow-up card", () => {
   });
 
   it('pauses with the task to resume it', async () => {
-    await render(
+    render(
       <VerdictPanel
         entity='opportunities'
         entry={deal({
@@ -771,12 +728,10 @@ describe("a deal's follow-up card", () => {
       '张伟 恢复跟进',
     );
     await userEvent.click(screen.getByRole('button', { name: '全部采纳' }));
-    await waitFor(() =>
-      expect(writes()).toContainEqual([
-        'opportunities/opp-1/evaluations/entry-2/decide',
-        'POST',
-        { decision: 'accept', fields: [], companyFields: [], task: {} },
-      ]),
+    expect(state.api).toHaveBeenCalledWith(
+      'opportunities/opp-1/evaluations/entry-2/decide',
+      'POST',
+      { decision: 'accept', fields: [], companyFields: [], task: {} },
     );
   });
 
@@ -793,7 +748,7 @@ describe("a deal's follow-up card", () => {
         },
       ],
     });
-    const view = await render(
+    const view = render(
       <VerdictPanel
         entity='opportunities'
         entry={{ ...done, status: 'running', ai: {} }}
@@ -803,7 +758,7 @@ describe("a deal's follow-up card", () => {
       />,
     );
     expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
-    await view.rerender(
+    view.rerender(
       <VerdictPanel
         entity='opportunities'
         entry={done}
@@ -817,17 +772,15 @@ describe("a deal's follow-up card", () => {
     for (const box of boxes)
       expect(box.getAttribute('aria-checked')).toBe('true');
     await userEvent.click(screen.getByRole('button', { name: '全部采纳' }));
-    await waitFor(() =>
-      expect(writes()).toContainEqual([
-        'opportunities/opp-1/evaluations/entry-2/decide',
-        'POST',
-        {
-          decision: 'accept',
-          fields: ['expectedCloseAt', 'amount'],
-          companyFields: ['website'],
-          task: {},
-        },
-      ]),
+    expect(state.api).toHaveBeenCalledWith(
+      'opportunities/opp-1/evaluations/entry-2/decide',
+      'POST',
+      {
+        decision: 'accept',
+        fields: ['expectedCloseAt', 'amount'],
+        companyFields: ['website'],
+        task: {},
+      },
     );
   });
 
@@ -853,7 +806,7 @@ describe("a deal's follow-up card", () => {
         },
       ],
     });
-    const view = await render(
+    const view = render(
       <VerdictPanel
         entity='opportunities'
         entry={both}
@@ -867,20 +820,18 @@ describe("a deal's follow-up card", () => {
     expect(update.getAttribute('aria-checked')).toBe('true');
     expect(finding.getAttribute('aria-checked')).toBe('false');
     await userEvent.click(screen.getByRole('button', { name: '全部采纳' }));
-    await waitFor(() =>
-      expect(writes().at(-1)).toEqual([
-        'opportunities/opp-1/evaluations/entry-2/decide',
-        'POST',
-        {
-          decision: 'accept',
-          fields: ['description'],
-          companyFields: [],
-          task: {},
-        },
-      ]),
+    expect(state.api).toHaveBeenLastCalledWith(
+      'opportunities/opp-1/evaluations/entry-2/decide',
+      'POST',
+      {
+        decision: 'accept',
+        fields: ['description'],
+        companyFields: [],
+        task: {},
+      },
     );
     // The company's findings written already: the deal's own still goes.
-    await view.rerender(
+    view.rerender(
       <VerdictPanel
         entity='opportunities'
         entry={{
@@ -897,17 +848,15 @@ describe("a deal's follow-up card", () => {
       />,
     );
     await userEvent.click(screen.getByRole('button', { name: '全部采纳' }));
-    await waitFor(() =>
-      expect(writes().at(-1)).toEqual([
-        'opportunities/opp-1/evaluations/entry-2/decide',
-        'POST',
-        {
-          decision: 'accept',
-          fields: ['description'],
-          companyFields: [],
-          task: {},
-        },
-      ]),
+    expect(state.api).toHaveBeenLastCalledWith(
+      'opportunities/opp-1/evaluations/entry-2/decide',
+      'POST',
+      {
+        decision: 'accept',
+        fields: ['description'],
+        companyFields: [],
+        task: {},
+      },
     );
   });
 
@@ -915,7 +864,7 @@ describe("a deal's follow-up card", () => {
   // before the email goes; cancelling sends, accepts and submits nothing.
   it('confirms the approvals before its email goes', async () => {
     state.senders = [{ id: 'box-1', address: 'rep@example.com' }];
-    await render(
+    render(
       <VerdictPanel
         entity='opportunities'
         entry={deal({
@@ -942,14 +891,14 @@ describe("a deal's follow-up card", () => {
     expect(state.send).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole('button', { name: '取消' }));
     expect(state.send).not.toHaveBeenCalled();
-    expect(writes()).toEqual([]);
+    expect(state.api).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole('button', { name: '全部采纳' }));
     await userEvent.click(
       screen.getByRole('button', { name: '采纳并提交审批' }),
     );
-    await waitFor(() => expect(state.send).toHaveBeenCalledWith(true));
+    expect(state.send).toHaveBeenCalledWith(true);
     // The send accepts the card once the email is gone (EmailStep).
-    expect(writes()).toEqual([]);
+    expect(state.api).not.toHaveBeenCalled();
   });
 
   // A slow send: the confirmation goes once, and the dialog can be neither
@@ -963,7 +912,7 @@ describe("a deal's follow-up card", () => {
           finish = resolve;
         }),
     );
-    await render(
+    render(
       <VerdictPanel
         entity='opportunities'
         entry={deal({
@@ -1036,7 +985,7 @@ describe("a deal's follow-up card", () => {
     };
     const sendAgain = async (ai: Record<string, unknown>) => {
       state.senders = [{ id: 'box-1', address: 'rep@example.com' }];
-      await render(
+      render(
         <VerdictPanel
           entity='opportunities'
           entry={emailCard(ai)}
@@ -1046,22 +995,16 @@ describe("a deal's follow-up card", () => {
         />,
       );
       await userEvent.click(screen.getByRole('button', { name: '全部采纳' }));
-      await waitFor(() => expect(state.send).toHaveBeenCalledWith(true));
+      expect(state.send).toHaveBeenCalledWith(true);
     };
     const enrich = 'opportunities/opp-1/evaluations/entry-2/enrich';
 
     it('leaves out the deal fields already written', async () => {
       await sendAgain({ updatedFields: ['description'] });
-      await waitFor(() =>
-        expect(writes()).toContainEqual([
-          enrich,
-          'POST',
-          {
-            fields: [],
-            companyFields: ['description'],
-          },
-        ]),
-      );
+      expect(state.api).toHaveBeenCalledWith(enrich, 'POST', {
+        fields: [],
+        companyFields: ['description'],
+      });
     });
 
     it('writes nothing ahead when everything was written', async () => {
@@ -1070,7 +1013,7 @@ describe("a deal's follow-up card", () => {
         enrichedAt: '2026-10-01T03:00:00.000Z',
         enrichedFields: ['description'],
       });
-      expect(writes()).toEqual([]);
+      expect(state.api).not.toHaveBeenCalled();
     });
 
     it("still writes the deal's field when only the company's was", async () => {
@@ -1078,16 +1021,10 @@ describe("a deal's follow-up card", () => {
         enrichedAt: '2026-10-01T03:00:00.000Z',
         enrichedFields: ['description'],
       });
-      await waitFor(() =>
-        expect(writes()).toContainEqual([
-          enrich,
-          'POST',
-          {
-            fields: ['description'],
-            companyFields: [],
-          },
-        ]),
-      );
+      expect(state.api).toHaveBeenCalledWith(enrich, 'POST', {
+        fields: ['description'],
+        companyFields: [],
+      });
     });
   });
 });
@@ -1095,8 +1032,8 @@ describe("a deal's follow-up card", () => {
 // An email as the next step plans no task: without a mailbox to send it
 // from here, accepting says the person sends it themselves.
 describe('a follow-up whose next step is an email', () => {
-  it('accepts without planning a contact, for a reader with no mailbox', async () => {
-    await render(
+  it('accepts without planning a contact, for a reader with no mailbox', () => {
+    render(
       <VerdictPanel
         entry={{
           ...entry,
@@ -1123,7 +1060,7 @@ describe('a follow-up whose next step is an email', () => {
 // what it found with its marks linking the pages; or why none was made.
 describe("a follow-up card's web look-up", () => {
   it('folds what it found, its marks linking the pages it read', async () => {
-    await render(
+    render(
       <VerdictPanel
         entry={{
           ...entry,
@@ -1171,8 +1108,8 @@ describe("a follow-up card's web look-up", () => {
     );
   });
 
-  it('says why the company was not looked up when one was due', async () => {
-    await render(
+  it('says why the company was not looked up when one was due', () => {
+    render(
       <VerdictPanel
         entry={{ ...entry, ai: { ...entry.ai, researchMiss: 'unavailable' } }}
         recordId='lead-1'

@@ -81,8 +81,8 @@ const zhCN: AppResource = {
     },
     leadStatuses: { new: '新线索', working: '跟进中', converted: '已转化' },
     stages: {
-      qualification: '需求确认',
-      proposal: '方案报价',
+      inquiry: '需求确认',
+      sampling: '方案报价',
       negotiation: '商务谈判',
       won: '赢单',
     },

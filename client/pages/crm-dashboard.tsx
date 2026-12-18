@@ -16,6 +16,7 @@ import {
 import { useNavigate } from 'react-router';
 import {
   AlertCircle,
+  AlarmClock,
   CalendarClock,
   Clock,
   PauseCircle,
@@ -252,6 +253,10 @@ export default function DashboardPage(): ReactElement {
                 </div>
               </div>,
             )}
+            {section(
+              'followUpReminders',
+              <FollowUpReminders data={data.followUpReminders as Data} />,
+            )}
           </>
         )}
       </CrmFrame>
@@ -316,6 +321,81 @@ function AttentionCard({
         {count}
       </span>
     </button>
+  );
+}
+
+// The follow-up reminders: today's follow-ups and the overdue ones, each a
+// list of customers whose next follow-up date falls there. A row opens the
+// customer's page; the overdue dates read red. Every stage but lost is
+// reminded of (dashboard.ts).
+function FollowUpReminders({ data }: { data?: Data }): ReactElement {
+  const navigate = useNavigate();
+  const { text } = useCrmText();
+  const list = (rows: unknown): Data[] =>
+    Array.isArray(rows) ? (rows as Data[]) : [];
+  const today = list(data?.today);
+  const overdue = list(data?.overdue);
+  const card = (title: string, rows: Data[], isOverdue: boolean): ReactElement => (
+    <div className='min-w-0'>
+      <h3 className='mb-2 flex items-center gap-2 px-1 text-sm font-medium'>
+        {isOverdue ? (
+          <AlarmClock className='size-4 text-destructive' aria-hidden />
+        ) : (
+          <CalendarClock className='size-4 text-muted-foreground' aria-hidden />
+        )}
+        {title}
+        <span className='text-muted-foreground tabular-nums'>
+          {rows.length}
+        </span>
+      </h3>
+      <div className='overflow-hidden rounded-xl border border-border bg-card shadow-xs'>
+        {rows.length ? (
+          <ul className='divide-y divide-border'>
+            {rows.map((row) => (
+              <li key={toText(row.id)}>
+                <button
+                  type='button'
+                  onClick={() =>
+                    void navigate(`/companies/${toText(row.id)}`)
+                  }
+                  className='flex w-full min-w-0 items-center justify-between gap-3 px-4 py-2.5 text-left transition-colors hover:bg-hover'
+                >
+                  <span className='min-w-0 truncate text-sm font-medium'>
+                    {toText(row.name)}
+                  </span>
+                  <span className='flex shrink-0 items-center gap-2 text-xs whitespace-nowrap'>
+                    <span className='text-muted-foreground'>
+                      {toText(
+                        text(`options.${toText(row.stage)}`, {
+                          defaultValue: toText(row.stage),
+                        }),
+                      )}
+                    </span>
+                    <span
+                      className={`tabular-nums ${
+                        isOverdue ? 'font-medium text-destructive' : 'text-muted-foreground'
+                      }`}
+                    >
+                      {toText(row.nextFollowUpAt).slice(0, 10)}
+                    </span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className='px-4 py-6 text-center text-sm text-muted-foreground'>
+            {isOverdue ? text('noOverdueFollowUps') : text('noFollowUpsToday')}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+  return (
+    <div className='grid grid-cols-1 gap-3 @3xl:grid-cols-2'>
+      {card(toText(text('todayFollowUps')), today, false)}
+      {card(toText(text('overdueFollowUps')), overdue, true)}
+    </div>
   );
 }
 

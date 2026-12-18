@@ -91,8 +91,8 @@ const enUS = {
     },
     leadStatuses: { new: 'New', working: 'Working', converted: 'Converted' },
     stages: {
-      qualification: 'Qualification',
-      proposal: 'Proposal',
+      inquiry: 'Qualification',
+      sampling: 'Proposal',
       negotiation: 'Negotiation',
       won: 'Won',
     },

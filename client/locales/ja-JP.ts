@@ -545,8 +545,8 @@ const jaJP: AppResource = {
       converted: 'コンバート済み',
     },
     stages: {
-      qualification: '要件確認',
-      proposal: '提案',
+      inquiry: '要件確認',
+      sampling: '提案',
       negotiation: '交渉',
       won: '受注',
     },

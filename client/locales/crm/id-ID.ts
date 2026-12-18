@@ -130,8 +130,6 @@ export const crmIdID: CrmWording = {
     retry: 'Coba lagi',
     showAllIn: 'Semua {{count}} di {{list}}',
     answering: 'AI sedang menjawab…',
-    noAnswer:
-      'AI tidak memberikan jawaban. Kembali ke hasil dan tanyakan lagi.',
     backToResults: 'Kembali ke hasil',
     continueAsking: 'Lanjut bertanya',
     askAbout: 'Tanya AI: {{text}}',
@@ -177,6 +175,8 @@ export const crmIdID: CrmWording = {
     partial: 'Penyedia menolak penerima berikut: {{recipients}}.',
     unknown:
       'Tidak dapat dipastikan apakah email terkirim. Periksa kotak surat Anda sebelum mengirim ulang.',
+    failed:
+      'Email tidak dapat dikirim. Periksa hasil pengiriman di kotak surat Anda.',
     logFailed:
       'Email terkirim, tetapi langkah lanjutannya tidak dapat diselesaikan. Muat ulang dan coba lagi.',
     noAccount:
@@ -502,8 +502,11 @@ export const crmIdID: CrmWording = {
     sent: 'Email terkirim; saran diterima.',
     openComposer: 'Edit di penyusun email',
     addCc: 'Cc',
+    notReady: 'Isi penerima, subjek, dan pesan terlebih dahulu.',
     noMailbox:
       'Hubungkan kotak surat untuk mengirim dari sini; untuk saat ini, salin drafnya.',
+    noIdentity:
+      'Kotak surat ini tidak memiliki alamat yang dapat digunakan untuk mengirim.',
   },
   approvalQuick: {
     titlePlaceholder: 'Untuk apa persetujuan ini',
@@ -537,9 +540,9 @@ export const crmIdID: CrmWording = {
   regionSearch: 'Cari provinsi atau negara…',
   regionNoMatch: 'Tidak ada provinsi atau negara dengan nama itu',
   loadMore: 'Muat lebih banyak',
-  loadMoreFailed: 'Tidak dapat memuat lebih banyak.',
   justNow: 'baru saja',
   tabScope: {
+    followUps: 'Follow-ups of this {{entity}}',
     tasks: 'Tugas yang terkait dengan {{entity}} ini',
     approvals: 'Persetujuan untuk {{entity}} ini',
     contacts: 'Kontak di {{entity}} ini',
@@ -550,9 +553,6 @@ export const crmIdID: CrmWording = {
   },
   detailsGroup: 'Detail',
   requiredField: 'Kolom ini wajib diisi',
-  invalidEmail: 'Masukkan alamat email yang valid',
-  nonNegative: 'Masukkan nol atau angka positif',
-  invalidNumber: 'Masukkan angka',
   openWebsite: 'Buka situs web di tab baru',
   openLinkedin: 'Buka LinkedIn di tab baru',
   noTasks: 'Belum ada tugas',
@@ -1683,6 +1683,7 @@ export const crmIdID: CrmWording = {
     },
   },
   entity: {
+    followUps: 'follow-up',
     leads: 'prospek',
     companies: 'perusahaan',
     contacts: 'kontak',
@@ -2627,6 +2628,7 @@ export const crmIdID: CrmWording = {
       'Dipantau: beritanya diperiksa di web setiap minggu. Klik untuk berhenti memantau.',
   },
   entities: {
+    followUps: 'Follow-ups',
     leads: 'Prospek',
     companies: 'Perusahaan',
     contacts: 'Kontak',
@@ -2635,6 +2637,20 @@ export const crmIdID: CrmWording = {
     approvals: 'Persetujuan',
   },
   fields: {
+    customerLevel: 'Customer level',
+    mainCategory: 'Main procurement category',
+    lastContactAt: 'Last contact',
+    nextFollowUpAt: 'Next follow-up',
+    followUpCycle: 'Follow-up cadence (days)',
+    requirementNotes: 'Requirement notes',
+    wechat: 'WeChat / social',
+    tradeTerm: 'Trade term',
+    paymentMethod: 'Payment method',
+    followUpAt: 'Follow-up date',
+    method: 'Method',
+    content: 'Follow-up content',
+    feedback: 'Customer feedback & next plan',
+    nextPlan: 'Next plan',
     id: 'ID data',
     name: 'Nama',
     leadName: 'Nama',
@@ -2732,6 +2748,39 @@ export const crmIdID: CrmWording = {
     companyType: 'Jenis perusahaan',
   },
   options: {
+    websiteInquiry: 'Website inquiry',
+    alibaba: 'Alibaba.com',
+    linkedin: 'LinkedIn',
+    coldEmail: 'Cold email',
+    socialMedia: 'Social media',
+    customsData: 'Customs data',
+    a: 'A',
+    b: 'B',
+    c: 'C',
+    FOB: 'FOB',
+    CIF: 'CIF',
+    EXW: 'EXW',
+    DDP: 'DDP',
+    tt: 'T/T',
+    lc: 'L/C',
+    dp: 'D/P',
+    da: 'D/A',
+    oa: 'O/A',
+    paypal: 'PayPal',
+    westernUnion: 'Western Union',
+    videoMeeting: 'Video meeting',
+    customerVisit: 'Customer visit',
+    sampleShipment: 'Sample shipment',
+    wechat: 'WeChat',
+    '3': 'Every 3 days',
+    '7': 'Every 7 days',
+    '14': 'Every 14 days',
+    '30': 'Every 30 days',
+    lead: 'Lead',
+    inquiry: 'Inquiry',
+    quotation: 'Quotation',
+    sampling: 'Sampling',
+    repurchase: 'Repeat order',
     manufacturing: 'Manufaktur',
     technology: 'Teknologi / perangkat lunak',
     telecommunications: 'Telekomunikasi',
@@ -2940,15 +2989,14 @@ export const crmIdID: CrmWording = {
     noRecipient:
       'Pelanggan ini tidak memiliki nomor yang dapat dikirimi WhatsApp.',
     demoAccounts: 'Akun demo tidak dapat dibuat.',
-    emailNotReady: 'Isi penerima, subjek, dan pesan terlebih dahulu.',
-    noSendIdentity:
-      'Kotak surat ini tidak memiliki alamat yang dapat digunakan untuk mengirim.',
-    mailNotSent:
-      'Email tidak dapat dikirim. Periksa hasil pengiriman di kotak surat Anda.',
-    importTooLarge: 'Ukuran file melebihi 5 MB.',
-    importColumns:
-      'Setiap judul kolom harus berupa kunci bidang dan hanya dipakai sekali. Unduh templat untuk melihatnya.',
-    invalidCsv:
-      'File tidak dapat dibaca: setiap baris harus memiliki jumlah sel yang sama dengan judul, dan bidang daftar harus berisi JSON yang valid.',
+  },
+  followUpReminders: 'Follow-up reminders',
+  todayFollowUps: 'Due today',
+  overdueFollowUps: 'Overdue',
+  noFollowUpsToday: 'Nothing due today.',
+  noOverdueFollowUps: 'Nothing overdue.',
+  writeFollowUp: 'Log follow-up',
+  followUpGroups: {
+    detail: 'Follow-up details',
   },
 };

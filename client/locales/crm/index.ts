@@ -199,10 +199,6 @@ const wording = {
     ],
     // The AI's answer in the dialog (search-answer.tsx).
     answering: ['The AI is answering…', 'AI 正在回答…'],
-    noAnswer: [
-      'The AI gave no answer. Go back to the results and ask again.',
-      'AI 没有给出回答，请返回搜索结果后重新提问。',
-    ],
     backToResults: ['Back to results', '返回搜索结果'],
     continueAsking: ['Continue asking', '继续追问'],
     askAbout: ['Ask AI: {{text}}', '问 AI：{{text}}'],
@@ -270,6 +266,10 @@ const wording = {
     unknown: [
       'Whether the email was sent could not be confirmed. Check your mailbox before sending again.',
       '无法确认邮件是否已发出，请先到邮箱里确认，再决定是否重发。',
+    ],
+    failed: [
+      'The email could not be sent. Check the delivery result in your mailbox.',
+      '邮件没有发出，请到邮箱查看发送结果。',
     ],
     logFailed: [
       'The email was sent, but what was to follow it could not be done. Refresh and try again.',
@@ -782,9 +782,18 @@ const wording = {
     openComposer: ['Edit in the mail composer', '在邮件窗口中编辑'],
     // Beside the recipients: the copy line, drawn once asked for.
     addCc: ['Cc', '抄送'],
+    // "Accept all" with the draft not ready to go.
+    notReady: [
+      'Fill in a recipient, the subject and the message first.',
+      '请先填写收件人、主题和正文。',
+    ],
     noMailbox: [
       'Connect a mailbox to send it from here; for now, copy the draft.',
       '连接邮箱后可直接在这里发送；现在可以先复制草稿。',
+    ],
+    noIdentity: [
+      'This mailbox has no address it may send from.',
+      '这个邮箱没有可用于发送的地址。',
     ],
   },
   // A new approval's quick dialog, laid out as a new task's.
@@ -837,11 +846,11 @@ const wording = {
     '没有找到这个省 / 州或国家',
   ],
   loadMore: ['Load more', '加载更多'],
-  loadMoreFailed: ["Couldn't load more.", '无法加载更多。'],
   justNow: ['just now', '刚刚'],
   // The line heading a record's tab, as the Mail tab's does: what the tab
   // lists, by the record's kind.
   tabScope: {
+    followUps: ['Follow-ups of this {{entity}}', '此{{entity}}的跟进'],
     tasks: ['Tasks linked to this {{entity}}', '关联到此{{entity}}的任务'],
     approvals: ['Approvals for this {{entity}}', '此{{entity}}的审批'],
     contacts: ['Contacts at this {{entity}}', '此{{entity}}的联系人'],
@@ -858,9 +867,6 @@ const wording = {
   // The heading over a record page's particulars when they are one list.
   detailsGroup: ['Details', '详情'],
   requiredField: ['This field is required', '此字段必填'],
-  invalidEmail: ['Enter a valid email address', '请输入有效的邮箱地址'],
-  nonNegative: ['Enter zero or a positive number', '请输入 0 或正数'],
-  invalidNumber: ['Enter a number', '请输入数字'],
   openWebsite: ['Open website in a new tab', '在新窗口打开官网'],
   openLinkedin: ['Open LinkedIn in a new tab', '在新窗口打开 LinkedIn'],
   noTasks: ['No tasks yet', '暂无任务'],
@@ -2605,6 +2611,7 @@ const wording = {
   },
   // Singular, for "New lead" / "Delete contact"; Chinese has no plural.
   entity: {
+    followUps: ['follow-up', '跟进'],
     leads: ['lead', '线索'],
     companies: ['company', '公司'],
     contacts: ['contact', '联系人'],
@@ -3202,6 +3209,7 @@ const wording = {
     ],
   },
   entities: {
+    followUps: ['Follow-ups', '跟进记录'],
     leads: ['Leads', '线索'],
     companies: ['Companies', '公司'],
     contacts: ['Contacts', '联系人'],
@@ -3211,6 +3219,20 @@ const wording = {
   },
 
   fields: {
+    customerLevel: ['Customer level', '客户等级'],
+    mainCategory: ['Main procurement category', '主营采购品类'],
+    lastContactAt: ['Last contact', '最近联系时间'],
+    nextFollowUpAt: ['Next follow-up', '下次跟进时间'],
+    followUpCycle: ['Follow-up cadence (days)', '跟进节奏（天）'],
+    requirementNotes: ['Requirement notes', '需求备注'],
+    wechat: ['WeChat / social', '微信 / 社交账号'],
+    tradeTerm: ['Trade term', '贸易术语'],
+    paymentMethod: ['Payment method', '付款方式'],
+    followUpAt: ['Follow-up date', '跟进日期'],
+    method: ['Method', '跟进方式'],
+    content: ['Follow-up content', '跟进内容'],
+    feedback: ['Customer feedback & next plan', '客户反馈与下一步计划'],
+    nextPlan: ['Next plan', '下一步计划'],
     id: ['Record ID', '记录 ID'],
     name: ['Name', '名称'],
     leadName: ['Name', '姓名'],
@@ -3333,6 +3355,39 @@ const wording = {
     companyType: ['Company type', '公司类型'],
   },
   options: {
+    websiteInquiry: ['Website inquiry', '独立站询盘'],
+    alibaba: ['Alibaba.com', '阿里国际站'],
+    linkedin: ['LinkedIn', '领英'],
+    coldEmail: ['Cold email', '开发信'],
+    socialMedia: ['Social media', '社媒营销'],
+    customsData: ['Customs data', '海关数据'],
+    a: ['A', 'A'],
+    b: ['B', 'B'],
+    c: ['C', 'C'],
+    FOB: ['FOB', 'FOB'],
+    CIF: ['CIF', 'CIF'],
+    EXW: ['EXW', 'EXW'],
+    DDP: ['DDP', 'DDP'],
+    tt: ['T/T', '电汇 T/T'],
+    lc: ['L/C', '信用证 L/C'],
+    dp: ['D/P', '付款交单 D/P'],
+    da: ['D/A', '承兑交单 D/A'],
+    oa: ['O/A', '赊销 O/A'],
+    paypal: ['PayPal', 'PayPal'],
+    westernUnion: ['Western Union', '西联汇款'],
+    videoMeeting: ['Video meeting', '视频会议'],
+    customerVisit: ['Customer visit', '客户来访'],
+    sampleShipment: ['Sample shipment', '样品寄送'],
+    wechat: ['WeChat', '微信'],
+    '3': ['Every 3 days', '每 3 天'],
+    '7': ['Every 7 days', '每 7 天'],
+    '14': ['Every 14 days', '每 14 天'],
+    '30': ['Every 30 days', '每 30 天'],
+    lead: ['Lead', '线索'],
+    inquiry: ['Inquiry', '询盘'],
+    quotation: ['Quotation', '报价'],
+    sampling: ['Sampling', '打样'],
+    repurchase: ['Repeat order', '复购返单'],
     manufacturing: ['Manufacturing', '制造业'],
     technology: ['Technology / software', '科技 / 软件'],
     telecommunications: ['Telecommunications', '通信'],
@@ -3405,8 +3460,8 @@ const wording = {
     proposal: ['Proposal', '方案报价'],
     negotiation: ['Negotiation', '商务谈判'],
     contract: ['Contract', '合同签署'],
-    won: ['Won', '赢单'],
-    lost: ['Lost', '输单'],
+    won: ['Won', '成交'],
+    lost: ['Lost', '战败流失'],
     paused: ['Paused', '暂停'],
     newBusiness: ['New business', '新业务'],
     expansion: ['Expansion', '增购'],
@@ -3668,30 +3723,15 @@ const wording = {
       'The demo accounts could not be created.',
       '无法创建演示账号。',
     ],
-    // An email step's send (email-step.tsx): the draft not ready to go,
-    // a mailbox with no address it may send from, the provider refusing it.
-    emailNotReady: [
-      'Fill in a recipient, the subject and the message first.',
-      '请先填写收件人、主题和正文。',
-    ],
-    noSendIdentity: [
-      'This mailbox has no address it may send from.',
-      '这个邮箱没有可用于发送的地址。',
-    ],
-    mailNotSent: [
-      'The email could not be sent. Check the delivery result in your mailbox.',
-      '邮件没有发出，请到邮箱查看发送结果。',
-    ],
-    // A CSV file the import cannot take (import-export.tsx).
-    importTooLarge: ['The file exceeds 5 MB.', '文件超过 5 MB。'],
-    importColumns: [
-      'Each column header must be a field key, used once. Download the template to see them.',
-      '表头须为字段键且不能重复，可下载模板查看。',
-    ],
-    invalidCsv: [
-      "The file can't be read: each row needs as many cells as the header, and array fields need valid JSON.",
-      '文件无法读取：每行的单元格数须与表头一致，数组字段须为有效的 JSON。',
-    ],
+  },
+  followUpReminders: ['Follow-up reminders', '跟进提醒'],
+  todayFollowUps: ['Due today', '今日待跟进'],
+  overdueFollowUps: ['Overdue', '逾期未跟进'],
+  noFollowUpsToday: ['Nothing due today.', '今日没有待跟进的客户。'],
+  noOverdueFollowUps: ['Nothing overdue.', '没有逾期未跟进的客户。'],
+  writeFollowUp: ['Log follow-up', '写跟进'],
+  followUpGroups: {
+    detail: ['Follow-up details', '跟进详情'],
   },
 } as const;
 type Translated<T> = T extends readonly [string, string]

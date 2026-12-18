@@ -5,7 +5,6 @@ import {
   probabilities,
   toText,
   type CrmRecord,
-  type CrmSettings,
   type Entity,
 } from './schema.js';
 import { lastExchanges, upcomingTasks } from './exchanges.js';
@@ -64,31 +63,23 @@ export async function statistics(
   actor: Actor,
   entity: Entity,
   options: ListOptions,
-  snapshot?: {
-    records: CrmRecord[];
-    settings: CrmSettings;
-    now: Date;
-    contactCompanies: Set<unknown>;
-    opportunities: CrmRecord[];
-  },
-) {
-  const records =
-    snapshot?.records ??
-    (await allRecords(service, actor, entity, {
-      ...options,
-      from: undefined,
-      to: undefined,
-    }));
-  const settings = snapshot?.settings ?? (await service.settings());
-  const now = snapshot?.now ?? new Date();
-  const formatter = new Intl.DateTimeFormat('en-CA', {
-    timeZone: settings.timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
+): Promise<Row> {
+  const records = await allRecords(service, actor, entity, {
+    ...options,
+    from: undefined,
+    to: undefined,
   });
+  const settings = await service.settings();
+  const now = new Date();
   const date = (value: unknown): string =>
-    value ? formatter.format(new Date(toText(value))) : '';
+    value
+      ? new Intl.DateTimeFormat('en-CA', {
+          timeZone: settings.timeZone,
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit',
+        }).format(new Date(toText(value)))
+      : '';
   const today = date(now);
   const total: Row = { total: records.length };
   let members: Record<string, string[]> | undefined;
@@ -167,21 +158,14 @@ export async function statistics(
     Math.max(exchanges.get(r.id) ?? 0, +new Date(r.createdAt));
 
   if (entity === 'companies') {
-    const contactCompanies =
-      snapshot?.contactCompanies ??
-      new Set(
-        (await allRecords(service, actor, 'contacts')).map((c) => c.companyId),
-      );
-    const opportunities =
-      snapshot?.opportunities ??
-      (await allRecords(service, actor, 'opportunities'));
+    const contacts = await allRecords(service, actor, 'contacts');
+    const opportunities = await allRecords(service, actor, 'opportunities');
     const openStages = new Set([
-      'contact',
-      'qualification',
-      'validation',
-      'proposal',
+      'lead',
+      'inquiry',
+      'quotation',
+      'sampling',
       'negotiation',
-      'contract',
     ]);
     // The dashboard's staleCompany rule, so the card and the reminder agree.
     // A scheduled task does not clear it: the company has still not been
@@ -191,16 +175,15 @@ export async function statistics(
         r.status !== 'churned' &&
         +now - lastExchangeAt(r) > settings.staleDays * 86400000,
     );
-    const noContacts = records.filter((r) => !contactCompanies.has(r.id));
-    const openCompanies = new Set(
-      opportunities
-        .filter((o) => openStages.has(toText(o.stage)))
-        .map((o) => o.companyId),
+    const noContacts = records.filter(
+      (r) => !contacts.some((c) => c.companyId === r.id),
     );
     const noOpenOpportunity = records.filter(
       (r) =>
         ['qualified', 'customer'].includes(toText(r.status)) &&
-        !openCompanies.has(r.id),
+        !opportunities.some(
+          (o) => o.companyId === r.id && openStages.has(toText(o.stage)),
+        ),
     );
     const newThisMonth = records.filter((r) => inMonth(r.createdAt));
     const customers = records.filter((r) => r.status === 'customer');
@@ -208,21 +191,28 @@ export async function statistics(
     // month. The move is read from history, since the record keeps no date
     // for it; only the churned companies are looked up.
     const churned = records.filter((r) => r.status === 'churned');
-    const moves = churned.length
-      ? await service.database
-          .query()
-          .selectFrom('crmHistory')
-          .select((eb) => ['recordId', eb.fn.max('createdAt').as('lastMove')])
-          .where('entity', '=', 'companies')
-          .where('action', '=', 'status')
-          .where('toValue', '=', 'churned')
-          .groupBy('recordId')
-          .execute()
-      : [];
-    const recent = new Set(
-      moves.filter((m) => inMonth(m.lastMove)).map((m) => m.recordId),
-    );
-    const churnedThisMonth = churned.filter((r) => recent.has(r.id));
+    const churnedThisMonth: CrmRecord[] = [];
+    for (let offset = 0; offset < churned.length; offset += 400) {
+      const slice = churned.slice(offset, offset + 400);
+      const moves = await service.database
+        .query()
+        .selectFrom('crmHistory')
+        .select(['recordId', 'createdAt'])
+        .where('entity', '=', 'companies')
+        .where('action', '=', 'status')
+        .where('toValue', '=', 'churned')
+        .where(
+          'recordId',
+          'in',
+          slice.map((r) => r.id),
+        )
+        .orderBy('createdAt', 'desc')
+        .execute();
+      for (const r of slice) {
+        const latest = moves.find((m) => m.recordId === r.id);
+        if (latest && inMonth(latest.createdAt)) churnedThisMonth.push(r);
+      }
+    }
     // Card order: how big the book is, what needs doing, which way it moves.
     // newThisMonth is not a card; the churn card quotes it in its note.
     Object.assign(total, {
@@ -284,10 +274,11 @@ export async function statistics(
   }
   if (entity === 'opportunities') {
     const open = records.filter(
-      (r) => !['won', 'lost', 'paused'].includes(toText(r.stage)),
+      (r) =>
+        !['won', 'lost', 'repurchase'].includes(toText(r.stage)),
     );
     const decided = records.filter((r) =>
-      ['won', 'lost'].includes(toText(r.stage)),
+      ['won', 'lost', 'repurchase'].includes(toText(r.stage)),
     );
     const amounts = (values: CrmRecord[], weighted = false): Row =>
       values.reduce<Row>(
@@ -312,7 +303,7 @@ export async function statistics(
       (r) => r.expectedCloseAt && +new Date(toText(r.expectedCloseAt)) < +now,
     );
     const wonThisMonth = records.filter(
-      (r) => r.stage === 'won' && inMonth(r.closedAt),
+      (r) => ['won', 'repurchase'].includes(toText(r.stage)) && inMonth(r.closedAt),
     );
     // Stalled, as a lead is: open, no exchange for the leads' stale days
     // and nothing planned ahead (the daily deal check's "silent" signal).
@@ -336,7 +327,8 @@ export async function statistics(
       wonThisMonth: amounts(wonThisMonth),
       // All time, like the lead conversion rate: decided deals only.
       winRate: decided.length
-        ? decided.filter((r) => r.stage === 'won').length / decided.length
+        ? decided.filter((r) => ['won', 'repurchase'].includes(toText(r.stage)))
+            .length / decided.length
         : null,
     });
     members = {

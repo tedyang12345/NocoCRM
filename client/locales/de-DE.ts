@@ -551,8 +551,8 @@ const deDE: AppResource = {
       converted: 'Konvertiert',
     },
     stages: {
-      qualification: 'Qualifizierung',
-      proposal: 'Angebot',
+      inquiry: 'Qualifizierung',
+      sampling: 'Angebot',
       negotiation: 'Verhandlung',
       won: 'Gewonnen',
     },

@@ -547,8 +547,8 @@ const esES: AppResource = {
       converted: 'Convertido',
     },
     stages: {
-      qualification: 'Cualificación',
-      proposal: 'Propuesta',
+      inquiry: 'Cualificación',
+      sampling: 'Propuesta',
       negotiation: 'Negociación',
       won: 'Ganada',
     },

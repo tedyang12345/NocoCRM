@@ -188,7 +188,7 @@ export async function convertLead(
         // edition are clear, which is what qualification asks for: the deal
         // starts there rather than at first contact (the opportunity
         // follow-up skill's stages).
-        stage: 'qualification',
+        stage: 'inquiry',
         amount: input.amount ?? null,
         // What the person set on the deal in the conversion dialog beside
         // its name and amount; the rest comes from the lead and the company.

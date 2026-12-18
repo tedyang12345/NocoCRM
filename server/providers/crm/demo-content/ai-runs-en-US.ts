@@ -1569,7 +1569,7 @@ export const enAiRuns: DemoAiRuns = {
       result: {
         recommendation: 'advance',
         confidence: 'medium',
-        stage: 'qualification',
+        stage: 'inquiry',
         summary:
           'Requirements call booked for Friday; stage evidence is there but terms need approval.',
         brief:
@@ -1714,7 +1714,7 @@ export const enAiRuns: DemoAiRuns = {
       result: {
         recommendation: 'advance',
         confidence: 'medium',
-        stage: 'proposal',
+        stage: 'sampling',
         summary:
           'Quote confirmed and internal approval started; move to Proposal.',
         brief:

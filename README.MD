@@ -25,6 +25,29 @@
 
 NocoCRM is an open-source B2B sales CRM built on [NocoBase](https://www.nocobase.com). It comes with 7 sales agents and integrates your email and WhatsApp: following up on leads and opportunities, replying to messages right away, and reviewing approvals with you. Agents suggest; you decide.
 
+## Foreign-trade customization (外贸定制)
+
+This fork customizes NocoCRM for foreign-trade (外贸) teams:
+
+- **Companies (公司信息):** name, country/region, source channel, customer level A/B/C, website, industry, main procurement category, requirement notes, and follow-up settings (last contact, next follow-up, cadence of 3/7/14/30 days).
+- **Contacts (联系人):** name, job title, email, phone/WhatsApp, WeChat or another social account.
+- **Deals (业务成交):** trade stages, intended amount with currency (USD/EUR/GBP/AUD and more), trade terms (FOB/CIF/EXW/DDP), payment method (T/T, L/C, D/P, D/A, O/A, PayPal, Western Union) and the owner. Won amounts are summarized per currency in the reports and summary endpoints.
+- **Follow-up records (跟进记录):** required date, method (email, phone, WhatsApp, video meeting, customer visit, sample shipment, WeChat, LinkedIn, exhibition, other) and content; optional customer feedback and next plan, the stage to advance to and the next follow-up time. Saving one updates its customer and deal automatically: current stage, last contact time and next follow-up time (planned from the cadence when none is given). The customer's timeline and its Follow-ups tab keep them.
+- **Stage system (阶段体系):** 线索 Lead → 询盘 Inquiry → 报价 Quotation → 打样 Sampling → 谈判 Negotiation → 成交 Won → 复购返单 Repeat order, plus 战败流失 Lost to close a customer. Every stage but Lost is included in the reminders.
+- **Reminders (自动提醒):** the overview lists 今日待跟进 (due today) and 逾期未跟进 (overdue); overdue dates read red in the lists, and a row opens the customer's page.
+- **Twelve source channels (来源渠道):** exhibition, website inquiry, Alibaba.com, LinkedIn, cold email, customer referral, employee referral, partner, search engine, social media, customs data, other.
+
+### Build and run
+
+GitHub Actions builds the packages and publishes the Docker image on every push to `main` (`.github/workflows/trade-build.yml`):
+
+```bash
+docker pull ghcr.io/tedyang12345/nococrm:foreign-trade
+```
+
+The image is private until the package is made public on GitHub, or pull it after `docker login ghcr.io`.
+
+
 https://github.com/user-attachments/assets/b251f2d2-ed55-43e8-8526-507c1130eb5c
 
 ## Features

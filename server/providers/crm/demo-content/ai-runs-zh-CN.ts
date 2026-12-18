@@ -1072,7 +1072,7 @@ export const zhAiRuns: DemoAiRuns = {
       result: {
         recommendation: 'advance',
         confidence: 'medium',
-        stage: 'qualification',
+        stage: 'inquiry',
         summary: '客户已定周三下午演示，需求与部署要求已明确，可推进到需求确认',
         brief:
           '徐雅琳已确认本周三下午两点带教务部门同事参加演示，并补充要求按学院分权限、各学院只看自己的数据；此前还明确排课要按校区、教室、教师三个维度查冲突，通知先沿用现有渠道，目前仍在比较专业版与企业版。下一步把演示聚焦到本校的排课与分权限场景，并借这次见面接触分管教务的领导和采购流程。主要缺口是决策人参与程度、上线时间与预算都还不清楚，客户也未表态。',
@@ -1544,7 +1544,7 @@ export const zhAiRuns: DemoAiRuns = {
       result: {
         recommendation: 'continue',
         confidence: 'medium',
-        stage: 'qualification',
+        stage: 'inquiry',
         summary: '王思菲已定周五下午三点需求沟通，先开好这场会',
         brief:
           '客户最新邮件（{{date:-2}}）已确认周五下午三点做患者随访应用的需求沟通，并会带随访中心护士长参加，这封邮件已由这次回复作答。商机仍停在初步接触：客户尚未说明随访系统的具体场景、使用规模以及部署和版本要求，因此不推进阶段，下一步是开好这场需求沟通会。另需注意 3-4-3 付款节点已口头答应客户但超出审批标准，审批通过前不能写进合同；商机名称和描述写的是院内行政流程平台，与随访应用不一致，需要澄清。',

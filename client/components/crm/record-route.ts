@@ -1,4 +1,4 @@
-import type { Entity } from './api.js';
+import { toText, type Entity } from './api.js';
 
 // A record's page is /<entity>/<id>, its tab /<entity>/<id>/<tab>, one route
 // a kind (client/routes.ts). They sat under /crm until 2026-10-19: mounted
@@ -11,10 +11,26 @@ export const RECORD_ENTITIES: readonly Entity[] = [
   'contacts',
   'tasks',
   'approvals',
+  'followUps',
 ];
 
 export function isRecordEntity(value: string | undefined): value is Entity {
   return RECORD_ENTITIES.includes(value as Entity);
+}
+
+// The address segment of a record's page. The follow-up records read
+// "follow-ups", their entity staying `followUps`.
+const PATH_SEGMENTS: Partial<Record<Entity, string>> = {
+  followUps: 'follow-ups',
+};
+
+export function recordPath(entity: Entity, id: string): string {
+  return `/${PATH_SEGMENTS[entity] ?? toText(entity)}/${toText(id)}`;
+}
+
+// A kind's list page (after deleting a record, the page leads there).
+export function entityPath(entity: Entity): string {
+  return `/${PATH_SEGMENTS[entity] ?? toText(entity)}`;
 }
 
 // The record an address names: its kind and id, and its tab when there is
@@ -22,8 +38,13 @@ export function isRecordEntity(value: string | undefined): value is Entity {
 export function recordOf(
   pathname: string,
 ): { entity: Entity; id: string; tab?: string } | undefined {
-  const [entity, id, tab] = pathname.split('/').filter(Boolean);
-  if (!isRecordEntity(entity) || !id) return undefined;
+  const [segment, id, tab] = pathname.split('/').filter(Boolean);
+  const entity = isRecordEntity(segment)
+    ? segment
+    : segment === 'follow-ups'
+      ? ('followUps' as Entity)
+      : undefined;
+  if (!entity || !id) return undefined;
   return tab ? { entity, id, tab } : { entity, id };
 }
 

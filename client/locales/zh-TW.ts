@@ -514,8 +514,8 @@ const zhTW: AppResource = {
       converted: '已轉換',
     },
     stages: {
-      qualification: '需求確認',
-      proposal: '方案報價',
+      inquiry: '需求確認',
+      sampling: '方案報價',
       negotiation: '商務談判',
       won: '贏單',
     },
