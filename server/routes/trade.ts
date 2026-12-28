@@ -39,7 +39,12 @@ export function registerTradeRoutes(
   app: Application,
   router: Hono<CrmEnv>,
 ): void {
-  const service = new TradeService(app.container.resolve(databaseManagerToken));
+  // The database manager is resolved per request rather than here: the CRM
+  // server tests build this router before the application has registered its
+  // services, and resolving it at registration would make the router fail to
+  // load there (tests/helpers/crm-server.ts).
+  const service = () =>
+    new TradeService(app.container.resolve(databaseManagerToken));
   const tags = ['Trade'];
   const read = "Returns only what the reader's permission set lets them read.";
   const notFound = apiErrorResponse(
@@ -72,7 +77,7 @@ export function registerTradeRoutes(
         '403': refused,
       },
     }),
-    async (c) => c.json({ data: await service.definitions(c.get('actor')) }),
+    async (c) => c.json({ data: await service().definitions(c.get('actor')) }),
   );
 
   // The records a form may point at: a buyer, its people, its deals, its
@@ -93,7 +98,7 @@ export function registerTradeRoutes(
         '403': refused,
       },
     }),
-    async (c) => c.json({ data: await service.references(c.get('actor')) }),
+    async (c) => c.json({ data: await service().references(c.get('actor')) }),
   );
 
   // How many records each object holds, for the tabs' badges.
@@ -113,7 +118,7 @@ export function registerTradeRoutes(
         '403': refused,
       },
     }),
-    async (c) => c.json({ data: await service.counts(c.get('actor')) }),
+    async (c) => c.json({ data: await service().counts(c.get('actor')) }),
   );
 
   router.get(
@@ -136,7 +141,7 @@ export function registerTradeRoutes(
     apiValidator('query', TradeListQuery),
     async (c) =>
       c.json({
-        data: await service.list(
+        data: await service().list(
           c.get('actor'),
           c.req.valid('param').object,
           c.req.valid('query'),
@@ -166,7 +171,7 @@ export function registerTradeRoutes(
     async (c) =>
       c.json(
         {
-          data: await service.save(
+          data: await service().save(
             c.get('actor'),
             c.req.valid('param').object,
             c.req.valid('json'),
@@ -196,7 +201,7 @@ export function registerTradeRoutes(
     apiValidator('param', TradeRecordParams),
     async (c) =>
       c.json({
-        data: await service.get(
+        data: await service().get(
           c.get('actor'),
           c.req.valid('param').object,
           c.req.valid('param').id,
@@ -230,7 +235,7 @@ export function registerTradeRoutes(
     apiValidator('json', TradeInput),
     async (c) =>
       c.json({
-        data: await service.save(
+        data: await service().save(
           c.get('actor'),
           c.req.valid('param').object,
           c.req.valid('json'),
@@ -263,7 +268,7 @@ export function registerTradeRoutes(
     }),
     apiValidator('param', TradeRecordParams),
     async (c) => {
-      await service.remove(
+      await service().remove(
         c.get('actor'),
         c.req.valid('param').object,
         c.req.valid('param').id,
