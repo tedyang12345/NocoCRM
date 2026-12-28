@@ -1,9 +1,24 @@
-import type { CrmWording } from './index.js';
+import { crmEn, type CrmWording } from './index.js';
 
 // The CRM's copy in de-DE: the same keys as `wording` in ./index.ts,
 // a string each. A key added there is added here too, or the type check
 // fails.
 export const crmDeDE: CrmWording = {
+  // The foreign-trade desk (./index.ts). Its labels are the English copy
+  // until this language's own are written; what is written here is the page
+  // title, the four object names and the new-record heading.
+  trade: {
+    ...crmEn.trade,
+    title: 'Außenhandel',
+    objects: {
+      ...crmEn.trade.objects,
+      products: 'Produkte',
+      quotations: 'Angebote',
+      orders: 'Aufträge',
+      payments: 'Zahlungen',
+    },
+    newRecord: 'Neues {{object}}',
+  },
   conversionRate: 'Konvertierungsrate',
   uncontacted: 'Leads ohne Erstkontakt',
   uncontactedCard: 'Neue Leads',

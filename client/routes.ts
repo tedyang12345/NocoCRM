@@ -11,6 +11,7 @@ import {
   Handshake,
   LayoutDashboard,
   Radar,
+  Ship,
   Sparkles,
   SquareCheckBig,
 } from 'lucide-react';
@@ -127,6 +128,18 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
         path: '/reports',
       },
     ],
+  },
+  // The foreign-trade desk (pages/crm-trade.tsx, server/routes/trade.ts): the
+  // product library, the quotations offered to a buyer, the orders that follow
+  // an accepted one and the payments received against them, one page with a
+  // tab each, at /trade. Its page grant is the one the API checks.
+  {
+    name: 'crm-trade',
+    path: '/trade',
+    auth: 'required',
+    authz: page('crm-trade'),
+    navigation: { title: 'crm.trade.title', icon: Ship },
+    componentLoader: () => import('./pages/crm-trade.js'),
   },
   // Communication: the channels the team talks to customers through. The Mail plugin puts its own entry here
   // (`mail()` in client/plugins.ts), above WhatsApp.

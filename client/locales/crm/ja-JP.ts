@@ -1,9 +1,24 @@
-import type { CrmWording } from './index.js';
+import { crmEn, type CrmWording } from './index.js';
 
 // The CRM's copy in ja-JP: the same keys as `wording` in ./index.ts,
 // a string each. A key added there is added here too, or the type check
 // fails.
 export const crmJaJP: CrmWording = {
+  // The foreign-trade desk (./index.ts). Its labels are the English copy
+  // until this language's own are written; what is written here is the page
+  // title, the four object names and the new-record heading.
+  trade: {
+    ...crmEn.trade,
+    title: '海外貿易',
+    objects: {
+      ...crmEn.trade.objects,
+      products: '製品',
+      quotations: '見積書',
+      orders: '注文',
+      payments: '入金',
+    },
+    newRecord: '{{object}}を新規作成',
+  },
   conversionRate: 'コンバート率',
   uncontacted: '初回連絡待ちのリード',
   uncontactedCard: '新規リード',

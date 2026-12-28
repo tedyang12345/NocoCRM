@@ -6,6 +6,11 @@ import {
 import { definePermissionSet } from '@nocobase/authorization/permission-sets';
 import { recordAccess } from '@nocobase/app-plugin-authorization/server';
 import { definitions, entities, type Entity } from './schema.js';
+import {
+  tradeDefinitions,
+  tradeObjects,
+  type TradeObject,
+} from '../trade/schema.js';
 import { roleKey } from './roles.js';
 
 // The CRM's permission model as the authorization plugin's resources: what
@@ -25,6 +30,11 @@ const crm = (key: string): AuthorizationTitle => ({
 });
 
 export const CRM_SALES_RESOURCE = 'crm.sales';
+// The foreign-trade module (providers/trade): one resource for the
+// capability that goes beyond one's own documents, and one page its four
+// objects are worked on (the object resources are declared below).
+export const CRM_TRADE_RESOURCE = 'crm.trade';
+export const CRM_TRADE_PAGE = 'crm-trade';
 // One scope key for every object operation: the set stores
 // `{ view: { records: 'allRecords' } }` and the page shows one selector.
 export const RECORDS_SCOPE = 'records';
@@ -154,6 +164,9 @@ export const crmPages: readonly { name: string; title: AuthorizationTitle }[] =
     // The company's WhatsApp conversations (whatsapp/service.ts); a
     // conversation linked to a record is also read by whoever reads it.
     { name: 'crm-whatsapp', title: crm('authz.pages.whatsapp') },
+    // The foreign-trade desk: the product library, the quotations, the
+    // orders and the payments, on one page (client/routes.ts).
+    { name: CRM_TRADE_PAGE, title: crm('trade.title') },
   ];
 
 export function pageGrant(name: string): PermissionGrant {
@@ -168,6 +181,7 @@ export function pageGrant(name: string): PermissionGrant {
 export function pageGrants(name: string): PermissionGrant[] {
   const actions: Record<string, [string, string][]> = {
     'crm-whatsapp': [[CRM_WHATSAPP_RESOURCE, 'view']],
+    [CRM_TRADE_PAGE]: [[CRM_TRADE_RESOURCE, 'view']],
     [MAIL_WORKSPACE_PAGE]: [
       [MAIL_WORKSPACE_PAGE, 'use'],
       [MAIL_WORKSPACE_PAGE, 'send'],
@@ -225,6 +239,116 @@ export function salesGrant(
   };
 }
 
+// ---------------------------------------------------------------------------
+// The foreign-trade module (providers/trade). The four objects a trade desk
+// works in get the same shape of operations the CRM's own objects have, on
+// their own tables, plus one capability: managing any trade document, which
+// is what separates a manager from a salesperson here.
+// ---------------------------------------------------------------------------
+
+export function tradeResourceName(object: TradeObject): string {
+  return `crm.${object}`;
+}
+
+function tradeResource(object: TradeObject): ResourceDefinition {
+  const action = (
+    name: EntityAction,
+    on: 'read' | 'create' | 'update' | 'delete',
+  ) => ({
+    title: crm(`authz.actions.${name}`),
+    scopes: [{ slot: RECORDS_SCOPE, on, fields: '*' as const }],
+  });
+  return {
+    id: tradeResourceName(object),
+    title: crm(`trade.objects.${object}`),
+    usedOn: [CRM_TRADE_PAGE],
+    collections: { [RECORDS_SCOPE]: tradeDefinitions[object].table },
+    objectSlot: RECORDS_SCOPE,
+    recordAccess: Object.keys(recordScopes),
+    actions: {
+      view: action('view', 'read'),
+      create: action('create', 'create'),
+      edit: action('edit', 'update'),
+      delete: action('delete', 'delete'),
+    },
+  };
+}
+
+export const crmTradeEntityResources = Object.fromEntries(
+  tradeObjects.map((object) => [object, tradeResource(object)]),
+) as Record<TradeObject, ResourceDefinition>;
+
+// The capability beyond one's own records: viewing the module at all, and
+// managing any of its documents (a product, a quotation, an order, a
+// payment). The module asks for these (providers/trade/service.ts): without
+// `view` a reader sees no trade page, and without `manage` one changes only
+// the documents they own or created, as a salesperson does elsewhere.
+export const crmTradeResource: ResourceDefinition = {
+  id: CRM_TRADE_RESOURCE,
+  title: crm('trade.title'),
+  usedOn: [CRM_TRADE_PAGE],
+  actions: {
+    view: { title: crm('authz.actions.view') },
+    manage: { title: crm('authz.actions.manage') },
+  },
+};
+
+// A set's selection for one of the module's objects, as `entityGrant` is for
+// the CRM's own.
+export function tradeGrant(
+  object: TradeObject,
+  scopes: EntityScopes,
+): PermissionGrant {
+  return {
+    resource: { type: 'resource', id: tradeResourceName(object) },
+    actions: Object.entries(scopes).map(([action, selected]) => {
+      const records = (selected as { records?: RecordScope }).records;
+      return records
+        ? {
+            action,
+            policy: {
+              type: 'composite',
+              scopes: { [RECORDS_SCOPE]: records },
+            },
+          }
+        : { action };
+    }),
+  };
+}
+
+export function tradeCapabilityGrant(
+  ...actions: ('view' | 'manage')[]
+): PermissionGrant {
+  return {
+    resource: { type: 'resource', id: CRM_TRADE_RESOURCE },
+    actions: actions.map((action) => ({ action })),
+  };
+}
+
+// The grants the module adds to a sales role's set (without the page grant,
+// which the set's own loop over `crmPages` adds): both roles read every
+// document and add their own, and a manager, holding `manage`, changes
+// anyone's. An installation that already had its sets gets the same grants
+// once, in `provisionCrm` (authorization.ts).
+export function tradeSetGrants(role: string): PermissionGrant[] {
+  const manager = role === 'sales-manager';
+  return [
+    ...tradeObjects.map((object) =>
+      tradeGrant(object, {
+        view: { records: 'allRecords' },
+        create: {},
+        edit: { records: manager ? 'allRecords' : 'recordsIOwn' },
+        // Removing a document: a manager the ones they created, a
+        // salesperson their own — as the module's own check allows.
+        delete: { records: manager ? 'recordsICreated' : 'recordsIOwn' },
+      }),
+    ),
+    manager
+      ? tradeCapabilityGrant('view', 'manage')
+      : tradeCapabilityGrant('view'),
+  ];
+}
+
 // The two sales roles as the plugin's permission sets: values, saved once
 // at installation by the seed `202610040001_crm_sales_permission_sets` and
 // editable by administrators afterwards. The
@@ -262,5 +386,10 @@ export function crmPermissionSet(role: string) {
       ? salesGrant('assign', 'approve', 'export', 'sendWhatsApp')
       : salesGrant('sendWhatsApp'),
   );
+  // The foreign-trade module: both roles read every trade document and add
+  // their own; changing one they did not create, and removing an order that
+  // has been paid against, is the manager's. The two capability actions are
+  // what the module itself asks for (providers/trade/service.ts).
+  for (const grant of tradeSetGrants(role)) set = set.grant(grant);
   return set.build();
 }

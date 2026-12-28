@@ -1,9 +1,24 @@
-import type { CrmWording } from './index.js';
+import { crmEn, type CrmWording } from './index.js';
 
 // The CRM's copy in zh-TW: the same keys as `wording` in ./index.ts,
 // a string each. A key added there is added here too, or the type check
 // fails.
 export const crmZhTW: CrmWording = {
+  // The foreign-trade desk (./index.ts). The objects' names and the page title
+  // are zh-TW's own; the labels under them are the English copy until this
+  // language's own are written.
+  trade: {
+    ...crmEn.trade,
+    title: '外貿',
+    objects: {
+      ...crmEn.trade.objects,
+      products: '產品',
+      quotations: '報價單',
+      orders: '訂單',
+      payments: '收款',
+    },
+    newRecord: '新建{{object}}',
+  },
   conversionRate: '轉換率',
   uncontacted: '待首次跟進線索',
   uncontactedCard: '新線索',

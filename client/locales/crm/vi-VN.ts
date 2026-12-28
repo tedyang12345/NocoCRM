@@ -1,9 +1,24 @@
-import type { CrmWording } from './index.js';
+import { crmEn, type CrmWording } from './index.js';
 
 // The CRM's copy in vi-VN: the same keys as `wording` in ./index.ts,
 // a string each. A key added there is added here too, or the type check
 // fails.
 export const crmViVN: CrmWording = {
+  // The foreign-trade desk (./index.ts). Its labels are the English copy
+  // until this language's own are written; what is written here is the page
+  // title, the four object names and the new-record heading.
+  trade: {
+    ...crmEn.trade,
+    title: 'Ngoại thương',
+    objects: {
+      ...crmEn.trade.objects,
+      products: 'Sản phẩm',
+      quotations: 'Báo giá',
+      orders: 'Đơn hàng',
+      payments: 'Thanh toán',
+    },
+    newRecord: '{{object}} mới',
+  },
   conversionRate: 'Tỷ lệ chuyển đổi',
   uncontacted: 'Khách hàng tiềm năng chờ liên hệ lần đầu',
   uncontactedCard: 'Khách hàng tiềm năng mới',

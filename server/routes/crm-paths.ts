@@ -22,6 +22,8 @@ export const WORKSPACE_PATHS = [
 // Shared by route authorization and the plugin's external-effects guard.
 export const CRM_PATHS = [
   ...entities,
+  // The foreign-trade module's own API (routes/trade.ts).
+  'trade',
   'comments',
   'plans',
   'signals',

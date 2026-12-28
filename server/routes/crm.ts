@@ -18,6 +18,7 @@ import { registerPlanRoutes } from './plans.js';
 import { registerRecordMailRoutes } from './record-mail.js';
 import { registerRecordRoutes } from './records.js';
 import { registerSignalRoutes } from './signals.js';
+import { registerTradeRoutes } from './trade.js';
 import { registerWhatsAppRoutes } from './whatsapp.js';
 import { registerWorkspaceRoutes } from './workspace.js';
 import { CRM_PATHS } from './crm-paths.js';
@@ -42,6 +43,7 @@ export const crmRoutes: AppApiRouteContribution<Application> = defineApiRoutes(
     registerSignalRoutes(app, router);
     registerWhatsAppRoutes(app, router);
     registerRecordMailRoutes(app, router);
+    registerTradeRoutes(app, router);
     for (const entity of entities) registerRecordRoutes(app, router, entity);
 
     // A comment, changed or removed by its author (CrmService.editComment).

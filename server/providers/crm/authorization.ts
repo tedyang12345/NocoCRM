@@ -23,19 +23,25 @@ import {
 } from './schema.js';
 import { ROOT_SET, roleKey, roles } from './roles.js';
 import { servedLocale } from './served-locale.js';
+import { tradeDefinitions, tradeObjects } from '../trade/schema.js';
 import {
   CRM_SALES_RESOURCE,
+  CRM_TRADE_PAGE,
+  CRM_TRADE_RESOURCE,
   MAIL_WORKSPACE_PAGE,
   crmEntityResources,
   crmPages,
   crmSalesResource,
   crmSettingsResource,
+  crmTradeEntityResources,
+  crmTradeResource,
   crmWhatsappResource,
   entityGrant,
   entityResourceName,
   operationOf,
   pageGrants,
   salesGrant,
+  tradeSetGrants,
   type CapabilityAction,
   type EntityAction,
   type EntityScopes,
@@ -104,9 +110,20 @@ export function registerCrmResources(authz: AppAuthorization): void {
       title: { key: `crm.entities.${entity}`, ns: 'crm' },
       actions: ['read', 'create', 'update', 'delete'],
     });
+  // The foreign-trade module's own tables, registered the same way: its
+  // records carry the same ownership metadata and are read and written
+  // through the module's own API (routes/trade.ts).
+  for (const object of tradeObjects)
+    authz.database.collections.add({
+      name: tradeDefinitions[object].table,
+      title: { key: `crm.trade.objects.${object}`, ns: 'crm' },
+      actions: ['read', 'create', 'update', 'delete'],
+    });
   for (const resource of [
     ...Object.values(crmEntityResources),
+    ...Object.values(crmTradeEntityResources),
     crmSalesResource,
+    crmTradeResource,
     crmWhatsappResource,
     crmSettingsResource,
   ])
@@ -254,6 +271,25 @@ export async function provisionCrm(
         if (grants) await sets.update(set.key, { ...set, grants });
       }
     });
+  // The same for a change that differs between the two roles, which needs
+  // the set's own role beside its grants.
+  const migrateSalesRoleSets = (
+    id: string,
+    change: (
+      role: string,
+      grants: PermissionGrant[],
+    ) => PermissionGrant[] | undefined,
+  ) =>
+    runOnce(id, async () => {
+      const existing = await Promise.all(
+        salesRoles.map((role) => sets.get(roleKey(role))),
+      );
+      for (const set of existing) {
+        if (!set) continue;
+        const grants = change(set.key, [...set.grants]);
+        if (grants) await sets.update(set.key, { ...set, grants });
+      }
+    });
   const grantSalesPageOnce = (page: string) =>
     migrate(`${page}-v1`, 'sales', (grants) =>
       grants.some((g) => g.resource.type === 'page' && g.resource.id === page)
@@ -273,6 +309,18 @@ export async function provisionCrm(
     await grantSalesPageOnce(page);
   await migrate('crm-whatsapp-send-v1', 'sales', whatsappGrants);
   await migrate('crm-mail-v1', 'sales', mailGrants);
+  // The foreign-trade module: the page, and the grants of its four objects
+  // (a manager changes anyone's documents, a salesperson their own).
+  await grantSalesPageOnce(CRM_TRADE_PAGE);
+  await migrateSalesRoleSets('crm-trade-v1', (role, grants) =>
+    grants.some(
+      (grant) =>
+        grant.resource.type === 'resource' &&
+        grant.resource.id === CRM_TRADE_RESOURCE,
+    )
+      ? undefined
+      : [...grants, ...tradeSetGrants(role)],
+  );
   await migrate('crm-tasks-v1', 'all', taskGrants);
   await migrate('crm-companies-v1', 'all', companyGrants);
   await migrate('crm-skills-removed-v1', 'all', withoutSkillGrants);

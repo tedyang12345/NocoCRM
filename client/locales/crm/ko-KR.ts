@@ -1,9 +1,24 @@
-import type { CrmWording } from './index.js';
+import { crmEn, type CrmWording } from './index.js';
 
 // The CRM's copy in ko-KR: the same keys as `wording` in ./index.ts,
 // a string each. A key added there is added here too, or the type check
 // fails.
 export const crmKoKR: CrmWording = {
+  // The foreign-trade desk (./index.ts). Its labels are the English copy
+  // until this language's own are written; what is written here is the page
+  // title, the four object names and the new-record heading.
+  trade: {
+    ...crmEn.trade,
+    title: '해외 무역',
+    objects: {
+      ...crmEn.trade.objects,
+      products: '제품',
+      quotations: '견적서',
+      orders: '주문',
+      payments: '수금',
+    },
+    newRecord: '새 {{object}}',
+  },
   conversionRate: '전환율',
   uncontacted: '첫 연락 대기 중인 리드',
   uncontactedCard: '새 리드',

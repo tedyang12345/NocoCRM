@@ -1,0 +1,58 @@
+name: Publish the image to GHCR
+
+# Builds this customization's linux/amd64 image from the repository's own
+# Dockerfile and pushes it to the GitHub Container Registry, so a deployment
+# pulls it with `docker pull ghcr.io/<owner>/<repo>:latest` and installs it
+# with NOCOCRM_IMAGE pointing at that name. Run it by hand from the Actions
+# page, or let a v* tag start it.
+#
+# The upstream release pipeline publishes nocobase/nococrm to Docker Hub and
+# Alibaba Cloud from nocobase/nocobase (see .agents/rules/build-and-deploy.md);
+# a fork has neither of those accounts, so this workflow uses the repository's
+# own GITHUB_TOKEN and its built-in container registry instead.
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: publish-image-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
+        with:
+          persist-credentials: false
+      # Registry names are lower-case, a repository name need not be.
+      - name: Name the image after this repository
+        id: image
+        run: echo "name=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+      - name: Sign in to the GitHub Container Registry
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - name: Build the linux/amd64 image
+        env:
+          NAME: ${{ steps.image.outputs.name }}
+        run: |
+          docker build \
+            --platform linux/amd64 \
+            --tag "$NAME:latest" \
+            --tag "$NAME:${{ github.sha }}" \
+            .
+      - name: Push it
+        env:
+          NAME: ${{ steps.image.outputs.name }}
+        run: |
+          docker push "$NAME:latest"
+          docker push "$NAME:${{ github.sha }}"
