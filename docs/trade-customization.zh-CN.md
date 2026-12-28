@@ -4,15 +4,15 @@
 
 ## 一、交付现状
 
-| 项目 | 内容 |
-| --- | --- |
-| 定制仓库 | `github.com/tedyang12345/NocoCRM` |
-| 可直接部署分支 | `main`（已同步到最新上游并叠加外贸定制） |
-| 上游基线分支 | `trade-customization`（同一份定制内容，父提交为上游最新提交，便于向上游贡献） |
-| 容器镜像 | `ghcr.io/tedyang12345/nococrm:latest`、`ghcr.io/tedyang12345/nococrm:c1752f51a5f0f7afe47089210abc214d1969e348` |
-| 镜像可见性 | 公开，可匿名拉取，无需登录 |
-| 镜像构建流程 | `.github/workflows/docker-publish-ghcr.yml` |
-| 一次构建结果 | Actions 记录 `Publish the image to GHCR` 成功，构建与推送步骤均 success |
+| 项目           | 内容                                                                                                           |
+| -------------- | -------------------------------------------------------------------------------------------------------------- |
+| 定制仓库       | `github.com/tedyang12345/NocoCRM`                                                                              |
+| 可直接部署分支 | `main`（已同步到最新上游并叠加外贸定制）                                                                       |
+| 上游基线分支   | `trade-customization`（同一份定制内容，父提交为上游最新提交，便于向上游贡献）                                  |
+| 容器镜像       | `ghcr.io/tedyang12345/nococrm:latest`、`ghcr.io/tedyang12345/nococrm:c1752f51a5f0f7afe47089210abc214d1969e348` |
+| 镜像可见性     | 公开，可匿名拉取，无需登录                                                                                     |
+| 镜像构建流程   | `.github/workflows/docker-publish-ghcr.yml`                                                                    |
+| 一次构建结果   | Actions 记录 `Publish the image to GHCR` 成功，构建与推送步骤均 success                                        |
 
 镜像名由仓库名自动小写化生成，即 `ghcr.io/tedyang12345/nococrm`。
 
@@ -31,15 +31,15 @@ NOCOCRM_IMAGE=ghcr.io/tedyang12345/nococrm:latest sh /tmp/nococrm-install.sh --l
 
 常用选项：
 
-| 选项 | 作用 |
-| --- | --- |
-| `--port <端口>` | 本机端口，默认 13000 |
-| `--host <地址>` | 端口发布地址，默认 `127.0.0.1`，填 `0.0.0.0` 供外部访问 |
-| `--origin <地址>` | 对外访问地址，如 `https://crm.example.com` |
-| `--lang zh-CN` | 安装输出与默认界面语言为简体中文 |
-| `--sample-data` | 首次启动时创建示例销售团队与数据 |
-| `--dry-run` | 只显示将执行的操作 |
-| `--uninstall` / `--purge` | 停止并删除容器（保留数据 / 连同数据与配置一起删除） |
+| 选项                      | 作用                                                    |
+| ------------------------- | ------------------------------------------------------- |
+| `--port <端口>`           | 本机端口，默认 13000                                    |
+| `--host <地址>`           | 端口发布地址，默认 `127.0.0.1`，填 `0.0.0.0` 供外部访问 |
+| `--origin <地址>`         | 对外访问地址，如 `https://crm.example.com`              |
+| `--lang zh-CN`            | 安装输出与默认界面语言为简体中文                        |
+| `--sample-data`           | 首次启动时创建示例销售团队与数据                        |
+| `--dry-run`               | 只显示将执行的操作                                      |
+| `--uninstall` / `--purge` | 停止并删除容器（保留数据 / 连同数据与配置一起删除）     |
 
 ### 2.2 只拉镜像
 
@@ -64,12 +64,12 @@ docker compose -f ~/.nococrm/compose.yml restart nococrm   # 改完 config/confi
 
 ### 3.1 四个外贸业务对象
 
-| 对象 | 表 | 单据编号 | 列表主列 | 状态维度 |
-| --- | --- | --- | --- | --- |
-| 产品 Products | `crmProducts` | — | 名称、SKU、单位、HS 编码、FOB 价、币种、MOQ | 启用 / 停用 |
-| 报价 Quotations | `crmQuotations` | `QT` + 3 位流水 | 报价单号、客户、总金额、币种、状态、有效期 | 草稿 / 已发出 / 谈判中 / 已接受 / 已拒绝 / 已过期 |
-| 订单 Orders | `crmOrders` | `PI` + 3 位流水 | 订单号、客户、总金额、币种、出运状态、ETD | 生产 + 出运 + 报关三条独立状态 |
-| 收款 Payments | `crmPayments` | — | 收款日期、订单、款项类型、金额、币种、状态 | 预期 / 已到账 / 已核销 / 失败 |
+| 对象            | 表              | 单据编号        | 列表主列                                    | 状态维度                                          |
+| --------------- | --------------- | --------------- | ------------------------------------------- | ------------------------------------------------- |
+| 产品 Products   | `crmProducts`   | —               | 名称、SKU、单位、HS 编码、FOB 价、币种、MOQ | 启用 / 停用                                       |
+| 报价 Quotations | `crmQuotations` | `QT` + 3 位流水 | 报价单号、客户、总金额、币种、状态、有效期  | 草稿 / 已发出 / 谈判中 / 已接受 / 已拒绝 / 已过期 |
+| 订单 Orders     | `crmOrders`     | `PI` + 3 位流水 | 订单号、客户、总金额、币种、出运状态、ETD   | 生产 + 出运 + 报关三条独立状态                    |
+| 收款 Payments   | `crmPayments`   | —               | 收款日期、订单、款项类型、金额、币种、状态  | 预期 / 已到账 / 已核销 / 失败                     |
 
 ### 3.2 外贸专属字段与选项
 
