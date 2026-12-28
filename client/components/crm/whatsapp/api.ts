@@ -1,7 +1,7 @@
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useQuery } from '@tanstack/react-query';
 import { DEFAULT_TIME_ZONE } from '../../../../server/providers/crm/zone-time.js';
-import { useCrmApi, useCrmScopeKey, useMetadata } from '../api.js';
+import { toText, useCrmApi, useCrmScopeKey, useMetadata } from '../api.js';
 
 // The company's WhatsApp numbers as the pages read them (server/routes/
 // whatsapp.ts): conversations and their messages.
@@ -9,7 +9,7 @@ import { useCrmApi, useCrmScopeKey, useMetadata } from '../api.js';
 export type ConversationView = 'all' | 'unlinked';
 export type CustomerState = 'unlinked' | 'linked' | 'dismissed' | 'spam';
 
-export interface WhatsAppMedia {
+interface WhatsAppMedia {
   status: 'pending' | 'stored' | 'unavailable';
   fileId: string | null;
   // The stored file's address; add ?inline=1 to show it.
@@ -39,7 +39,7 @@ export interface WhatsAppMessage {
   // On a record's tab: whose message it is.
   waContactId?: string | null;
 }
-export interface WhatsAppCustomer {
+interface WhatsAppCustomer {
   id: string;
   name: string;
   phone: string | null;
@@ -91,6 +91,9 @@ export interface Conversation {
   number: WhatsAppNumberLabel | null;
   contact: WhatsAppCustomer;
   record: { entity: 'leads' | 'contacts'; id: string; name: string } | null;
+  // Whether the reader may change the link or set the customer aside, as
+  // the server decides it (service.ts: requireLinkChange()).
+  canChangeLink: boolean;
   messages: WhatsAppMessage[];
   more: boolean;
 }
@@ -112,7 +115,7 @@ export const LIST_POLL_MS = 15_000;
 export const CONVERSATION_POLL_MS = 10_000;
 export const TAB_POLL_MS = 30_000;
 
-export const WHATSAPP_PAGE = 'crm-whatsapp';
+const WHATSAPP_PAGE = 'crm-whatsapp';
 
 // The CRM's time zone, in which WhatsApp's times and days read, as the
 // timeline's and the tasks' do, rather than the browser's.
@@ -178,4 +181,29 @@ export function useConversationsKey(
 
 export function useConversationKey(id: string): unknown[] {
   return [...useCrmScopeKey(), `whatsapp/conversations/${id}`];
+}
+
+export type WhatsAppEntity =
+  'leads' | 'contacts' | 'companies' | 'opportunities';
+
+// A record's messages, one person's at a time (`person`, else the latest to
+// write), which its WhatsApp tab lists and the tab's count adds up.
+export function useRecordWhatsApp(
+  entity: WhatsAppEntity,
+  id: string,
+  person?: string,
+) {
+  const api = useCrmApi();
+  const scopeKey = useCrmScopeKey();
+  const base = `${entity}/${encodeURIComponent(id)}/whatsappMessages`;
+  const path = person ? `${base}?person=${encodeURIComponent(person)}` : base;
+  return useQuery({
+    queryKey: [...scopeKey, path],
+    queryFn: () => api<{ data: RecordMessages }>(path).then((r) => r.data),
+    refetchInterval: TAB_POLL_MS,
+    // The person's tabs stay while another's conversation loads, never
+    // another record's.
+    placeholderData: (previous, query) =>
+      toText(query?.queryKey.at(-1)).startsWith(base) ? previous : undefined,
+  });
 }

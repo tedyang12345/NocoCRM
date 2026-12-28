@@ -43,6 +43,7 @@ const RECORD_TABLES: Record<string, string> = {
   contacts: 'crmContacts',
   tasks: 'crmTasks',
   approvals: 'crmApprovals',
+  'approval-records': 'crmApprovals',
 };
 
 export function demoServices(app: Application): {
@@ -370,12 +371,17 @@ export function demoServices(app: Application): {
             const target = (jsonValue(item.target) ?? {}) as {
               path?: unknown;
             };
-            const match = /^(?:\/crm)?\/([a-z]+)\/([^/?#]+)/.exec(
+            const match = /^(?:\/crm)?\/([a-z-]+)\/([^/?#]+)/.exec(
               toText(target.path),
             );
-            const table = match ? RECORD_TABLES[match[1] ?? ''] : undefined;
-            if (!match || !table) return [];
-            const id = match[2] ?? '';
+            const id = match?.[2] ?? '';
+            // A document of the Approvals plugin's center, by its number
+            // where the CRM's ids are UUIDs.
+            const table =
+              match?.[1] === 'approvals' && /^\d+$/.test(id)
+                ? 'approvalFlowDocuments'
+                : RECORD_TABLES[match?.[1] ?? ''];
+            if (!table) return [];
             byTable.set(table, (byTable.get(table) ?? new Set()).add(id));
             return [{ item, table, id }];
           });
@@ -407,9 +413,7 @@ export function demoServices(app: Application): {
         async backdate(entries) {
           if (!entries.length) return;
           const query = app.container.resolve(crmToken).database.query();
-          const byKey = new Map(
-            entries.map((entry) => [`crm:${entry.key}`, entry]),
-          );
+          const byKey = new Map(entries.map((entry) => [entry.key, entry]));
           const keys = [...byKey.keys()];
           const delivered = new Map<
             string,
@@ -470,5 +474,10 @@ export function demoServices(app: Application): {
         },
       }
     : undefined;
-  return { demoAccounts, demoMailboxes, demoChats, demoInbox };
+  return {
+    demoAccounts,
+    demoMailboxes,
+    demoChats,
+    demoInbox,
+  };
 }

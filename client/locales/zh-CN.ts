@@ -1,6 +1,7 @@
 import fileUi from '../extensions/nocobase-file-component-ui/locales/zh-CN.js';
 import type { AppResource } from './en-US.js';
 import { crmZh } from './crm/index.js';
+import { withNotificationConditions } from './crm/notification-conditions.js';
 import systemZhCN from './system/zh-CN.js';
 
 const zhCN: AppResource = {
@@ -18,30 +19,21 @@ const zhCN: AppResource = {
     usersDescription:
       '管理账户、角色及登录会话。新账户默认选中成员角色，可替换或移除；没有角色的账户仅保留账户基础功能。',
   },
-  // Application change: the in-app notification plugin's inbox page names
-  // its views for what the CRM shows in them, its notifications and the AI's
-  // suggestions waiting on the reader (client/pages/inbox.tsx), as the copy
-  // of its block the CRM kept until template 2.0.0-beta.7 did.
+  // Application change: the Agents plugin's panel greets with the Chat Agent's name, a model's; the CRM's assistant has
+  // a name of its own (crm.agentPreset.agentName).
   overrides: {
-    '@nocobase/app-plugin-notification-in-app': {
-      inbox: { views: { all: '通知', todo: 'AI 建议' } },
+    '@nocobase/app-plugin-agents': {
+      chat: { emptyTitle: '销售专家能帮你做什么？' },
     },
   },
-  crm: crmZh,
+  // Each notification's conditions as one sentence (./crm/notification-conditions.ts).
+  crm: withNotificationConditions(crmZh),
   'navigation.brandHome': 'NocoCRM 首页',
-  'navigation.brandApps': 'NocoBase 应用',
   app: { ...systemZhCN.app, title: 'NocoCRM' },
   // The account menu's Appearance entry (appearance-menu.tsx); the template
   // renamed its own entry Theme in 1.0.0-beta.92.
   appearance: { ...systemZhCN.appearance, title: '外观' },
-  flowDiagram: {
-    ...systemZhCN.flowDiagram,
-    empty: '没有可显示的状态。',
-    loading: '正在排布流程图…',
-    failed: '无法排布这个流程图。',
-    nodeHelp: '按回车或空格选中一个状态。',
-    edgeHelp: '按回车或空格选中一个转换。',
-  },
+
   loginActivity: {
     heading: '从一条线索，到一笔成交。',
     description:
@@ -81,8 +73,8 @@ const zhCN: AppResource = {
     },
     leadStatuses: { new: '新线索', working: '跟进中', converted: '已转化' },
     stages: {
-      inquiry: '需求确认',
-      sampling: '方案报价',
+      qualification: '需求确认',
+      proposal: '方案报价',
       negotiation: '商务谈判',
       won: '赢单',
     },
@@ -96,8 +88,8 @@ const zhCN: AppResource = {
         who: 'AI 跟进',
         what: '推进到商务谈判，60 天账期需要审批',
       },
-      reviewed: { who: 'AI 审批建议', what: '有条件批准' },
-      approved: { who: '李明', what: '批准了 60 天账期' },
+      reviewed: { who: 'AI 审批建议', what: '有条件同意' },
+      approved: { who: '李明', what: '同意了 60 天账期' },
       won: { who: '王小芳', what: '盖章合同已回签' },
     },
   },

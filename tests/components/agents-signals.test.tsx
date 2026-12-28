@@ -61,8 +61,8 @@ const overview = {
 let assistantMeta: Record<string, unknown> = {};
 // Whoever manages the settings, unless a test reads as someone else.
 let settingsAccess = true;
-// The skill library's id of each method skill the agents' pages link to.
-let methodSkills: Record<string, string> = {};
+// The library skills its runs follow, as the workspace names them.
+let skills: { id: string; name: string }[] | undefined;
 // Only the skill library may be read, and only where a test grants it.
 let canSkills = false;
 // Its agent's setup (work-agent-setup.tsx): its own skill chosen, a second
@@ -145,7 +145,7 @@ const { default: AgentsPage } =
 beforeEach(() => {
   assistantMeta = {};
   settingsAccess = true;
-  methodSkills = {};
+  skills = undefined;
   canSkills = false;
   laterRuns = [];
   overview.total = 1;
@@ -160,7 +160,6 @@ const renderAt = (route: string) =>
     metadata: {
       ...assistantMeta,
       settingsAccess,
-      methodSkills,
       agents: { signals: { enabled: true, triggers: { daily: true } } },
       // Its agent, renamed by an administrator: the tab and the card follow.
       workAgentNames: {
@@ -168,13 +167,14 @@ const renderAt = (route: string) =>
           name: 'Market watch',
           nameText: null,
           model: { modelService: 'qwen', model: 'qwen3.8-flash' },
+          skills,
         },
       },
     },
     grants: canSkills
       ? [
           {
-            resource: { type: 'settings', id: 'agents.skills' },
+            resource: { type: 'resource', id: 'agents.skills' },
             actions: ['read'],
           },
         ]
@@ -290,7 +290,7 @@ it('opens a chosen skill in the drawer from its chip, for a reader of the librar
 it('opens its skill in a drawer for a reader of the skill library', async () => {
   settingsAccess = false;
   canSkills = true;
-  methodSkills = { 'company-signals': 'skill-1' };
+  skills = [{ id: 'skill-1', name: 'company-signals' }];
   await renderAt('/agents/companies');
   fireEvent.click(
     await screen.findByRole('button', { name: 'company-signals' }),
@@ -300,9 +300,9 @@ it('opens its skill in a drawer for a reader of the skill library', async () => 
   expect(await screen.findByText('Search the web.')).toBeTruthy();
   expect(screen.getByText('Checks a company for news.')).toBeTruthy();
   expect(document.body.textContent).not.toContain('name: company-signals');
-  expect(
-    screen.getByText('Open full page').closest('a')?.getAttribute('href'),
-  ).toBe('/settings/skills/skill-1');
+  expect(screen.getByLabelText('Open full page').getAttribute('href')).toBe(
+    '/settings/skills/skill-1',
+  );
 });
 
 it("counts what waits now apart from a period's figures on a work agent's page", async () => {
@@ -357,7 +357,7 @@ it('draws every agent as a card at /agents, each opening its page', async () => 
   // manages the settings, then the banner's way to the model services, none
   // being set up here, then the agents' cards: the assistant's too.
   expect(hrefs()).toEqual([
-    '/agents/guidance',
+    '/settings/guidance',
     '/settings/models',
     '/agents/assistant',
     '/agents/leads',
@@ -424,11 +424,6 @@ it("shows the form capture's page as its setup alone", async () => {
   expect(calls('GET', 'aiAgents/capture')).toEqual([]);
 });
 
-it("opens the company work's tab from its former address", async () => {
-  await renderAt('/agents/signals');
-  expect(await screen.findByText('Settings')).toBeTruthy();
-});
-
 it('shows one banner over the cards while no model is set up, the cards as their switches say', async () => {
   assistantMeta = { assistant: false, chat: false, assistantSwitch: true };
   await renderAt('/agents');
@@ -490,11 +485,10 @@ it('switches the assistant from its card, which names no model and starts no con
 });
 
 it('keeps the business guidance to whoever manages the settings', async () => {
-  // A reader who manages no settings sees no button for it, and its address
-  // leads them to the cards.
+  // A reader who manages no settings sees no button for it.
   settingsAccess = false;
   await renderAt('/agents');
   expect(await screen.findByText('Form capture')).toBeTruthy();
-  expect(hrefs()).not.toContain('/agents/guidance');
+  expect(hrefs()).not.toContain('/settings/guidance');
   expect(screen.queryByText('Business guidance')).toBeNull();
 });

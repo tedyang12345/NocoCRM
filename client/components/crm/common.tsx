@@ -1,9 +1,13 @@
+import { listSeparator } from '#components/crm/punctuation';
+import { Markdown } from './record-markdown.js';
 import { isDemoReadOnlyError } from '#lib/demo-mode';
 import {
+  calendarDay,
   isEndOfDay,
   DEFAULT_TIME_ZONE,
 } from '../../../server/providers/crm/zone-time.js';
 import { toText } from './api.js';
+import { isCustomFieldKey } from '../../../server/providers/crm/custom-fields.js';
 import { CountryLabel, SubdivisionLabel } from './geography.js';
 import {
   useEffect,
@@ -14,12 +18,12 @@ import {
 } from 'react';
 import { Link } from 'react-router';
 import { useRecordDrawer, useRecordLink } from './record-drawer.js';
-import { Markdown } from './markdown.js';
+
 import { PageBack } from './page-back.js';
 import { type LucideIcon } from 'lucide-react';
-import { Card, CardContent } from '../ui/card.js';
-import { Badge } from '../ui/badge.js';
-import { Alert, AlertDescription } from '../ui/alert.js';
+import { Card, CardContent } from '#components/ui/card';
+import { StatusBadge } from '#components/status-badge';
+import { Alert, AlertDescription } from '#components/ui/alert';
 import { Loading as AppLoading } from '../loading.js';
 import {
   useCrmText,
@@ -32,6 +36,7 @@ import {
   type Entity,
   type Field,
 } from './api.js';
+import { ApproverNames } from './approver-names.js';
 
 export function CrmFrame({
   title,
@@ -67,7 +72,7 @@ export function CrmFrame({
   // narrower column than the lists and boards take.
   narrow?: boolean;
   // The parent page an inner page leads back to, by an arrow ahead of its
-  // heading (an agent's page and the business guidance lead to Agents).
+  // heading (an agent's page leads to Agents).
   back?: string;
   children: ReactNode;
 }): ReactElement {
@@ -85,7 +90,7 @@ export function CrmFrame({
             // starts at the top, where its own columns begin. Its width is
             // the layout's (app-layout.tsx), but the overview's narrower one.
             `mx-auto w-full ${narrow ? 'max-w-5xl' : ''} p-4 md:p-8 ${title === undefined ? 'space-y-4 pt-0 md:pt-0' : editableTitle ? 'space-y-4 md:pt-6' : 'space-y-6'} ${toText(
-              fill ? 'flex h-full flex-col pb-0 md:pb-0' : 'pb-24 md:pb-24',
+              fill ? 'flex h-full flex-col pb-0 md:pb-0' : '',
             )}`
       }
     >
@@ -189,23 +194,23 @@ export function ErrorNotice({
 // failed, or not started (and withdrawn). A deal's open stages are under way.
 const statusTones: Record<
   string,
-  'success' | 'info' | 'warning' | 'destructive' | 'secondary'
+  'success' | 'statusInfo' | 'warning' | 'destructive' | 'secondary'
 > = {
   converted: 'success',
   customer: 'success',
   won: 'success',
   completed: 'success',
   approved: 'success',
-  new: 'info',
-  working: 'info',
-  qualified: 'info',
-  planned: 'info',
-  contact: 'info',
-  qualification: 'info',
-  validation: 'info',
-  proposal: 'info',
-  negotiation: 'info',
-  contract: 'info',
+  new: 'statusInfo',
+  working: 'statusInfo',
+  qualified: 'statusInfo',
+  planned: 'statusInfo',
+  contact: 'statusInfo',
+  qualification: 'statusInfo',
+  validation: 'statusInfo',
+  proposal: 'statusInfo',
+  negotiation: 'statusInfo',
+  contract: 'statusInfo',
   pending: 'warning',
   nurturing: 'warning',
   paused: 'warning',
@@ -220,7 +225,7 @@ const statusTones: Record<
 };
 const statusTone = (
   status: string,
-): 'success' | 'info' | 'warning' | 'destructive' | 'secondary' =>
+): 'success' | 'statusInfo' | 'warning' | 'destructive' | 'secondary' =>
   statusTones[status] ?? 'secondary';
 // label overrides the option wording where the same code means something
 // else: a pending AI action awaits the user, a pending approval its approver.
@@ -234,9 +239,9 @@ export function Status({
   const { text } = useCrmText();
   const status = toText(value ?? '');
   return (
-    <Badge variant={statusTone(status)}>
+    <StatusBadge tone={statusTone(status)}>
       {label ?? text(`options.${toText(status)}`, { defaultValue: status })}
-    </Badge>
+    </StatusBadge>
   );
 }
 export function Metric({
@@ -310,8 +315,8 @@ export function Metric({
 }
 // A link to a record by its name. Long names never wrap into the layout
 // around them: they are cut with an ellipsis after one line (two where a card
-// has the room, the board), and the full name shows on hover. Under the
-// pointer it is underlined in its own colour, as the UI Library's links are.
+// has the room, the board), and the full name shows on hover. The weight
+// says it is a link; under the pointer it takes the primary colour.
 export function RecordLink({
   entity,
   record,
@@ -326,16 +331,13 @@ export function RecordLink({
   const link = useRecordLink(entity, toText(record.id));
   if (lines === 'all')
     return (
-      <Link
-        className='font-medium break-words underline-offset-4 hover:underline'
-        {...link}
-      >
+      <Link className='font-medium break-words hover:text-primary' {...link}>
         {record.name}
       </Link>
     );
   return lines === 1 ? (
     <Link
-      className='inline-block max-w-full min-w-0 truncate align-bottom font-medium underline-offset-4 hover:underline'
+      className='inline-block max-w-full min-w-0 truncate align-bottom font-medium hover:text-primary'
       title={record.name}
       {...link}
     >
@@ -344,7 +346,7 @@ export function RecordLink({
   ) : (
     <Link
       // No `block`: it would override the clamp's own display.
-      className='line-clamp-2 max-w-full font-medium break-words underline-offset-4 hover:underline'
+      className='line-clamp-2 max-w-full font-medium break-words hover:text-primary'
       title={record.name}
       {...link}
     >
@@ -374,6 +376,9 @@ export function Value({
 }): ReactElement {
   const { text, language } = useCrmText();
   const { data: meta } = useMetadata();
+  // Whom an approval waits on, or who decided it.
+  if (field.key === 'approverId')
+    return <ApproverNames approval={record} whole={wrap} />;
   const value = record[field.key];
   if (value == null || value === '')
     return (
@@ -397,38 +402,46 @@ export function Value({
           : money(value, toText(record.currency), language)}
       </>
     );
-  if (field.type === 'boolean') return <>{text(value ? 'yes' : 'no')}</>;
-  if (
-    field.type === 'date' ||
-    field.type === 'datetime' ||
-    field.key.endsWith('At')
-  ) {
-    // An overdue next follow-up reads red, on the lists and the particulars
-    // alike; a lost customer's does not (there is nothing to follow up).
-    const overdue =
-      field.key === 'nextFollowUpAt' &&
-      toText(record.stage) !== 'lost' &&
-      new Date(toText(value)).getTime() < Date.now();
+  // A calendar day, the same in every zone, not an instant to convert.
+  if (field.type === 'date')
     return (
-      <span className={overdue ? 'font-medium text-destructive' : undefined}>
+      <>
+        {calendarDay(value, meta?.settings.timeZone ?? DEFAULT_TIME_ZONE) ||
+          '—'}
+      </>
+    );
+  if (field.type === 'boolean') return <>{text(value ? 'yes' : 'no')}</>;
+  if (field.type === 'datetime' || field.key.endsWith('At'))
+    return (
+      <>
         {localDate(
           value,
           language,
           meta?.settings.timeZone ?? DEFAULT_TIME_ZONE,
           // A task due on a date alone shows the date, not the end of the
           // day it is stored as.
-          field.type !== 'date' &&
-            !(
-              field.key === 'dueAt' &&
-              isEndOfDay(
-                new Date(toText(value)),
-                meta?.settings.timeZone ?? DEFAULT_TIME_ZONE,
-              )
-            ),
+          !(
+            field.key === 'dueAt' &&
+            isEndOfDay(
+              new Date(toText(value)),
+              meta?.settings.timeZone ?? DEFAULT_TIME_ZONE,
+            )
+          ),
         )}
-      </span>
+      </>
     );
-  }  // A list of people: users by name, records as links, "—" when empty.
+  // An administrator's own choices (custom-fields.tsx), as written.
+  if (isCustomFieldKey(field.key) && field.type === 'multi')
+    return (
+      <>
+        {(Array.isArray(value) ? value : [value])
+          .map(toText)
+          .join(listSeparator(language))}
+      </>
+    );
+  if (isCustomFieldKey(field.key) && field.type === 'select')
+    return <>{toText(value)}</>;
+  // A list of people: users by name, records as links, "—" when empty.
   if (field.type === 'multi' && Array.isArray(value)) {
     if (!value.length) return <span className='text-muted-foreground'>—</span>;
     if (field.relation === 'users')
@@ -438,7 +451,7 @@ export function Value({
             .map(
               (id) => meta?.users.find((u) => u.id === id)?.name ?? toText(id),
             )
-            .join('、')}
+            .join(listSeparator(language))}
         </>
       );
     return (
@@ -460,7 +473,7 @@ export function Value({
   }
   if (
     field.relation === 'users' ||
-    ['ownerId', 'approverId', 'createdById', 'actorId'].includes(field.key)
+    ['ownerId', 'createdById', 'actorId'].includes(field.key)
   )
     return <>{meta?.users.find((u) => u.id === value)?.name ?? '—'}</>;
   if (field.type === 'url') {
@@ -469,7 +482,7 @@ export function Value({
       // One line, cut with an ellipsis where the space ends, whole on
       // hover: an address has nowhere to break and would push the layout.
       <a
-        className='inline-block max-w-full truncate align-bottom text-primary hover:underline'
+        className='inline-block max-w-full truncate align-bottom text-primary'
         href={href}
         title={toText(value)}
         target='_blank'
@@ -574,7 +587,7 @@ export function LongText({ value }: { value: string }): ReactElement {
               event.stopPropagation();
             }}
           >
-            <span className='font-medium text-muted-foreground group-hover/toggle:text-foreground group-hover/toggle:underline'>
+            <span className='font-medium text-muted-foreground group-hover/toggle:text-foreground'>
               {text(open ? 'showLess' : 'showMore')}
             </span>
           </button>

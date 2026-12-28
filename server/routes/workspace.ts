@@ -37,7 +37,10 @@ import { agenda, dashboard } from '../providers/crm/dashboard.js';
 import { searchPlaces, subdivisions } from '../providers/crm/geography.js';
 import { companySignalsToken } from '../providers/crm/company-signals.js';
 import { crmToken } from '../providers/crm/index.js';
-import { jsonValue } from '../providers/crm/values.js';
+import {
+  CUSTOM_FIELDS_SETTING,
+  readCustomFields,
+} from '../providers/crm/custom-fields.js';
 import {
   chatModels,
   saveWorkAgent,
@@ -49,16 +52,6 @@ import {
   workInstructions,
   type Work,
 } from '../providers/crm-agents/work-agents.js';
-import { SKILLS_MARKER } from '../providers/crm-agents/library.js';
-import {
-  assistantModels,
-  ASSISTANT_MODELS,
-  parseAssistantSetting,
-  offeredModels,
-  modelKeyOf,
-  assistantModelSetting,
-  saveAssistantModels,
-} from '../providers/crm-agents/assistant-models.js';
 import { pendingDecisions } from '../providers/crm/lead-evaluation.js';
 import { mailTimelineToken } from '../providers/crm/mail-timeline.js';
 import { isDemoMode } from '@nocobase/app-plugin-demo-mode/server';
@@ -104,8 +97,6 @@ import {
   AgentQuery,
   AgentSwitchesSchema,
   AgentSwitchInput,
-  AssistantModelSetting,
-  AssistantModelSettingInput,
   AssistantSwitch,
   WorkAgentSetup,
   WorkAgentSetupInput,
@@ -129,21 +120,21 @@ import {
   Subdivision,
   SubdivisionQuery,
   SystemSettings,
-  ApprovalLifecycleView,
-  ApproverRuleView,
-  UpdateApproverRuleInput,
   UpdateSystemSettingsInput,
   UploadedAttachment,
   UploadQuery,
   Workspace,
+  CustomFieldSettings,
+  UpdateCustomFieldsInput,
+  CustomFieldParams,
+  CustomFieldUsage,
 } from './schemas/workspace.js';
 import type { DatabaseAuthorizationConditions } from '@nocobase/app-plugin-authorization/server';
-import { APPROVAL_LIFECYCLE } from '../lifecycles/approvals.js';
 
 const MAX_FILE = 20 * 1024 * 1024;
 const total = z.object({ total: z.number().int() });
 const settingsOnly =
-  'Requires the CRM settings capability (`settings/crm manage`).';
+  'Requires the CRM settings capability (`crm.settings/manage`).';
 
 // The stored type of a file, when it is one the browser may render on its
 // own (raster images, PDF, plain text, Markdown as text). The preview dialog is
@@ -253,9 +244,8 @@ export function registerWorkspaceRoutes(
           .where('id', 'in', [
             'business',
             AGENT_SWITCHES,
-            ASSISTANT_MODELS,
             WORK_AGENTS_SETTINGS,
-            SKILLS_MARKER,
+            CUSTOM_FIELDS_SETTING,
           ])
           .execute(),
         agents ? chatModels(agents).catch(() => []) : [],
@@ -268,24 +258,12 @@ export function registerWorkspaceRoutes(
       ]);
       const values = new Map(rows.map((row) => [row.id, row.value]));
       const switches = parseSwitches(values.get(AGENT_SWITCHES));
-      let availableModels: string[] = [];
-      try {
-        availableModels = offeredModels(
-          models.map(modelKeyOf),
-          parseAssistantSetting(values.get(ASSISTANT_MODELS)),
-        );
-      } catch (error) {
-        // A damaged model selection must not prevent users opening the CRM.
-        if (!(error instanceof SyntaxError)) throw error;
-      }
       const assistantSwitch = switches.assistant?.enabled !== false;
       const assistant = await service.assistantEnabled(models.length > 0);
-      const library = jsonValue(values.get(SKILLS_MARKER)) as {
-        skillIds?: Record<string, unknown>;
-      } | null;
       return c.json({
         data: {
           definitions,
+          customFields: readCustomFields(values.get(CUSTOM_FIELDS_SETTING)),
           probabilities,
           permissions,
           settings: service.businessSettings(values.get('business')),
@@ -299,19 +277,12 @@ export function registerWorkspaceRoutes(
           assistant,
           chat: assistant && assistantSwitch,
           assistantSwitch,
-          assistantModels: availableModels,
           whatsapp: { configured },
           agents: switchesOf(switches),
           workAgentNames: await workAgentNames(agents, service.database, {
             settingsValue: values.get(WORK_AGENTS_SETTINGS),
             models,
           }),
-          methodSkills: Object.fromEntries(
-            Object.entries(library?.skillIds ?? {}).filter(
-              (entry): entry is [string, string] =>
-                typeof entry[1] === 'string' && entry[1] !== '',
-            ),
-          ),
         },
       });
     },
@@ -355,70 +326,104 @@ export function registerWorkspaceRoutes(
       }),
   );
 
-  // The approval process (Settings → Approval process): how an approval
-  // moves, and who may approve, for whoever may manage the settings.
-  router.get(
-    '/approvalLifecycle',
-    describeRoute({
-      ...agentReadOptOut(
-        "The CRM's settings pages read it; an agent is not given the CRM's settings.",
-      ),
-      tags: ['Approvals'],
-      summary: 'Describe the approval process',
-      operationId: 'getApprovalLifecycle',
-      description: `The approvals' lifecycle: their states, which of them end a request, and the transitions between them, as the settings' approval process page draws it. ${settingsOnly}`,
-      responses: {
-        '200': dataResponse(ApprovalLifecycleView),
-        ...apiErrorResponses,
-      },
-    }),
-    async (c) => {
-      if (!(await capability(c.get('actor'), 'manage', 'settings')))
-        throw new CrmError('forbidden', 403);
-      return c.json({
-        data: service.lifecycles.describe(APPROVAL_LIFECYCLE),
-      });
-    },
-  );
-  router.get(
-    '/approverRule',
-    describeRoute({
-      ...agentReadOptOut(
-        "The CRM's settings pages read it; an agent is not given the CRM's settings.",
-      ),
-      tags: ['Approvals'],
-      summary: 'Get who may approve',
-      operationId: 'getApproverRule',
-      description: `The approver rule: the roles and the people an applicant may choose as approver, any one of them enough, and the users it names now. ${settingsOnly}`,
-      responses: {
-        '200': dataResponse(ApproverRuleView),
-        ...apiErrorResponses,
-      },
-    }),
-    async (c) =>
-      c.json({ data: await service.approverRuleView(c.get('actor')) }),
-  );
+  // The custom fields of companies and contacts (Settings → Custom fields),
+  // for whoever may manage the settings; the workspace gives them to
+  // everyone.
   router.put(
-    '/approverRule',
+    '/customFields',
     describeRoute({
-      tags: ['Approvals'],
-      summary: 'Set who may approve',
-      operationId: 'updateApproverRule',
-      description: `Saves a new version of the approver rule. Requests already submitted keep their approver. A rule naming nobody active who holds the approve capability is refused (400 noApprovers); a version saved since \`revision\` is a conflict (409). ${settingsOnly}`,
+      ...agentReadOptOut(
+        "The CRM's settings pages change them; an agent is not given the CRM's settings.",
+      ),
+      tags: ['Settings'],
+      summary: 'Update the custom fields',
+      operationId: 'updateCustomFields',
+      description: settingsOnly,
       responses: {
-        '200': dataResponse(ApproverRuleView, 'The rule as saved.'),
+        '200': dataResponse(CustomFieldSettings, 'The custom fields as saved.'),
         ...apiErrorResponses,
       },
     }),
-    apiValidator('json', UpdateApproverRuleInput),
+    apiValidator('json', UpdateCustomFieldsInput),
     async (c) =>
       c.json({
-        data: await service.saveApproverRule(
+        data: await service.saveCustomFields(
           c.get('actor'),
           c.req.valid('json'),
         ),
       }),
   );
+
+  // What the keys of a company's and a contact's `customFields` are, for
+  // whoever may read their values: an agent's way to name them.
+  router.get(
+    '/customFields',
+    describeRoute({
+      tags: ['Workspace'],
+      summary: 'List the custom fields',
+      operationId: 'listCustomFields',
+      ...runCommand(SEARCH_ACTION, { command: 'custom-fields list' }),
+      description:
+        "The custom fields turned on, by object, for the objects the reader may read: each key's label and type, naming the keys of a record's `customFields`.",
+      responses: {
+        '200': dataResponse(CustomFieldSettings),
+        ...apiErrorResponses,
+      },
+    }),
+    async (c) =>
+      c.json({ data: await service.readableCustomFields(c.get('actor')) }),
+  );
+  // What deleting a custom field would clear, asked before it is deleted.
+  router.get(
+    '/customFields/:entity/:key/usage',
+    describeRoute({
+      ...agentReadOptOut(
+        "The CRM's settings pages read it; an agent is not given the CRM's settings.",
+      ),
+      tags: ['Settings'],
+      summary: "Count a custom field's values",
+      operationId: 'getCustomFieldUsage',
+      description: `How many records hold a value of the custom field. ${settingsOnly}`,
+      responses: {
+        '200': dataResponse(CustomFieldUsage),
+        ...apiErrorResponses,
+      },
+    }),
+    apiValidator('param', CustomFieldParams),
+    async (c) => {
+      const { entity, key } = c.req.valid('param');
+      return c.json({
+        data: {
+          count: await service.customFieldUsage(c.get('actor'), entity, key),
+        },
+      });
+    },
+  );
+  // A custom field deleted with its values on every record.
+  router.delete(
+    '/customFields/:entity/:key',
+    describeRoute({
+      ...agentReadOptOut(
+        "The CRM's settings pages change them; an agent is not given the CRM's settings.",
+      ),
+      tags: ['Settings'],
+      summary: 'Delete a custom field',
+      operationId: 'deleteCustomField',
+      description: `Deletes a custom field and clears its values from every record, which cannot be undone; the history keeps naming it. ${settingsOnly}`,
+      responses: {
+        '200': dataResponse(CustomFieldSettings, 'The custom fields after it.'),
+        ...apiErrorResponses,
+      },
+    }),
+    apiValidator('param', CustomFieldParams),
+    async (c) => {
+      const { entity, key } = c.req.valid('param');
+      return c.json({
+        data: await service.deleteCustomField(c.get('actor'), entity, key),
+      });
+    },
+  );
+
   // A record's region, searched by a province's or a country's name, and
   // a country's provinces.
   router.get(
@@ -916,68 +921,6 @@ export function registerWorkspaceRoutes(
           c.req.valid('json').enabled,
         ),
       }),
-  );
-
-  // The models the assistant's conversations may answer with, on its page
-  // (/agents/assistant), for whoever manages the settings
-  // (crm-agents/assistant-models.ts).
-  const assistantModelsOf = async () => {
-    const setting = await assistantModelSetting(service.database);
-    return {
-      ...setting,
-      offered: app.container.has(agentsToken)
-        ? await assistantModels(
-            app.container.resolve(agentsToken),
-            service.database,
-          )
-        : [],
-    };
-  };
-  router.get(
-    '/aiAgents/assistant/models',
-    describeRoute({
-      ...agentReadOptOut(
-        "The Agents page's own state; an agent is not given the agents' settings.",
-      ),
-      tags: ['Ai'],
-      summary: "Get the assistant's models",
-      operationId: 'getAssistantModels',
-      description: settingsOnly,
-      responses: {
-        '200': dataResponse(AssistantModelSetting),
-        ...apiErrorResponses,
-      },
-    }),
-    async (c) => {
-      await requireCapability(c.get('actor'), 'manage', 'settings');
-      return c.json({ data: await assistantModelsOf() });
-    },
-  );
-  router.put(
-    '/aiAgents/assistant/models',
-    describeRoute({
-      tags: ['Ai'],
-      summary: "Choose the assistant's models",
-      operationId: 'updateAssistantModels',
-      description: `${settingsOnly} Conversations offer the models picked, or every chat model of the enabled services while none is; a new one starts on the default. A model no enabled service offers is refused (\`invalidInput\`, field \`models\`), and a default outside those picked (field \`defaultModel\`).`,
-      responses: {
-        '200': dataResponse(AssistantModelSetting),
-        ...apiErrorResponses,
-      },
-    }),
-    apiValidator('json', AssistantModelSettingInput),
-    async (c) => {
-      await requireCapability(c.get('actor'), 'manage', 'settings');
-      if (!app.container.has(agentsToken))
-        throw new CrmError('invalidInput', 400, 'models');
-      const refused = await saveAssistantModels(
-        app.container.resolve(agentsToken),
-        service.database,
-        c.req.valid('json'),
-      );
-      if (refused) throw new CrmError('invalidInput', 400, refused.invalid);
-      return c.json({ data: await assistantModelsOf() });
-    },
   );
 
   // A work agent's setup on the Agent work page: the model it asks and the

@@ -4,6 +4,8 @@ import type { Actor } from '../crm/authorization.js';
 import { entities, toText, type Entity } from '../crm/schema.js';
 import type { CrmService } from '../crm/service.js';
 import { titleOf } from '../crm/titles.js';
+import { recordPath } from '../crm/record-path.js';
+import { array } from '../crm/record-fields.js';
 
 // What a message's page context may name on the CRM (the plugin keeps only
 // ids; each kind's owner says what they are): a record of each object, and
@@ -77,7 +79,7 @@ export function registerContextKinds(
             resolved.set(id, {
               title: titleOf(entity, row) || id,
               key: null,
-              url: `${basePath}/${entity}/${id}`,
+              url: `${basePath}${recordPath(entity, id)}`,
             });
         }
         return resolved;
@@ -110,13 +112,13 @@ export function registerContextKinds(
           // keeps it.
           if (
             !row ||
-            (entity === 'approvals' && toText(row.approverId) !== userId)
+            (entity === 'approvals' && !array(row.approverIds).includes(userId))
           )
             continue;
           resolved.set(toText(entry.id), {
             title: `${label}: ${titleOf(entity, row) || recordId}`,
             key: null,
-            url: `${basePath}/${entity}/${recordId}?focus=${toText(entry.id)}`,
+            url: `${basePath}${recordPath(entity, recordId)}?focus=${toText(entry.id)}`,
           });
         }
         return resolved;

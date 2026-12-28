@@ -1,5 +1,10 @@
-import { randomUUID } from 'node:crypto';
-import { definitions, toText } from '../../../server/providers/crm/schema.js';
+import type { Knex } from 'knex';
+import { createHash, randomUUID } from 'node:crypto';
+import {
+  definitions,
+  object,
+  toText,
+} from '../../../server/providers/crm/schema.js';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { demoMailLanguage } from '../../../server/providers/crm/demo-mail.js';
 import { roleKey } from '../../../server/providers/crm/authorization.js';
@@ -8,6 +13,7 @@ import {
   type CrmMessage,
 } from '../../../server/providers/crm/service.js';
 import { defaultSettings } from '../../../server/providers/crm/schema.js';
+import { jsonValue } from '../../../server/providers/crm/values.js';
 import {
   DEMO_MARKER,
   cleanupDemoArtifacts,
@@ -48,6 +54,110 @@ describe('demo dataset', () => {
       businessGuidance: settingsBefore.businessGuidance,
     });
   });
+  it('keeps the fixed-day activity stream in insertion order', async () => {
+    // Timestamps are backdated and often equal. Capture insert order independently
+    // of the order in which the database returns the persisted history.
+    const client = await database.connection().client<Knex>();
+    const inserts: string[][] = [];
+    const capture = ({
+      sql,
+      bindings,
+    }: {
+      sql: string;
+      bindings: unknown[];
+    }) => {
+      if (/insert into .*crm_history/i.test(sql))
+        inserts.push(bindings.map(String));
+    };
+    vi.setSystemTime(new Date('2026-10-14T04:00:00Z'));
+    client.on('query', capture);
+    try {
+      await importDemo('en-US', {
+        progress: async (fraction) => {
+          if (fraction === 0.35) client.off('query', capture);
+        },
+      });
+    } finally {
+      client.off('query', capture);
+      vi.useRealTimers();
+    }
+    try {
+      const { records } = await readDemoManifest();
+      const labels = new Map(
+        records.map(({ id, entity, name }, i) => [id, [entity, name, i]]),
+      );
+      const history = await database
+        .query()
+        .selectFrom('crmHistory')
+        .selectAll()
+        .execute();
+      const byId = new Map(history.map((row) => [String(row.id), row]));
+      const events = inserts.map((values) =>
+        byId.get(values.find((v) => byId.has(v))!)!,
+      );
+      const replies = new Map(events.map((row, i) => [row.id, i]));
+      const tasks = await database
+        .query()
+        .selectFrom('crmTasks')
+        .selectAll()
+        .execute();
+      // Account IDs change on each import. Compare the people by username.
+      const users = await database
+        .query()
+        .selectFrom('user')
+        .select(['id', 'username'])
+        .execute();
+      const usernames = new Map(users.map((user) => [user.id, user.username]));
+      const person = (id: unknown) => usernames.get(id) ?? id;
+      const taskById = new Map(
+        tasks.map((t) => [
+          t.id,
+          [
+            person(t.ownerId),
+            (jsonValue(t.internalParticipants) as unknown[] | null)?.map(
+              person,
+            ),
+            t.status,
+            new Date(String(t.dueAt)).toISOString(),
+            t.result,
+            labels.get(String(t.leadId)),
+            labels.get(String(t.opportunityId)),
+            labels.get(String(t.companyId)),
+          ],
+        ]),
+      );
+      const activities = events
+        .slice(
+          events.findIndex(
+            (row) => row.entity === 'contacts' && row.action === 'comment',
+          ),
+        )
+        .filter(
+          (row) =>
+            row.action === 'comment' ||
+            row.entity === 'tasks' ||
+            row.action === 'converted',
+        )
+        .map((row) => [
+          labels.get(String(row.recordId)),
+          taskById.get(row.recordId),
+          person(row.actorId),
+          row.action,
+          new Date(String(row.createdAt)).toISOString(),
+          replies.get(row.replyToId),
+          row.action === 'comment' ? object(jsonValue(row.changes)).text : null,
+        ]);
+      expect(activities.length).toBeGreaterThan(100);
+      expect(
+        createHash('sha256').update(JSON.stringify(activities)).digest('hex'),
+      ).toBe(
+        '4a4cafbe5e2d2b19526d5c9a48a723cd262283722a45a21a51a6df6d14301cb9',
+      );
+    } finally {
+      await discardDemo();
+    }
+  }, 120000);
+
   it('undoes a failed import after connecting mailboxes, uploading media and creating chats', async () => {
     const role = roleKey('sales-manager');
     const managers = async () =>
@@ -161,61 +271,29 @@ describe('demo dataset', () => {
     expect(await assigned()).toBe(true);
   });
 
-  it('enables a demo account disabled since, and reuses an existing account with a demo username', async () => {
-    // A demo account someone disabled, and someone's real account that
-    // happens to have a demo username. An earlier Chinese import made the
-    // demo account; without one, it is made here as such an import would.
+  it('reuses a disabled sample account after the dataset is removed', async () => {
+    await importDemo();
     const query = database.query();
-    const earlier = await query
+    const user = await query
       .selectFrom('user')
       .select('id')
       .where('username', '=', 'liming')
-      .executeTakeFirst();
-    const limingId = earlier ? toText(earlier.id) : 'disabled-liming';
-    if (earlier)
-      await query
-        .updateTable('user')
-        .set({ disabledAt: new Date().toISOString() })
-        .where('id', '=', limingId)
-        .execute();
-    else
-      await query
-        .insertInto('user')
-        .values({
-          id: limingId,
-          name: '李明',
-          username: 'liming',
-          email: 'liming@demo.example',
-          disabledAt: new Date().toISOString(),
-        })
-        .execute();
-    expect(
-      (await service.users(actor('admin'))).find((u) => u.id === limingId),
-    ).toMatchObject({ disabled: true });
+      .executeTakeFirstOrThrow();
+    const id = toText(user.id);
+    await discardDemo();
     await query
       .updateTable('user')
-      .set({ username: 'zhaomin-old' })
-      .where('username', '=', 'zhaomin')
-      .execute();
-    await query
-      .insertInto('user')
-      .values({
-        id: 'real-zhaomin',
-        name: '赵敏',
-        username: 'zhaomin',
-        email: 'zhaomin@company.example',
-      })
+      .set({ disabledAt: new Date().toISOString() })
+      .where('id', '=', id)
       .execute();
     passwordResets.length = 0;
     await importDemo();
-    const users = await service.users(actor('admin'));
-    expect(users.filter((u) => u.username === 'liming')).toEqual([
-      expect.objectContaining({ id: limingId, disabled: false }),
-    ]);
-    expect(passwordResets).toContain('real-zhaomin');
-    expect(users.find((u) => u.id === 'real-zhaomin')).toMatchObject({
-      disabled: false,
-    });
+    expect(passwordResets).toContain(id);
+    expect(
+      (await service.users(actor('admin'))).filter(
+        (u) => u.username === 'liming',
+      ),
+    ).toEqual([expect.objectContaining({ id, disabled: false })]);
     await discardDemo();
   }, 120000);
 
@@ -248,7 +326,13 @@ describe('demo dataset', () => {
         inbox: {
           removeOrphans: async () => undefined,
           backdate: async (entries) => {
-            dated.push(...entries);
+            // By idempotency key: `crm:` and the message's own.
+            dated.push(
+              ...entries.map((entry) => ({
+                ...entry,
+                key: entry.key.replace(/^crm:/, ''),
+              })),
+            );
           },
         },
       });
@@ -271,8 +355,6 @@ describe('demo dataset', () => {
       new Set([
         'starting',
         'replied',
-        'pending',
-        'approved',
         'signal',
         'assigned',
         // The lead pool's: the day-before warnings and the recalls.
@@ -387,7 +469,50 @@ describe('demo dataset', () => {
     expect(users.find((u) => u.username === 'liming')?.name).toBe('李明');
     for (const account of demoAccountsIn('en-US'))
       expect(users.some((u) => u.username === account.username)).toBe(true);
+    // Its custom fields, one of each type, turned off, in English and
+    // filled on its companies and contacts; none named after a chat app.
+    const fields = await service.customFields();
+    expect(fields.companies.map((f) => [f.label, f.type])).toEqual([
+      ['Tax ID', 'text'],
+      ['Relationship background', 'textarea'],
+      ['Annual IT budget (CNY k)', 'number'],
+      ['First contact date', 'date'],
+      ['Account tier', 'select'],
+      ['Modules of interest', 'multi'],
+      ['RFP link', 'url'],
+    ]);
+    expect(fields.contacts.map((f) => f.label)).toContain('Preferred name');
+    expect(
+      [...fields.companies, ...fields.contacts].every((f) => f.archived),
+    ).toBe(true);
+    const valuesOf = async (table: 'crmCompanies' | 'crmContacts') =>
+      (
+        await database
+          .query()
+          .selectFrom(table)
+          .select('customFields')
+          .execute()
+      ).map((row) => jsonValue(row.customFields) as Record<string, unknown>);
+    const companyValues = await valuesOf('crmCompanies');
+    expect(companyValues.every((v) => v && v.cf_dmco0005)).toBe(true);
+    // A background for every company but one nobody there has been met at.
+    expect(companyValues.filter((v) => !v.cf_dmco0002).length).toBeLessThan(
+      companyValues.length / 5,
+    );
+    expect(
+      companyValues.filter((v) =>
+        /^91\d{6}[0-9A-Z]{10}$/u.test(toText(v.cf_dmco0001)),
+      ).length,
+    ).toBeGreaterThan(companyValues.length / 2);
+    const contactValues = await valuesOf('crmContacts');
+    expect(contactValues.every((v) => v && v.cf_dmct0004)).toBe(true);
+    expect(JSON.stringify([fields, companyValues, contactValues])).not.toMatch(
+      /\p{Script=Han}|WeChat/u,
+    );
     await discardDemo();
+    // Taken back with the dataset.
+    const after = await service.customFields();
+    expect([...after.companies, ...after.contacts]).toEqual([]);
     await service.saveSettings(actor('admin'), { businessGuidance: '' });
   }, 120000);
 });

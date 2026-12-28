@@ -1,9 +1,7 @@
+import { useTaskCounts } from '@nocobase/app-plugin-approvals/client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
-import {
-  useInboxRefresh,
-  useInboxUnreadCount,
-} from '@nocobase/app-plugin-notification-in-app/client/inbox';
-import { useQuery } from '@tanstack/react-query';
+import { useInboxUnreadCount } from '@nocobase/app-plugin-notification-in-app/client/inbox';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import {
   DEFAULT_TIME_ZONE,
   endOfDay,
@@ -17,52 +15,29 @@ import {
   type ListData,
 } from './api.js';
 
-// The count beside the inbox in the menu and leading the browser tab's title,
-// "(3) NocoCRM": the AI's suggestions waiting on the reader (the inbox's To do,
-// client/components/crm/inbox-decisions.tsx) and the unread notifications.
-// They add up: a suggestion is not an in-app item, so neither is counted
-// twice. The suggestions are read again every half minute, every few seconds
-// while a follow-up is still being worked on (so its card is counted as soon
-// as it is ready, wherever the reader is), and at once whenever the CRM's
-// data refreshes; the unread count follows the in-app plugin's realtime
-// events.
-export function useInboxCount(): number {
-  const { can } = useCan({
+// How many of the AI's suggestions wait on the reader, for the count beside
+// them in the menu: read every half minute, and every few seconds while a
+// follow-up is being worked on, by whoever sees their page.
+export function useDecisionsWaiting(): number {
+  const { can: shown } = useCan({
     resource: { type: 'page', id: 'crm-decisions' },
     action: 'access',
   });
-  // Counted with or without a model to ask now, as the inbox shows them.
-  const shown = can;
   const { data } = useCrmQuery<{ count: number; running?: number }>(
     'decisions/count',
     shown,
     { refetchInterval: (latest) => (latest?.running ? 4000 : 30000) },
   );
-  useInboxRefresh();
-  const unread = useInboxUnreadCount().data ?? 0;
-  const count = (shown ? (data?.count ?? 0) : 0) + unread;
-  useDocumentTitleBadge(inboxBadgeText(count));
-  return count;
+  return shown ? (data?.count ?? 0) : 0;
 }
 
-// How many approvals wait on the reader's decision, for the count beside
-// Approvals in the menu: submitted to them and not yet decided. Only for
-// whoever may decide approvals; read again every half minute and at once
-// whenever the CRM's data refreshes (a decision taken, one submitted here).
-export function useApprovalsToDecide(): number {
-  const { data: meta } = useMetadata();
-  const api = useCrmApi();
-  const scopeKey = useCrmScopeKey();
-  const me = meta?.users.find((u) => u.id === meta.userId);
-  const decides = Boolean(me?.canApprove);
-  const path = `approvals?approverId=${meta?.userId ?? ''}&status=pending&pageSize=1`;
-  const { data } = useQuery({
-    queryKey: [...scopeKey, path],
-    queryFn: () => api<ListData>(path),
-    enabled: decides,
-    refetchInterval: 30000,
-  });
-  return decides ? (data?.meta.total ?? 0) : 0;
+// The count leading the browser tab's title, "(3) NocoCRM": the AI's
+// suggestions waiting on the reader and the unread notifications, which never
+// overlap.
+export function useInboxTitleCount(): void {
+  const waiting = useDecisionsWaiting();
+  const unread = useInboxUnreadCount().data ?? 0;
+  useDocumentTitleBadge(inboxBadgeText(waiting + unread));
 }
 
 // How many of the reader's open tasks are due by the end of today in the
@@ -89,6 +64,34 @@ export function useTasksDue(): number {
         `tasks?involvedId=${meta?.userId ?? ''}&status=open&dueTo=${encodeURIComponent(endOfDay(new Date(), timeZone).toISOString())}&pageSize=1`,
       ),
     enabled: shown,
+    refetchInterval: 30000,
+  });
+  return shown ? (data?.meta.total ?? 0) : 0;
+}
+
+// How many requests wait on the reader to decide, for the count beside
+// Approvals in the menu: those the list marks as awaiting them. The Approvals
+// plugin's own count takes in a manager's own requests, which the CRM leaves
+// to the other managers; it is read here only to read this one again at once
+// when something is decided on the plugin's pages.
+export function useApprovalsWaiting(): number {
+  const { data: meta } = useMetadata();
+  const api = useCrmApi();
+  const scopeKey = useCrmScopeKey();
+  const { can } = useCan({
+    resource: { type: 'page', id: 'crm-approvals' },
+    action: 'access',
+  });
+  const shown = can && Boolean(meta?.userId);
+  const asked = useTaskCounts()?.pending;
+  const { data } = useQuery({
+    queryKey: [...scopeKey, 'approvals-waiting', meta?.userId, asked],
+    queryFn: () =>
+      api<ListData>(
+        `approvals?approverId=${meta?.userId ?? ''}&status=pending&pageSize=1`,
+      ),
+    enabled: shown,
+    placeholderData: keepPreviousData,
     refetchInterval: 30000,
   });
   return shown ? (data?.meta.total ?? 0) : 0;

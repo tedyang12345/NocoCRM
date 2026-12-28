@@ -14,13 +14,14 @@ export const pagePermissionTitles: PagePermissionTitles = {
       `crm-record-${entity}-tab`,
     ]).map((name) => [name, 'crm.authz.pages.record']),
   ),
+  'crm-approvals': 'crm.entities.approvals',
   // The inbox's AI suggestions, at their old address.
   'crm-decisions': 'crm.authz.pages.decisions',
   // Pages under another page, sharing its grant.
-  'crm-mail-accounts': 'crm.navigation.mailbox',
   'crm-whatsapp-conversation': 'crm.authz.pages.whatsapp',
   'crm-whatsapp-link': 'crm.authz.pages.whatsapp',
+  'crm-whatsapp-number-new': 'crm.whatsappSettings.title',
+  'crm-whatsapp-number': 'crm.whatsappSettings.title',
   'crm-whatsapp-new-lead': 'crm.authz.pages.whatsapp',
-  'crm-agent-chat-conversation': 'crm.authz.pages.agentChat',
   'crm-agents-tab': 'crm.authz.pages.agents',
 };

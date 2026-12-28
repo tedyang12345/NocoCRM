@@ -1,0 +1,29 @@
+{
+  "fields": {
+    "approvalId": {
+      "start": "req",
+      "resubmit": "read",
+      "approver": "hide"
+    },
+    "name": {
+      "start": "req",
+      "resubmit": "read",
+      "approver": "read"
+    },
+    "opportunity": {
+      "start": "req",
+      "resubmit": "read",
+      "approver": "read"
+    },
+    "topic": {
+      "start": "req",
+      "resubmit": "read",
+      "approver": "read"
+    },
+    "description": {
+      "start": "edit",
+      "resubmit": "read",
+      "approver": "read"
+    }
+  }
+}

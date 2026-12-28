@@ -3,9 +3,7 @@ import {
   createContext,
   useCallback,
   useContext,
-  useEffect,
   useState,
-  useSyncExternalStore,
   type MouseEvent,
 } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
@@ -27,6 +25,9 @@ export interface RecordDrawerApi {
   // AI suggestions pane (RecordPane in pages/crm-detail.tsx), which is drawn
   // as the drawer is otherwise.
   bare?: boolean;
+  // Without the record's heading, which the pane's own bar names (the To
+  // decide page's RecordPaneFrame); its actions stay.
+  headless?: boolean;
   // The timeline entry to bring into view and open, where no address names
   // one (the pane's AI card).
   focus?: string;
@@ -48,7 +49,7 @@ export function useRecordLink(
   id: string,
 ): { to: string; onClick?: (event: MouseEvent<HTMLAnchorElement>) => void } {
   const drawer = useRecordDrawer();
-  const to = recordPath(entity, id);
+  const to = recordPath(entity, toText(id));
   if (!drawer) return { to };
   return {
     to,
@@ -68,44 +69,15 @@ export function useRecordLink(
   };
 }
 
-// How many pages draw the drawer now: the assistant's panel (agent-chat/
-// panel.tsx), above every page, draws its own only when none does, so one
-// `?open=` never opens two.
-let hosts = 0;
-const hostListeners = new Set<() => void>();
-function subscribeHosts(listener: () => void): () => void {
-  hostListeners.add(listener);
-  return () => hostListeners.delete(listener);
-}
-export function useRecordDrawerHosted(): boolean {
-  return useSyncExternalStore(
-    subscribeHosts,
-    () => hosts > 0,
-    () => false,
-  );
-}
-
 // The drawer's state for a page that hosts one: the record it shows lives in
 // the URL ("?open=entity/id"), so a reload, the back button and a copied link
 // all restore it. A phone has no room for a drawer over a page, so opening
-// goes to the record instead. A page calling it counts as hosting the drawer
-// while mounted; the panel says it does not (`host: false`).
-export function useRecordDrawerState({
-  host = true,
-}: { host?: boolean } = {}): {
+// goes to the record instead.
+export function useRecordDrawerState(): {
   opened: string;
   open: RecordDrawerApi['open'];
   close: () => void;
 } {
-  useEffect(() => {
-    if (!host) return;
-    hosts += 1;
-    hostListeners.forEach((listener) => listener());
-    return () => {
-      hosts -= 1;
-      hostListeners.forEach((listener) => listener());
-    };
-  }, [host]);
   // Each history entry noted, for a record page's Back (page-history.ts).
   useNoteHistoryEntry();
   const navigate = useNavigate();
@@ -114,7 +86,7 @@ export function useRecordDrawerState({
   const open = useCallback<RecordDrawerApi['open']>(
     (target, id) => {
       if (window.matchMedia('(max-width: 767px)').matches) {
-        void navigate(recordPath(target, id));
+        void navigate(recordPath(target, toText(id)));
         return;
       }
       setSearchParams((previous) => {
@@ -173,7 +145,7 @@ export function useDetailTab(): [string | undefined, (tab: string) => void] {
       }
       if (!entity || !id) return;
       void navigate({
-        pathname: `/${entity}/${id}/${slug}`,
+        pathname: recordPath(entity, id, slug),
         search: location.search,
       });
     },

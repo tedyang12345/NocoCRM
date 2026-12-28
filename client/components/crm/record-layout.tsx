@@ -24,7 +24,9 @@ import { useCrmText, sentence, type Entity } from './api.js';
 import { CrmFrame } from './common.js';
 import { useColleaguesMail } from './colleagues-mail.js';
 import { useMailSetup, useRecordMessages } from './mail.js';
+import { useRecordWhatsApp, type WhatsAppEntity } from './whatsapp/api.js';
 import type { MailTarget } from '../../../server/providers/crm/mail-target.js';
+import { recordPath } from './record-route.js';
 
 // A record page laid out as the lead's: no header, the record's heading in a
 // band over its particulars on the left and the tabs in the same band over
@@ -70,11 +72,14 @@ export function DetailColumns({
   const inDrawer = drawer?.inDrawer ?? false;
   // The inbox's pane draws the left column alone.
   const bare = drawer?.bare ?? false;
-  // The left column's sides: the page's room, and a drawer's narrower
+  // The To decide page's pane names the record in its own bar.
+  const headless = drawer?.headless ?? false;
+  // The left column's sides: the page's room, growing with the room the
+  // page has (a narrow window keeps its text wide), and a drawer's narrower
   // room, whose own padding already sets it off.
   const sidePad = inDrawer
     ? '@3xl:pr-5 @3xl:pl-4'
-    : '@3xl:pr-12 @3xl:pl-10 md:@3xl:pr-16 md:@3xl:pl-16';
+    : '@3xl:pr-6 @3xl:pl-5 @5xl:pr-12 @5xl:pl-10 @7xl:px-16';
   // Side by side, the intro folds away once the tab's content is scrolled
   // down and comes back at its top, as if it had scrolled away with it.
   // Apart, so the content's own height change cannot undo it: it folds past
@@ -159,11 +164,13 @@ export function DetailColumns({
               <header
                 className={`@3xl:col-start-1 @3xl:row-start-1 ${
                   intro ? '@3xl:pb-2' : '@3xl:pb-3'
-                } ${sidePad} ${inDrawer ? 'pt-0' : 'pt-5 @3xl:pt-4'}`}
+                } ${sidePad} ${headless ? 'pt-0' : inDrawer ? 'pt-0' : 'pt-5 @3xl:pt-4'}`}
               >
                 <DetailKind entity={entity} />
                 <div className='grid gap-2'>
-                  <div className='flex items-start gap-2'>
+                  <div
+                    className={`flex items-start gap-2 ${headless ? 'hidden' : ''}`}
+                  >
                     {/* The way back to the page before, ahead of the
                         heading, at every width; not in a drawer, which
                         closes, nor in the inbox's pane. */}
@@ -213,12 +220,11 @@ export function DetailColumns({
               {/* The particulars as a stack of cards, one per group
                   (InfoGroup), with whatever leads them (a lead's duplicates)
                   above; side by side the stack scrolls on its own, ending in
-                  6rem of room so its last row scrolls above the assistant's
-                  dock. The rows keep 8px of their own on each side for an
+                  the page's own bottom room. The rows keep 8px of their own on each side for an
                   inline editor's hover fill. */}
               {bare ? null : (
                 <section
-                  className={`flex min-w-0 flex-col gap-3 @3xl:col-start-2 @3xl:row-span-2 @3xl:row-start-1 @3xl:overflow-y-auto @3xl:pb-24 ${
+                  className={`flex min-w-0 flex-col gap-3 @3xl:col-start-2 @3xl:row-span-2 @3xl:row-start-1 @3xl:overflow-y-auto @3xl:pb-8 ${
                     inDrawer ? '@3xl:mr-4' : '@3xl:mr-2 @3xl:pt-4 md:@3xl:mr-3'
                   }`}
                 >
@@ -273,14 +279,10 @@ export function DetailColumns({
                   {tabBar}
                 </div>
                 {/* The tab's content, which alone scrolls side by side; its
-                    foot keeps room for the assistant's box over the page,
-                    open as well as closed, so the last entry scrolls clear of
-                    it, and its scrollbar's room is kept whether or not a tab
-                    scrolls, so switching tabs never re-wraps it. The
-                    WhatsApp tab, whose messages scroll inside its card,
-                    keeps room for the closed box alone. */}
+                    scrollbar's room is kept whether or not a tab scrolls, so
+                    switching tabs never re-wraps it. */}
                 <div
-                  className={`min-w-0 @3xl:min-h-0 @3xl:flex-1 @3xl:overflow-y-auto @3xl:[scrollbar-gutter:stable] @3xl:pb-36 @3xl:has-[[data-slot=record-whatsapp]]:pb-20 ${sidePad}`}
+                  className={`min-w-0 @3xl:min-h-0 @3xl:flex-1 @3xl:overflow-y-auto @3xl:[scrollbar-gutter:stable] @3xl:pb-8 ${sidePad}`}
                   onScroll={scrollTab}
                 >
                   {right}
@@ -341,7 +343,7 @@ function DetailBack({ entity }: { entity: Entity }): ReactElement {
                 location.key === 'default'
                   ? null
                   : stepsToPageBefore(location.pathname);
-              if (steps === null) void navigate(`/${toText(entity)}`);
+              if (steps === null) void navigate(recordPath(entity));
               else void navigate(steps);
             }}
           />
@@ -467,4 +469,19 @@ export function MailCount({
   // tabs say; while it is being looked up, no number yet.
   if (data) return <TabCount value={data.length + colleagues} />;
   return fetchStatus === 'idle' ? <TabCount value={colleagues} /> : null;
+}
+
+// The WhatsApp tab's count: the messages of all the record's people, from the
+// query the tab first lists them with; no number while it is looked up.
+export function WhatsAppCount({
+  entity,
+  id,
+}: {
+  entity: WhatsAppEntity;
+  id: string;
+}): ReactElement | null {
+  const { data } = useRecordWhatsApp(entity, id);
+  return data ? (
+    <TabCount value={data.people.reduce((sum, p) => sum + p.messageCount, 0)} />
+  ) : null;
 }

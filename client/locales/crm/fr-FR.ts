@@ -1,9 +1,24 @@
-import type { CrmWording } from './index.js';
+import { crmEn, type CrmWording } from './index.js';
 
 // The CRM's copy in fr-FR: the same keys as `wording` in ./index.ts,
 // a string each. A key added there is added here too, or the type check
 // fails.
 export const crmFrFR: CrmWording = {
+  // The foreign-trade desk (./index.ts). Its labels are the English copy
+  // until this language's own are written; what is written here is the page
+  // title, the four object names and the new-record heading.
+  trade: {
+    ...crmEn.trade,
+    title: 'Commerce international',
+    objects: {
+      ...crmEn.trade.objects,
+      products: 'Produits',
+      quotations: 'Devis',
+      orders: 'Commandes',
+      payments: 'Paiements',
+    },
+    newRecord: 'Nouveau {{object}}',
+  },
   conversionRate: 'Taux de conversion',
   uncontacted: "Prospects en attente d'un premier contact",
   uncontactedCard: 'Nouveaux prospects',
@@ -35,6 +50,26 @@ export const crmFrFR: CrmWording = {
   opportunityName: 'Opportunité {{name}}',
   workspace: 'Espace commercial',
   dashboard: 'Accueil',
+  gate: {
+    noPermission: 'Votre rôle ne permet pas cette action.',
+    notOwn: {
+      leads:
+        'Possible uniquement sur les prospects dont vous êtes responsable.',
+      companies:
+        'Possible uniquement sur les entreprises dont vous êtes responsable.',
+      contacts:
+        'Possible uniquement sur les contacts dont vous êtes responsable.',
+      opportunities:
+        'Possible uniquement sur les opportunités dont vous êtes responsable.',
+      tasks: 'Possible uniquement sur les tâches dont vous êtes responsable.',
+      approvals:
+        'Possible uniquement sur les approbations que vous avez demandées.',
+      record: 'Possible uniquement sur les fiches dont vous êtes responsable.',
+    },
+  },
+  approvalCenter: {
+    openRequest: 'Ouvrir la demande',
+  },
   greeting: {
     morning: 'Bonjour, {{name}}',
     afternoon: 'Bon après-midi, {{name}}',
@@ -49,71 +84,14 @@ export const crmFrFR: CrmWording = {
   reportSections: 'Sections des rapports',
   reportsTitle: 'Rapports',
   keyFigures: 'Chiffres clés',
-  mailManageAccounts: 'Gérer les comptes e-mail',
   dock: {
     placeholder: 'Posez votre question…',
     attach: 'Joindre des fichiers',
     model: 'Modèle',
-    placeholderFor: {
-      leads: 'Posez une question sur ce prospect…',
-      opportunities: 'Posez une question sur cette opportunité…',
-      companies: 'Posez une question sur cette entreprise…',
-      contacts: 'Posez une question sur ce contact…',
-      tasks: 'Posez une question sur cette tâche…',
-      approvals: 'Posez une question sur cette approbation…',
-    },
-    open: "Demander à l'IA",
     suggestions: 'Questions suggérées',
     q: {
       home: {
         analyze: 'Analyser les ventes et rédiger un rapport',
-      },
-      leads: {
-        first: 'Quels nouveaux prospects contacter en premier ?',
-        quiet: 'Quels prospects sont devenus silencieux ?',
-      },
-      opportunities: {
-        closing: 'Quelles opportunités devraient être conclues ce mois-ci ?',
-        risk: 'Quelles opportunités sont à risque ?',
-      },
-      companies: {
-        quiet: "Quelles entreprises n'ont pas été contactées récemment ?",
-      },
-      contacts: {
-        quiet: "Avec qui n'ai-je pas été en contact récemment ?",
-      },
-      tasks: {
-        overdue: "Qu'est-ce qui est en retard ?",
-        week: "Qu'ai-je au programme cette semaine ?",
-      },
-      approvals: {
-        waiting: 'Quelles approbations attendent ma décision ?',
-      },
-      lead: {
-        next: "Ce prospect vaut-il la peine d'être suivi, et quelle est la prochaine étape ?",
-        summary: 'Résumer ce prospect',
-        email: 'Rédiger un e-mail de suivi',
-      },
-      opportunity: {
-        missing: 'Que manque-t-il pour faire avancer cette opportunité ?',
-        risk: 'Quels sont les risques de cette opportunité ?',
-        progress: 'Résumer les avancées récentes',
-      },
-      company: {
-        latest: 'Quoi de neuf avec cette entreprise ?',
-        contacts: 'Qui sont les contacts clés ?',
-        deals: 'Quelles opportunités sont en cours ?',
-      },
-      contact: {
-        exchanges: 'Résumer mes échanges avec cette personne',
-        deals: 'Dans quelles opportunités cette personne est-elle impliquée ?',
-        email: 'Rédiger un e-mail de suivi',
-      },
-      task: {
-        prepare: 'Aidez-moi à préparer cette tâche',
-      },
-      approval: {
-        decide: 'Faut-il approuver cette demande ?',
       },
     },
   },
@@ -130,6 +108,8 @@ export const crmFrFR: CrmWording = {
     retry: 'Réessayer',
     showAllIn: 'Voir les {{count}} dans {{list}}',
     answering: "L'IA répond…",
+    noAnswer:
+      "L'IA n'a pas répondu. Revenez aux résultats et posez à nouveau la question.",
     backToResults: 'Retour aux résultats',
     continueAsking: 'Continuer la discussion',
     askAbout: "Demander à l'IA : {{text}}",
@@ -175,8 +155,6 @@ export const crmFrFR: CrmWording = {
     partial: 'Le fournisseur a refusé ces destinataires : {{recipients}}.',
     unknown:
       "Impossible de confirmer l'envoi de l'e-mail. Vérifiez votre boîte mail avant de le renvoyer.",
-    failed:
-      "L'e-mail n'a pas pu être envoyé. Vérifiez le résultat de l'envoi dans votre boîte mail.",
     logFailed:
       "L'e-mail a été envoyé, mais les actions qui devaient suivre n'ont pas pu être effectuées. Actualisez la page et réessayez.",
     noAccount:
@@ -358,12 +336,12 @@ export const crmFrFR: CrmWording = {
       title: 'Paramètres',
       chatModels: 'Modèles disponibles',
       chatModelsHint:
-        'Les conversations peuvent répondre avec ceux-ci. Sans choix, tous les modèles des services activés sont proposés, y compris ceux ajoutés plus tard.',
-      allModels: 'Tous les modèles activés',
+        'Les conversations peuvent répondre avec ces modèles. Le choix porte sur les modèles de chat des services activés.',
+      chatModelsRequired: 'Choisissez au moins un modèle.',
       startModel: 'Modèle par défaut',
       startModelHint:
         'Une nouvelle conversation commence avec lui ; on peut en changer dans la conversation.',
-      startModelAuto: 'Automatique ({{model}})',
+      startModelAuto: 'Automatique (le premier disponible)',
       noMatchingModels: 'Aucun modèle correspondant',
       modelsSummary: '{{count}} modèles · par défaut {{model}}',
       model: 'Modèle',
@@ -383,7 +361,7 @@ export const crmFrFR: CrmWording = {
     manualNoteTasksAgent:
       "Le responsable ou un participant d'une tâche peut toujours lancer {{agent}} sur la tâche, même si ces déclencheurs sont désactivés.",
     decides:
-      "Ne fait que suggérer : le responsable décide dans la boîte de réception s'il accepte.",
+      "Ne fait que suggérer : le responsable décide dans « À décider » s'il accepte.",
     decidesTasks:
       "Ne modifie rien : le responsable et les participants de la tâche consultent le résultat sur la tâche et peuvent l'intégrer à la description.",
     decidesSignals:
@@ -506,10 +484,8 @@ export const crmFrFR: CrmWording = {
     sent: 'E-mail envoyé ; la suggestion est acceptée.',
     openComposer: "Modifier dans l'éditeur d'e-mail",
     addCc: 'Cc',
-    notReady: "Renseignez d'abord un destinataire, l'objet et le message.",
     noMailbox:
       "Connectez une boîte mail pour l'envoyer d'ici ; en attendant, copiez le brouillon.",
-    noIdentity: "Cette boîte mail n'a aucune adresse d'envoi autorisée.",
   },
   approvalQuick: {
     titlePlaceholder: "Objet de l'approbation",
@@ -519,7 +495,6 @@ export const crmFrFR: CrmWording = {
     searchDeals: 'Rechercher des opportunités…',
     saveDraft: 'Enregistrer le brouillon',
     submit: 'Soumettre',
-    approverFirst: 'Choisissez un approbateur pour soumettre',
   },
   companyGroups: {
     general: 'Général',
@@ -543,9 +518,9 @@ export const crmFrFR: CrmWording = {
   regionSearch: 'Rechercher une province ou un pays…',
   regionNoMatch: 'Aucune province ni aucun pays de ce nom',
   loadMore: 'Charger plus',
+  loadMoreFailed: 'Impossible de charger plus.',
   justNow: "à l'instant",
   tabScope: {
-    followUps: 'Follow-ups of this {{entity}}',
     tasks: 'Tâches liées à cette fiche {{entity}}',
     approvals: 'Approbations de cette fiche {{entity}}',
     contacts: 'Contacts de cette fiche {{entity}}',
@@ -556,7 +531,11 @@ export const crmFrFR: CrmWording = {
   },
   detailsGroup: 'Détails',
   requiredField: 'Ce champ est obligatoire',
+  invalidEmail: 'Saisissez une adresse e-mail valide',
+  nonNegative: 'Saisissez zéro ou un nombre positif',
+  invalidNumber: 'Saisissez un nombre',
   openWebsite: 'Ouvrir le site web dans un nouvel onglet',
+  openLink: 'Ouvrir le lien dans un nouvel onglet',
   openLinkedin: 'Ouvrir LinkedIn dans un nouvel onglet',
   noTasks: "Aucune tâche pour l'instant",
   noTasksOnDay: 'Aucune tâche ce jour-là',
@@ -644,6 +623,7 @@ export const crmFrFR: CrmWording = {
       accepted: 'Acceptée',
       dismissed: 'Ignorée',
       superseded: 'Remplacée',
+      lapsed: 'Caduque',
       failed: 'Échec',
       done: 'Traitée',
     },
@@ -854,7 +834,17 @@ export const crmFrFR: CrmWording = {
   mine: 'Les miens',
   involved: 'Les miens',
   listScope: 'Périmètre des fiches',
-  team: 'Équipe',
+  approvalTabs: {
+    all: 'Toutes',
+    asked: 'Mes demandes',
+    waiting: 'À décider',
+    decided: 'Décidées par moi',
+    empty: {
+      asked: "Vous n'avez encore demandé aucune approbation.",
+      waiting: "Aucune demande n'attend votre décision.",
+      decided: "Vous n'avez encore décidé aucune demande.",
+    },
+  },
   search: 'Rechercher des fiches…',
   filterList: 'Filtrer cette liste',
   filterIn: 'Filtrer {{list}}…',
@@ -998,7 +988,6 @@ export const crmFrFR: CrmWording = {
     title: 'Analyse IA',
     running: "L'IA analyse la demande…",
     failed: "L'IA n'a pas pu l'analyser",
-    superseded: "décidée directement sur l'approbation",
     working: 'Analyse',
     again: "Relancer l'analyse IA",
     retired: {
@@ -1064,7 +1053,7 @@ export const crmFrFR: CrmWording = {
   },
   decisionHint: {
     submit:
-      'La demande est transmise à {{approver}} pour décision. Une fois soumise, elle ne peut plus être modifiée, seulement retirée.',
+      'La demande est transmise aux responsables commerciaux ; l’un d’eux décide. Une fois soumise, elle ne peut plus être modifiée, seulement retirée.',
     withdraw:
       "L'approbateur ne la traitera plus. Elle repasse à l'état « retirée », où vous pouvez la modifier et la soumettre à nouveau.",
     approve:
@@ -1089,10 +1078,19 @@ export const crmFrFR: CrmWording = {
   leadConversionRate: 'Taux de conversion des prospects',
   teamSection: 'Équipe',
   scopeMine: 'Les miens',
-  scopeTeam: 'Équipe',
   newLeads: 'Nouveaux prospects ce mois-ci',
   convertedLeads: 'Convertis ce mois-ci',
   pooledLeads: 'Vivier de prospects',
+  // Dragging a board's cards, for screen readers (board-drag.ts).
+  boardDrag: {
+    card: 'Carte',
+    instructions:
+      'Appuyez sur Espace pour saisir la carte. Utilisez les flèches gauche et droite pour changer de colonne, Espace pour la déposer et Échap pour annuler.',
+    pickedUp: '{{name}} prise dans {{column}}',
+    movedOver: '{{name}} au-dessus de {{column}}',
+    dropped: '{{name}} déposée dans {{column}}',
+    cancelled: 'Déplacement de {{name}} annulé',
+  },
   // The lead pool (lead-pool.tsx).
   pool: {
     tab: 'Vivier',
@@ -1159,7 +1157,7 @@ export const crmFrFR: CrmWording = {
       shown: 'Suggestion de {{agent}} sur « {{title}} »',
     },
     replaced:
-      'Cette suggestion sur « {{title}} » a été remplacée par une plus récente, sur la fiche et dans la boîte de réception.',
+      'Cette suggestion sur « {{title}} » a été remplacée par une plus récente, sur la fiche et dans « À décider ».',
   },
   agentWork: {
     names: {
@@ -1211,8 +1209,6 @@ export const crmFrFR: CrmWording = {
   agentConversationSource: 'CRM',
   agentSearchSource: 'Recherche CRM',
   authz: {
-    group: 'CRM',
-    capabilities: 'Capacités CRM',
     sales: 'Capacités commerciales',
     roles: {
       salesManager: 'Responsable commercial',
@@ -1232,25 +1228,25 @@ export const crmFrFR: CrmWording = {
     pages: {
       home: 'Accueil',
       record: 'Pages de fiche',
-      decisions: "Suggestions de l'IA dans la boîte de réception",
+      decisions: 'À décider',
       agents: 'Agents',
       runnerAgents: 'Agents (des exécuteurs)',
       reports: 'Rapports',
-      agentChat: 'Conversations IA',
       whatsapp: 'WhatsApp',
     },
   },
   inbox: {
-    suggestions: "Suggestions de l'IA",
-    showHandled: 'Afficher les suggestions traitées',
-    hideHandled: 'Masquer',
-    noHandled: "Aucune suggestion traitée pour l'instant.",
+    suggestions: 'À décider',
   },
   decisions: {
-    empty: 'Rien ne vous attend.',
+    waiting: 'En attente',
     handled: 'Traitées',
+    handledWindow:
+      'Seulement les {{days}} derniers jours ; les plus anciennes sont sur chaque fiche.',
+    description:
+      'Ce que les Agents ont préparé en arrière-plan, en attente de votre décision.',
+    empty: 'Rien ne vous attend.',
   },
-  settings: 'Général',
   leadCapture: {
     aiTab: "Organiser avec l'IA",
     formTab: 'Remplir un formulaire',
@@ -1357,35 +1353,19 @@ export const crmFrFR: CrmWording = {
       "Le texte a changé : organisez-le à nouveau pour remplacer l'opportunité.",
     create: "Créer l'opportunité",
   },
-  settingsDescription: 'Valeurs par défaut et rappels.',
   business: 'Valeurs par défaut',
-  reminders: 'Rappels',
+  timeLimits: 'Délais',
   guidance: 'Directives commerciales',
   guidanceHint:
-    "Ce sur quoi l'IA s'appuie dans chaque conversation et chaque suivi, analyse et préparation : qui vous êtes, vos éditions et vos prix, quand assurer le suivi et quand demander une approbation. Markdown.",
+    'Votre entreprise, vos prix et les règles que suivent les Agents.',
   guidanceShipped:
-    "Les directives par défaut : elles suivent les jours des rappels et la langue de travail de l'IA.",
+    "Les directives par défaut : elles suivent les jours des délais et la langue de travail de l'IA.",
   guidanceCustom:
     'Les directives enregistrées sont utilisées. « Rétablir les valeurs par défaut » revient à celles par défaut.',
   guidanceRestore: 'Rétablir les valeurs par défaut',
   guidanceRestoreTitle: 'Rétablir les directives commerciales par défaut ?',
   guidanceRestoreHint:
     'Le texte écrit ici est remplacé par le modèle par défaut et enregistré aussitôt. Cette action est irréversible.',
-  notifications: {
-    heading: "Notifications dans l'application",
-    notifyApprovals: "Notifications d'approbation",
-    notifyApprovalsHint:
-      "À l'approbateur lorsqu'une demande est soumise ou retirée, et au demandeur lorsqu'elle est approuvée ou refusée.",
-    notifyRecordChanges: 'Notifications de modification de fiche',
-    notifyRecordChangesHint:
-      "Au nouveau responsable lorsqu'une fiche change de mains, aux participants d'une tâche lorsqu'ils sont invités ou retirés ou que la tâche est replanifiée ou annulée, et aux personnes qui vendent à une entreprise lorsque l'IA trouve des actualités à son sujet.",
-    notifyComments: 'Notifications de commentaire',
-    notifyCommentsHint:
-      "Au collègue mentionné avec @ dans un commentaire, et à toutes les personnes ayant écrit dans un fil lorsque quelqu'un y répond.",
-    notifyTaskReminders: 'Rappels de tâche',
-    notifyTaskRemindersHint:
-      "Au responsable et aux participants avant le début d'une tâche avec une heure ; une tâche avec une date seule ne fait pas l'objet d'un rappel.",
-  },
   settingsSaved: 'Paramètres enregistrés',
   searchRecords: 'Saisissez pour rechercher',
   noMatches: 'Aucune fiche correspondante',
@@ -1416,7 +1396,9 @@ export const crmFrFR: CrmWording = {
   cancelTaskDescription:
     'Elle est marquée comme annulée, et les collègues qui y participent sont prévenus. Elle pourra être rouverte plus tard.',
   completeTaskOf: 'Terminer : {{name}}',
-  newApproval: 'Demander une approbation',
+  newApproval: 'Nouvelle approbation',
+  newApprovalOwnerOnly:
+    'Seul le responsable de cette opportunité peut créer une approbation.',
   linkExisting: 'Lier un existant',
   opportunitySuffix: ' (opportunité)',
   conversionImpact:
@@ -1435,8 +1417,7 @@ export const crmFrFR: CrmWording = {
     noOpenOpportunity: 'Qualifiées ou clientes, sans opportunité en cours',
     staleLeads: 'Aucun contact depuis {{days}} jours ou plus, rien de prévu',
     pooledLeads: 'Prospects ouverts sans responsable, à prendre',
-    staleLeadsRecall:
-      'Aucun contact depuis {{days}} jours ou plus, rien de prévu ; retour au vivier chaque jour',
+    staleLeadsRecall: 'Sans contact depuis {{days}}+ jours ; retour au vivier',
     staleCompanies: 'Aucun contact depuis {{days}} jours ou plus',
     staleOpportunities:
       'Aucun contact depuis {{days}} jours ou plus, rien de prévu',
@@ -1470,6 +1451,8 @@ export const crmFrFR: CrmWording = {
   addToOpportunity: 'Ajouter',
   yourDecision: 'En attente de ma décision',
   youApprove: "Vous êtes l'approbateur",
+  approversAnyOne: '{{names}} (une seule décision suffit)',
+  approversShort: '{{name}}, {{total}} au total (un seul suffit)',
   joinOpportunityTitle: 'Ajouter {{name}} à cette opportunité',
   joinOpportunityHint: "Choisissez le rôle de cette personne dans l'affaire.",
   removeContactTitle: 'Retirer {{name}} de cette opportunité ?',
@@ -1503,8 +1486,16 @@ export const crmFrFR: CrmWording = {
   editValue: 'Modifier cette valeur',
   copiedValue: 'Copié',
   refresh: 'Actualiser',
-  moreFields: 'Plus : {{fields}}',
-  fewerFields: 'Moins de champs',
+  moreGroups: {
+    company: {
+      more: "Plus d'informations sur l'entreprise",
+      fewer: "Masquer les informations sur l'entreprise",
+    },
+    contact: {
+      more: "Plus d'informations sur le contact",
+      fewer: 'Masquer les informations sur le contact',
+    },
+  },
   showLess: 'Afficher moins',
   prompts: {
     analyzeSales:
@@ -1520,14 +1511,6 @@ export const crmFrFR: CrmWording = {
       "Analysez cette demande d'approbation. Résumez les risques et les informations manquantes sans prendre la décision.",
   },
   agentPanel: {
-    title: 'IA',
-    history: 'Conversations',
-    newConversation: 'Nouvelle conversation',
-    openFullPage: 'Ouvrir en pleine page',
-    close: 'Fermer',
-    attachHint:
-      "Joindre des fichiers : l'IA voit les images, et seulement le nom des autres fichiers",
-    model: 'Modèle',
     removePin: 'Retirer {{label}}',
     notSetUp:
       "L'assistant n'est pas disponible. Demandez à un administrateur de configurer un service de modèle dans Paramètres système → AI → Modèles.",
@@ -1539,43 +1522,13 @@ export const crmFrFR: CrmWording = {
     tooManyFiles: 'Un message peut contenir au plus {{count}} fichiers.',
   },
   agentChat: {
-    // The conversations page while the assistant is switched off.
-    switchedOff: 'Un administrateur a désactivé {{name}}.',
-    new: 'Nouvelle conversation',
-    collapse: 'Réduire',
-    collapseHint:
-      'Retour à la page précédente, avec la conversation dans le panneau latéral',
-    actions: 'Actions de la conversation',
-    lastYours: 'Vous : ',
-    lastFrom: '{{name}} : ',
     copy: 'Copier',
     copied: 'Copié',
-    list: 'Conversations',
-    startedFrom: 'Démarrée depuis',
-    aiCard: "Suggestion de l'IA",
-    archivedList: 'Conversations archivées',
-    empty: "Aucune conversation pour l'instant",
-    emptyDescription:
-      "Posez des questions à un Agent sur vos fiches ; les modifications qu'il propose sont appliquées une fois que vous les avez confirmées.",
-    nothingOpen: 'Choisissez une conversation ou démarrez-en une nouvelle',
-    noAgent: "Aucun Agent pour l'instant",
-    noAgentDescription:
-      'Configurez un service de modèles dans Paramètres système → AI → Modèles.',
     manageAgents: 'Configurer les modèles',
-    send: 'Envoyer',
-    sending: 'Envoi…',
-    notSent: 'Non envoyé',
-    sendAgain: 'Renvoyer',
-    archive: 'Archiver',
-    restore: 'Restaurer',
-    showArchived: 'Afficher les archives',
-    hideArchived: 'Masquer les archives',
-    noArchived: 'Aucune conversation archivée',
-    archivedNote: 'Cette conversation est archivée.',
     unread: 'Non lu',
-    jumpToLatest: 'Aller au plus récent',
     untitled: 'Conversation sans titre',
-    you: 'Vous',
+    lastYours: 'Vous : ',
+    lastFrom: '{{name}} : ',
     working: '{{agent}} : {{step}}',
     step: {
       thinking: 'réflexion…',
@@ -1594,14 +1547,6 @@ export const crmFrFR: CrmWording = {
       working: 'traitement en cours…',
       plan: 'regroupement des modifications dans un plan pour vous…',
     },
-    notFound: "Cette conversation n'existe pas.",
-    backToList: 'Retour aux conversations',
-    retry: 'Réessayer',
-    outcome: {
-      failed: 'La réponse n’a pas abouti.',
-      cancelled: 'La réponse a été arrêtée.',
-      interrupted: 'La réponse a été interrompue.',
-    },
     offline: {
       agentMissing: "Cet Agent n'existe plus",
       agentArchived: 'Cet Agent est archivé',
@@ -1613,6 +1558,7 @@ export const crmFrFR: CrmWording = {
   },
   plans: {
     agent: 'Agent',
+    ownMeta: 'Modifications suggérées · {{time}}',
     meta: 'Modifications suggérées par {{agent}} · {{time}}',
     status: {
       pending: 'En attente',
@@ -1698,7 +1644,6 @@ export const crmFrFR: CrmWording = {
     },
   },
   entity: {
-    followUps: 'follow-up',
     leads: 'prospect',
     companies: 'entreprise',
     contacts: 'contact',
@@ -1788,6 +1733,8 @@ export const crmFrFR: CrmWording = {
     },
     linkFailed:
       "Vous ne pouvez pas modifier cette fiche, ou elle n'existe plus",
+    linkNotAllowed:
+      'Vous ne pouvez pas modifier ce lien, car vous n’avez pas le droit de modifier la fiche liée.',
     updateFailed: 'Impossible de mettre à jour la conversation',
     gone: "Cette conversation n'existe plus",
     loadFailed: 'Impossible de charger les conversations WhatsApp',
@@ -1866,6 +1813,8 @@ export const crmFrFR: CrmWording = {
     title: 'Connexion WhatsApp',
     description:
       "Connectez les numéros WhatsApp de l'entreprise via la Cloud API de Meta.",
+    setup: 'Configuration',
+    actions: 'Actions sur le numéro',
     app: 'Application Meta',
     appBody:
       "L'application par laquelle chaque numéro est connecté ; son secret vérifie chaque envoi et reste sur le serveur.",
@@ -1974,12 +1923,11 @@ export const crmFrFR: CrmWording = {
     },
   },
   navigation: {
+    businessSettings: 'Paramètres métier',
+    customFields: 'Champs personnalisés',
     reports: 'Rapports',
-    inbox: 'Boîte de réception',
-    conversations: 'Toutes les conversations',
     records: 'Fiches',
     communication: 'Communication',
-    mailbox: 'Courrier',
     whatsapp: 'WhatsApp',
     settings: 'Paramètres',
     users: 'Utilisateurs',
@@ -1990,18 +1938,17 @@ export const crmFrFR: CrmWording = {
     demoData: 'Données de démonstration',
     agentWork: 'Agents',
     guidance: 'Consignes métier',
-    general: 'Général',
-    approvalFlow: "Processus d'approbation",
     agentList: 'Agents',
     models: 'Modèles',
     skills: 'Compétences',
     usage: 'Utilisation',
   },
   settingsCards: {
-    general:
-      "Le fuseau horaire, la devise et la langue de l'IA du CRM, et les rappels qu'il envoie.",
-    approvalFlow:
-      'Qui peut approuver, et les états par lesquels passe une approbation.',
+    businessSettings: 'Les valeurs par défaut et les délais du CRM.',
+    customFields: 'Vos propres champs sur les entreprises et les contacts.',
+    defaults: "Le fuseau horaire, la devise et la langue de l'IA du CRM.",
+    timeLimits:
+      "Combien de temps à l'avance rappeler, au bout de combien de temps sans contact une fiche est au point mort, et quand la revoir.",
     demoEnvironment:
       'Générez, effacez et réinitialisez les données fictives du site de démonstration.',
     users: 'Les comptes, les rôles de chacun et les invitations.',
@@ -2216,9 +2163,8 @@ export const crmFrFR: CrmWording = {
         administration: 'Administration',
       },
       pages: {
-        'crm-agent-chat': 'Conversations avec les Agents',
         'crm-record': 'Pages des fiches',
-        'crm-decisions': "Suggestions de l'IA",
+        'crm-decisions': 'À décider',
         agents: 'Agents des runners',
         scheduler: {
           schedules: 'Tâches planifiées',
@@ -2463,14 +2409,11 @@ export const crmFrFR: CrmWording = {
       },
       categories: {
         accounts: 'Comptes',
-        records: 'Fiches',
+        records: 'Attributions',
         tasks: 'Tâches',
         comments: 'Commentaires',
         signals: "Signaux d'entreprise",
-        approvals: 'Approbations',
       },
-      switchRule:
-        'Envoyée tant que « {{switch}} » est activé dans Paramètres › Général › Rappels (activé par défaut).',
       always:
         'Jamais envoyée à la personne qui a fait la modification, pour une fiche supprimée ni à un compte désactivé, et seulement tant que le destinataire peut encore voir la fiche.',
       crmLanguage:
@@ -2522,7 +2465,7 @@ export const crmFrFR: CrmWording = {
         taskStarting: {
           name: 'Tâche imminente',
           trigger:
-            'Une tâche avec une heure, et pas seulement une date, va commencer, dans le délai défini dans Paramètres › Général › Rappels.',
+            'Une tâche avec une heure, et pas seulement une date, va commencer, dans le délai défini dans Paramètres › Paramètres métier › Délais.',
           recipients: 'Le responsable de la tâche et ses participants.',
           rule: 'Une fois par tâche, par heure de début et par personne.',
         },
@@ -2548,25 +2491,10 @@ export const crmFrFR: CrmWording = {
             "Le responsable de l'entreprise et les responsables de ses opportunités en cours.",
           rule: "Une fois par actualité et par personne ; elle ouvre l'onglet Signaux de l'entreprise.",
         },
-        approvalPending: {
-          name: 'Approbation demandée',
-          trigger: "Une demande d'approbation est soumise.",
-          recipients: "L'approbateur.",
-        },
         approvalWithdrawn: {
           name: "Demande d'approbation retirée",
           trigger: 'Le demandeur retire une demande soumise.',
           recipients: "L'approbateur.",
-        },
-        approvalApproved: {
-          name: "Demande d'approbation approuvée",
-          trigger: "L'approbateur approuve une demande.",
-          recipients: 'Le demandeur.',
-        },
-        approvalRejected: {
-          name: "Demande d'approbation refusée",
-          trigger: "L'approbateur refuse une demande.",
-          recipients: 'Le demandeur.',
         },
       },
       variableText: {
@@ -2578,35 +2506,57 @@ export const crmFrFR: CrmWording = {
       },
     },
   },
-  approvalFlow: {
-    title: "Processus d'approbation",
-    description:
-      "Qui peut approuver, et les états par lesquels passe une approbation, du brouillon à la décision. Les états sont définis par le produit ; c'est à vous de définir qui peut approuver.",
-    approvers: {
-      title: 'Qui peut approuver',
-      configure: 'Approbateurs',
-      hint: "Le demandeur choisit l'approbateur parmi ces rôles et ces personnes ; un seul suffit. Une modification s'applique aux approbations créées ensuite ; celles qui existent, brouillons compris, gardent la règle sous laquelle elles ont été créées.",
-      roles: 'Rôles',
-      people: 'Personnes',
-      now: "Approbateurs actuels : {{names}}. Chacun doit être actif et disposer de l'autorisation Décider des approbations.",
-      nobody:
-        "Aucun approbateur pour l'instant : aucune des personnes désignées n'est active avec l'autorisation Décider des approbations.",
-      changed: 'Version {{revision}}, définie par {{name}} le {{time}}.',
-      default: 'Par défaut : les responsables commerciaux.',
+  customFields: {
+    add: 'Ajouter un champ',
+    edit: 'Modifier le champ',
+    label: 'Nom du champ',
+    type: 'Type de champ',
+    options: 'Choix',
+    optionsHint: 'Un par ligne.',
+    required: 'Obligatoire',
+    requiredHint:
+      "Les formulaires le demandent et une modification ne peut pas le vider. Les fiches que le CRM crée lui-même, comme l'entreprise d'un prospect converti, peuvent le laisser vide.",
+    status: 'Statut',
+    on: 'Activé',
+    off: 'Désactivé',
+    turnOn: 'Activer',
+    turnOff: 'Désactiver',
+    moveUp: 'Monter',
+    moveDown: 'Descendre',
+    actions: 'Actions du champ',
+    empty: "Aucun champ personnalisé pour l'instant.",
+    typeLocked: "Le type d'un champ ne peut plus changer une fois ajouté.",
+    offHint:
+      'Un champ désactivé est masqué partout ; ses valeurs sont conservées et reviennent quand vous le réactivez.',
+    drag: 'Faire glisser pour réordonner',
+    delete: 'Supprimer',
+    deleteTitle: 'Supprimer « {{name}} » ?',
+    deleteHint:
+      "{{count}} fiches ont une valeur dans ce champ. Le supprimer efface aussi ces valeurs, de façon définitive. L'historique continue d'afficher le nom du champ.",
+    deleteHintEmpty:
+      "Aucune fiche n'a de valeur dans ce champ. La suppression est définitive ; l'historique continue d'afficher le nom du champ.",
+    types: {
+      text: 'Texte',
+      textarea: 'Texte long',
+      number: 'Nombre',
+      date: 'Date',
+      select: 'Choix unique',
+      multi: 'Choix multiple',
+      url: 'Lien',
     },
-    diagram: "Schéma du processus d'approbation",
-    end: 'Fin',
-    steps: 'Étapes',
-    and: ' et ',
-    who: {
-      submit:
-        "Le demandeur, une fois l'approbateur choisi parmi ceux qui peuvent approuver. Une demande retirée peut être modifiée et soumise à nouveau.",
-      withdraw: 'Le demandeur, tant que la demande attend une décision.',
-      approve: "L'approbateur choisi, qui n'est jamais le demandeur.",
-      reject: "L'approbateur choisi, qui n'est jamais le demandeur.",
+    errors: {
+      builtInLabel:
+        'Un champ standard porte déjà ce nom. Choisissez-en un autre.',
+      field: "Impossible d'enregistrer le champ.",
+      key: "Impossible d'enregistrer le champ. Rechargez la page et réessayez.",
+      label: 'Saisissez un nom de 255 caractères au plus.',
+      type: 'Choisissez un type.',
+      options: 'Saisissez de 1 à 100 choix, de 255 caractères au plus chacun.',
+      duplicateLabel: 'Un autre champ porte déjà ce nom.',
+      typeChanged: "Le type d'un champ ne peut plus changer une fois ajouté.",
+      removed: 'Un champ ne peut pas être supprimé ; désactivez-le.',
+      tooMany: 'Un objet accepte au plus 30 champs personnalisés.',
     },
-    final:
-      '{{states}} mettent fin à une demande : pour redemander, créez une nouvelle approbation.',
   },
   signals: {
     tab: 'Signaux',
@@ -2651,7 +2601,6 @@ export const crmFrFR: CrmWording = {
       'Suivie : ses actualités sont vérifiées sur le web chaque semaine. Cliquez pour ne plus la suivre.',
   },
   entities: {
-    followUps: 'Follow-ups',
     leads: 'Prospects',
     companies: 'Entreprises',
     contacts: 'Contacts',
@@ -2660,20 +2609,6 @@ export const crmFrFR: CrmWording = {
     approvals: 'Approbations',
   },
   fields: {
-    customerLevel: 'Customer level',
-    mainCategory: 'Main procurement category',
-    lastContactAt: 'Last contact',
-    nextFollowUpAt: 'Next follow-up',
-    followUpCycle: 'Follow-up cadence (days)',
-    requirementNotes: 'Requirement notes',
-    wechat: 'WeChat / social',
-    tradeTerm: 'Trade term',
-    paymentMethod: 'Payment method',
-    followUpAt: 'Follow-up date',
-    method: 'Method',
-    content: 'Follow-up content',
-    feedback: 'Customer feedback & next plan',
-    nextPlan: 'Next plan',
     id: 'ID de la fiche',
     name: 'Nom',
     leadName: 'Nom',
@@ -2757,9 +2692,6 @@ export const crmFrFR: CrmWording = {
     timeZone: "Fuseau horaire de l'entreprise",
     aiLanguage: "Langue de travail de l'IA",
     businessGuidance: 'Directives commerciales',
-    assistantDock: 'Zone de question en bas des pages',
-    assistantDockHint:
-      "Pour tous. Désactivée, l'IA s'interroge depuis le bouton ✨ en haut à droite.",
     decision: 'Décision',
     comment: 'Commentaire',
     taskReminderMinutes: 'Rappel de tâche (minutes avant)',
@@ -2771,39 +2703,6 @@ export const crmFrFR: CrmWording = {
     companyType: "Type d'entreprise",
   },
   options: {
-    websiteInquiry: 'Website inquiry',
-    alibaba: 'Alibaba.com',
-    linkedin: 'LinkedIn',
-    coldEmail: 'Cold email',
-    socialMedia: 'Social media',
-    customsData: 'Customs data',
-    a: 'A',
-    b: 'B',
-    c: 'C',
-    FOB: 'FOB',
-    CIF: 'CIF',
-    EXW: 'EXW',
-    DDP: 'DDP',
-    tt: 'T/T',
-    lc: 'L/C',
-    dp: 'D/P',
-    da: 'D/A',
-    oa: 'O/A',
-    paypal: 'PayPal',
-    westernUnion: 'Western Union',
-    videoMeeting: 'Video meeting',
-    customerVisit: 'Customer visit',
-    sampleShipment: 'Sample shipment',
-    wechat: 'WeChat',
-    '3': 'Every 3 days',
-    '7': 'Every 7 days',
-    '14': 'Every 14 days',
-    '30': 'Every 30 days',
-    lead: 'Lead',
-    inquiry: 'Inquiry',
-    quotation: 'Quotation',
-    sampling: 'Sampling',
-    repurchase: 'Repeat order',
     manufacturing: 'Industrie manufacturière',
     technology: 'Technologie / logiciel',
     telecommunications: 'Télécommunications',
@@ -2922,6 +2821,7 @@ export const crmFrFR: CrmWording = {
     merged: 'Prospects fusionnés',
   },
   errors: {
+    invalidCustomFields: "Impossible d'enregistrer les champs personnalisés.",
     demoReadOnly:
       'Le mode démo est activé. Les données ne peuvent pas être modifiées.',
     serverError: "Une erreur s'est produite. Veuillez réessayer.",
@@ -2959,6 +2859,8 @@ export const crmFrFR: CrmWording = {
     notFound: "La fiche n'est pas disponible ou vous n'y avez pas accès.",
     invalidOwner: 'Choisissez un commercial actif comme responsable.',
     convertedReadOnly: 'Les prospects convertis sont en lecture seule.',
+    approvalsClosed:
+      'Les approbations ne sont pas encore ouvertes. Demandez à un administrateur d’activer le circuit dans Paramètres système › Approbations.',
     approvalLocked:
       'Cette approbation ne peut pas être modifiée dans son état actuel.',
     relatedRecords:
@@ -2972,16 +2874,14 @@ export const crmFrFR: CrmWording = {
     endBeforeStart:
       "L'heure de fin doit être postérieure à l'heure de la tâche.",
     selfApproval:
-      'D’autres personnes peuvent approuver : vous ne pouvez pas vous choisir comme approbateur.',
+      'D’autres personnes sont sollicitées : vous ne pouvez pas décider de votre propre demande.',
     approvalOpportunity:
       'Une approbation ne peut être demandée que pour une opportunité que vous pouvez modifier.',
-    invalidApprover:
-      "Choisissez un approbateur parmi ceux qui peuvent approuver, définis dans Paramètres système → Processus d'approbation.",
+    noApprover:
+      'Personne n’a le rôle Responsable commercial pour approuver. Demandez à un administrateur de l’attribuer dans Paramètres système → Utilisateurs.',
     signalsUnavailable:
       "La vérification d'une entreprise sur le web nécessite un service de modèle, à configurer dans Paramètres système → AI → Modèles.",
     signalsFailed: 'La recherche sur le web a échoué. Réessayez plus tard.',
-    noApprovers:
-      "Aucune des personnes désignées ici n'est active avec l'autorisation Décider des approbations ; aucune demande ne pourrait donc être soumise.",
     conflict: 'Cette fiche a été modifiée. Actualisez et réessayez.',
     aiBusy: 'Le message précédent attend encore sa réponse.',
     aiDisabled: "L'assistant IA est désactivé dans les paramètres système.",
@@ -3013,14 +2913,14 @@ export const crmFrFR: CrmWording = {
       "La fenêtre de réponse de 24 heures est fermée : WhatsApp n'accepte plus que des modèles approuvés.",
     noRecipient: "Ce client n'a pas de numéro auquel WhatsApp puisse écrire.",
     demoAccounts: "Les comptes de démonstration n'ont pas pu être créés.",
-  },
-  followUpReminders: 'Follow-up reminders',
-  todayFollowUps: 'Due today',
-  overdueFollowUps: 'Overdue',
-  noFollowUpsToday: 'Nothing due today.',
-  noOverdueFollowUps: 'Nothing overdue.',
-  writeFollowUp: 'Log follow-up',
-  followUpGroups: {
-    detail: 'Follow-up details',
+    emailNotReady: "Renseignez d'abord un destinataire, l'objet et le message.",
+    noSendIdentity: "Cette boîte mail n'a aucune adresse d'envoi autorisée.",
+    mailNotSent:
+      "L'e-mail n'a pas pu être envoyé. Vérifiez le résultat de l'envoi dans votre boîte mail.",
+    importTooLarge: 'Le fichier dépasse 5 Mo.',
+    importColumns:
+      'Chaque en-tête de colonne doit être une clé de champ, utilisée une seule fois. Téléchargez le modèle pour les voir.',
+    invalidCsv:
+      "Le fichier est illisible : chaque ligne doit avoir autant de cellules que l'en-tête, et les champs de liste doivent contenir du JSON valide.",
   },
 };

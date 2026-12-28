@@ -4,6 +4,7 @@ import {
   type AppCliPlugins,
 } from '@nocobase/app-cli';
 import scheduler from '@nocobase/app-plugin-scheduler/cli';
+import approvals from '@nocobase/app-plugin-approvals/cli';
 import agents from '@nocobase/app-plugin-agents/cli';
 import demoMode from '@nocobase/app-plugin-demo-mode/cli';
 
@@ -26,7 +27,9 @@ const crmBuild = defineCliPlugin({
 });
 
 const cliPlugins: AppCliPlugins = defineCliPlugins([
+  // Left out of the template's list, which the Plugins page then reports.
   scheduler,
+  approvals,
   agents,
   crmBuild,
   demoMode,

@@ -1,5 +1,6 @@
 import type { Application } from '@nocobase/app-server/application';
 import {
+  apiBodyLimitMiddleware,
   apiErrorResponse,
   apiErrorResponses,
   apiValidator,
@@ -8,10 +9,13 @@ import {
   listResponse,
 } from '@nocobase/app-server/router';
 import type { Row } from '@nocobase/db';
+import { CAPTURE_BODY_BYTES } from '../providers/crm/limits.js';
 import type { Hono } from 'hono';
 import { z } from 'zod';
 import { agentOn } from '../providers/crm/agents.js';
+import { requestOfDocument } from '../providers/crm/approval-flow.js';
 import { latestReview } from '../providers/crm/approval-review.js';
+import { conditions } from '../providers/crm/authorization.js';
 import { conversionPreview, convertLead } from '../providers/crm/conversion.js';
 import { organiseFeedback, recordOutcome } from '../providers/crm/feedback.js';
 import { crmToken } from '../providers/crm/index.js';
@@ -40,6 +44,8 @@ import {
 import {
   AiEntry,
   ApprovalActionInput,
+  ApprovalDocumentParams,
+  ApprovalDocumentRequest,
   CaptureLeadsInput,
   CaptureOpportunityInput,
   CapturedLeads,
@@ -66,6 +72,7 @@ import {
 } from './schemas/operations.js';
 import { RecordParams, RecordSchemas } from './schemas/records.js';
 import { DEFAULT_TIME_ZONE } from '../providers/crm/zone-time.js';
+import { array } from '../providers/crm/record-fields.js';
 
 // The leads', opportunities', tasks' and approvals' own operations, as
 // custom methods on the object (`/leads/capture`) or on one record
@@ -102,6 +109,7 @@ export function registerOperationRoutes(
   // (lead-capture.ts). Nothing is saved here; the form is.
   router.post(
     '/leads/capture',
+    apiBodyLimitMiddleware(CAPTURE_BODY_BYTES),
     describeRoute({
       tags: leadTags,
       summary: 'Organise leads from pasted text',
@@ -531,6 +539,7 @@ export function registerOperationRoutes(
   // and the matching again when the person picks another company.
   router.post(
     '/opportunities/capture',
+    apiBodyLimitMiddleware(CAPTURE_BODY_BYTES),
     describeRoute({
       tags: dealTags,
       summary: 'Organise an opportunity from pasted text',
@@ -975,6 +984,39 @@ export function registerOperationRoutes(
         }),
     );
 
+  // From the Approvals plugin's center to the CRM's own page of the request.
+  router.get(
+    '/approvalDocuments/:documentId',
+    describeRoute({
+      tags: approvalTags,
+      summary: "Get the request an approval center's document stands for",
+      operationId: 'getApprovalOfDocument',
+      description:
+        "The id of the CRM's approval behind a document of the Approvals plugin, for whoever may read that approval.",
+      ...runCommand(recordAction('approvals', 'view'), {
+        command: 'approvals of-document',
+      }),
+      responses: {
+        '200': dataResponse(ApprovalDocumentRequest),
+        ...apiErrorResponses,
+        '404': notFound('approval'),
+      },
+    }),
+    apiValidator('param', ApprovalDocumentParams),
+    async (c) => {
+      const actor = c.get('actor');
+      // Refuses a person who reads no approvals before saying what exists.
+      await conditions(actor, 'approvals', 'read');
+      const approvalId = await requestOfDocument(
+        service.database.query(),
+        c.req.valid('param').documentId,
+      );
+      if (!approvalId) throw new CrmError('notFound', 404);
+      await service.get(actor, 'approvals', approvalId);
+      return c.json({ data: { approvalId } });
+    },
+  );
+
   // An approval's AI review for its approver (approval-review.ts): the
   // newest, asking for another while it is pending, and deciding on it.
   router.get(
@@ -1032,9 +1074,9 @@ export function registerOperationRoutes(
       const approvalId = toText(c.req.valid('param').approvalId);
       const body = c.req.valid('json');
       const approval = await service.get(actor, 'approvals', approvalId);
-      // The approver's alone, like the review itself (the one submission
+      // The approvers' alone, like the review itself (the one submission
       // starts is requested by the service, not through this route).
-      if (approval.approverId !== actor.id)
+      if (!array(approval.approverIds).includes(actor.id))
         throw new CrmError('forbidden', 403);
       const entry = await ai
         .approvals()

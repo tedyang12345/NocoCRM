@@ -1,12 +1,16 @@
-import type { LifecycleDescription } from '@nocobase/lifecycle';
 import { z } from 'zod';
 import type { AgentSwitches } from '../../providers/crm/agents.js';
 import { AGENDA_PAGE } from '../../providers/crm/dashboard.js';
 import type { PlaceMatch } from '../../providers/crm/geography.js';
 import { aiLanguages } from '../../locales/crm-ai/languages.js';
 import { LONG_TEXT_LIMIT } from '../../providers/crm/limits.js';
+import {
+  CUSTOM_FIELD_LIMIT,
+  CUSTOM_OPTION_LIMIT,
+  customFieldEntities,
+  customFieldTypes,
+} from '../../providers/crm/custom-fields.js';
 import type { CrmSettings } from '../../providers/crm/schema.js';
-import type { ApproverRuleView as ServiceApproverRuleView } from '../../providers/crm/service.js';
 import { JsonObject, PageQuery, TitlesShape } from './common.js';
 import { AiEntry } from './operations.js';
 
@@ -28,13 +32,6 @@ const SettingsShape = {
   staleDays: z.number().int(),
   nurtureReviewDays: z.number().int(),
   aiLanguage: z.enum(aiLanguages),
-  assistantDock: z.boolean().meta({
-    description: "Whether pages show the assistant's ask box at their bottom.",
-  }),
-  notifyApprovals: z.boolean(),
-  notifyRecordChanges: z.boolean(),
-  notifyComments: z.boolean(),
-  notifyTaskReminders: z.boolean(),
   businessGuidance: z.string().max(LONG_TEXT_LIMIT).meta({
     description:
       'The business guidance the AI works from, in Markdown; empty for the shipped one.',
@@ -94,8 +91,67 @@ const Permission = z.union([
   }),
 ]);
 
+// A custom field of companies or contacts (Settings → Custom fields).
+const CustomField = z
+  .object({
+    key: z.string().meta({
+      description:
+        'Generated when the field is added (`cf_` and eight letters or digits) and never changed.',
+    }),
+    label: z.string(),
+    type: z.enum(customFieldTypes),
+    options: z.array(z.string()).max(CUSTOM_OPTION_LIMIT).optional().meta({
+      description: 'The choices of a select or multi field.',
+    }),
+    required: z.boolean().optional().meta({
+      description:
+        'The record forms ask for it; an edit may not clear it. Records created by the CRM itself may leave it empty.',
+    }),
+    archived: z.boolean().optional().meta({
+      description: 'Turned off: no longer shown or editable, its values kept.',
+    }),
+    deleted: z.boolean().optional().meta({
+      description:
+        'Deleted, its values cleared: shown nowhere, kept only so the history still names it. A save neither lists nor changes it.',
+    }),
+  })
+  .meta({ ref: 'CrmCustomField' });
+export const CustomFieldSettings = z
+  .object({
+    companies: z.array(CustomField).max(CUSTOM_FIELD_LIMIT),
+    contacts: z.array(CustomField).max(CUSTOM_FIELD_LIMIT),
+  })
+  .meta({ ref: 'CrmCustomFieldSettings' });
+export const UpdateCustomFieldsInput = z
+  .strictObject({
+    companies: z.array(z.unknown()).max(CUSTOM_FIELD_LIMIT).optional(),
+    contacts: z.array(z.unknown()).max(CUSTOM_FIELD_LIMIT).optional(),
+  })
+  .meta({
+    description:
+      "Each object's whole list of custom fields not deleted, in order; an object left out keeps its own. A field keeps its key and type; it is turned off (`archived`) or deleted with its own request, never left out.",
+  });
+
+// One custom field, by its object and key.
+export const CustomFieldParams = z.object({
+  entity: z.enum(customFieldEntities),
+  key: z.string().regex(/^cf_[a-z0-9]{8}$/),
+});
+
+export const CustomFieldUsage = z
+  .object({
+    count: z.number().int().meta({
+      description: 'How many records hold a value of the field.',
+    }),
+  })
+  .meta({ ref: 'CrmCustomFieldUsage' });
+
 export const Workspace = z
   .object({
+    customFields: CustomFieldSettings.meta({
+      description:
+        'The custom fields of companies and contacts, turned-off ones included.',
+    }),
     definitions: z.record(z.string(), JsonObject).meta({
       description: "Each object's fields, statuses and list columns.",
     }),
@@ -128,10 +184,6 @@ export const Workspace = z
       description:
         "Whether an administrator has left the assistant switched on, whether or not the CRM's AI can answer.",
     }),
-    assistantModels: z.array(z.string()).meta({
-      description:
-        'The models a conversation with the assistant may answer with, as `service/model`, the one a new conversation starts on first.',
-    }),
     agents: AgentSwitchesSchema,
     workAgentNames: z
       .record(
@@ -153,151 +205,8 @@ export const Workspace = z
         description:
           "The CRM's work agents, by work: the name and description as written and the references translating them, the model it asks (null while there is no chat model) and the library skills its runs follow (its method skill with an empty id where the library lacks it), which the CRM names wherever that work is done.",
       }),
-    methodSkills: z.record(z.string(), z.string()).meta({
-      description:
-        "The Agents plugin's library ids of the CRM's method skills, by skill name (lead-follow-up, opportunity-follow-up, approval-review, task-preparation, company-signals).",
-    }),
   })
   .meta({ ref: 'CrmWorkspace' });
-
-// The approvals' lifecycle as the library describes it
-// (server/lifecycles/approvals.ts): its states, which are final, and the
-// transitions between them, which the settings' approval process page draws.
-const names = z.array(z.string());
-// A definition's own notes, kept as JSON.
-const meta = z.record(z.string(), z.json());
-export const ApprovalLifecycleView: z.ZodType<LifecycleDescription> = z
-  .object({
-    name: z.string(),
-    // The process it is a version of, its version, and the approval field
-    // naming the definition each approval follows.
-    key: z.string(),
-    version: z.number().int(),
-    definitionField: z.string().optional(),
-    initial: z.string(),
-    initialStates: names,
-    states: names,
-    stateInfo: z.array(
-      z.object({
-        name: z.string(),
-        title: z.string(),
-        final: z.boolean(),
-        meta,
-      }),
-    ),
-    transitions: z.array(
-      z.object({
-        name: z.string(),
-        title: z.string(),
-        from: names,
-        to: names,
-        effects: names,
-        accept: names,
-        manual: z.boolean(),
-        meta,
-      }),
-    ),
-    continuations: z.array(
-      z.object({
-        effect: z.string(),
-        onSuccess: z.string().optional(),
-        onFailure: z.string().optional(),
-      }),
-    ),
-    onEnter: z.record(z.string(), names),
-    triggers: z.array(
-      z.object({ name: z.string(), transition: z.string(), when: names }),
-    ),
-    // What an administrator may set on it: the approver rule.
-    parameterConfiguration: z
-      .object({
-        groups: z.array(
-          z.object({
-            key: z.string(),
-            title: z.string(),
-            schemaVersion: z.number().int(),
-            fields: z.record(
-              z.string(),
-              z.object({
-                type: z.enum([
-                  'number',
-                  'string',
-                  'boolean',
-                  'object',
-                  'reviewers',
-                ]),
-                title: z.string(),
-                bindings: z
-                  .array(
-                    z.object({
-                      state: z.string().optional(),
-                      transition: z.string().optional(),
-                    }),
-                  )
-                  .optional(),
-                minimum: z.number().optional(),
-                maximum: z.number().optional(),
-              }),
-            ),
-          }),
-        ),
-      })
-      .optional(),
-  })
-  .meta({ ref: 'CrmApprovalLifecycle' });
-
-// Who may approve (Settings → Approval process): CRM roles and people, any
-// one of which is enough.
-const approverChoice = {
-  roles: z
-    .array(
-      z.enum(['sales-representative', 'sales-manager', 'system-administrator']),
-    )
-    .max(3)
-    .describe('CRM roles whose holders may approve.'),
-  users: z
-    .array(z.string().min(1).max(64))
-    .max(97)
-    .describe('Users who may approve, by id.'),
-};
-export const ApproverRuleView: z.ZodType<ServiceApproverRuleView> = z
-  .object({
-    ...approverChoice,
-    revision: z
-      .number()
-      .int()
-      .describe('The version of the rule; 0 while it is the default.'),
-    updatedById: z
-      .string()
-      .nullable()
-      .describe('Who saved this version; null for the default.'),
-    updatedAt: z.string().nullable().describe('When this version was saved.'),
-    approvers: z
-      .array(z.string())
-      .describe(
-        'The users the rule names now: active and holding the approve capability.',
-      ),
-  })
-  .meta({ ref: 'CrmApproverRule' });
-export const UpdateApproverRuleInput = z
-  .strictObject({
-    ...approverChoice,
-    revision: z
-      .number()
-      .int()
-      .min(0)
-      .describe(
-        'The version the change was made from; a version saved meanwhile is a conflict (409).',
-      ),
-    requestId: z
-      .string()
-      .min(1)
-      .max(100)
-      .describe(
-        'A new id for each save; sent again, the same save is not repeated.',
-      ),
-  })
-  .meta({ ref: 'CrmApproverRuleInput' });
 
 export const PlaceQuery = z.object({
   q: z
@@ -383,8 +292,9 @@ export const Dashboard = z
 // the record's page.
 export const DecisionsQuery = z.object({
   ...PageQuery.shape,
-  state: z.enum(['pending', 'all']).optional().meta({
-    description: '`all` lists the decided ones too, after those waiting.',
+  state: z.enum(['pending', 'all', 'handled']).optional().meta({
+    description:
+      '`all` lists the decided ones too, after those waiting; `handled` the decided ones alone made in the last 90 days, the latest decision first.',
   }),
 });
 // The in-app notifications the CRM sent the reader, by their ids, for the
@@ -545,28 +455,6 @@ export const AgentOverview = z
     ),
   })
   .meta({ ref: 'CrmAgentOverview' });
-const AssistantModelSettingShape = {
-  models: z.array(z.string().min(1).max(400)).max(200).meta({
-    description:
-      'The models picked, as `service/model`; empty for every chat model of the enabled services.',
-  }),
-  defaultModel: z.string().min(1).max(400).nullable().meta({
-    description:
-      'The one a new conversation starts on, among those picked; null for the first.',
-  }),
-};
-export const AssistantModelSettingInput = z
-  .strictObject(AssistantModelSettingShape)
-  .meta({ ref: 'CrmAssistantModelSettingInput' });
-export const AssistantModelSetting = z
-  .object({
-    ...AssistantModelSettingShape,
-    offered: z.array(z.string()).meta({
-      description:
-        'The models a conversation is offered now, the one it starts on first.',
-    }),
-  })
-  .meta({ ref: 'CrmAssistantModelSetting' });
 export const AssistantSwitch = z
   .strictObject({
     enabled: z.boolean().meta({

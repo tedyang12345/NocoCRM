@@ -1,12 +1,5 @@
 import { aiLanguageOf, isAiLanguage } from '../../locales/crm-ai/languages.js';
-import { aiTexts } from '../../locales/crm-ai/texts/index.js';
 import { normalizePhone } from './phone.js';
-import {
-  LIST_LIMIT,
-  LONG_TEXT_LIMIT,
-  TEXT_LIMIT,
-  lengthLimit,
-} from './limits.js';
 import { decodeRow, encodeRow, jsonValue } from './values.js';
 import {
   DATABASE_ORDERS,
@@ -17,7 +10,6 @@ import {
 } from './list-order.js';
 import { resolveTitles } from './titles.js';
 import { servedLocale } from './served-locale.js';
-import { doesTask } from './task-participants.js';
 import {
   hasCurrency,
   summarizeRows,
@@ -27,40 +19,30 @@ import {
   type SummaryRequest,
 } from './summary.js';
 import { asEntity, toText } from './schema.js';
-import { isCountry, isSubdivision, subdivisionCode } from './geography.js';
+import {
+  CUSTOM_FIELDS_SETTING,
+  checkCustomFields,
+  customChoiceLikes,
+  customFieldEntities,
+  customFieldsFor,
+  deleteCustomField,
+  hasCustomFields,
+  holdsCustomFields,
+  mergeCustomValues,
+  readCustomFields,
+  type CustomFieldEntity,
+  type CustomFieldHolder,
+  type CustomFieldSettings,
+} from './custom-fields.js';
+import { upsertCrmSetting } from './upsert-setting.js';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
-import {
-  configurationGroup,
-  LifecycleError,
-  ParameterConfigurationError,
-  type JsonValue,
-  type LifecycleParameterStore,
-  type LifecycleRuntime,
-  type ReviewerSelection,
-} from '@nocobase/lifecycle';
-import {
-  APPROVAL_LIFECYCLE,
-  approverParameterGroup,
-  type ApprovalParameters,
-} from '../../lifecycles/approvals.js';
-import {
-  createLifecycleRuntime,
-  LIFECYCLE_PARAMETER_SCOPE,
-  lifecycleParameterStore,
-} from '../lifecycles.js';
-import {
-  approverRule,
-  approverRuleInput,
-  resolveApprovers,
-  type ApproverRuleInput,
-} from './approvers.js';
-import { readEntry } from './ai-entries.js';
 import type {
   DatabaseManager,
   Expression,
   ExpressionBuilder,
   QueryAdapter,
+  SelectQuery,
   Row,
   SqlBool,
 } from '@nocobase/db';
@@ -69,11 +51,12 @@ import type {
   DatabaseAuthorizationConditions,
 } from '@nocobase/app-plugin-authorization/server';
 import {
+  approvalCapabilitySets,
   assertFields,
   capability,
   compileFilter,
   conditions,
-  crmActor,
+  omitForbiddenRelation,
   outputFields,
   requireCapability,
   roleOf,
@@ -89,17 +72,29 @@ import {
   definitions,
   entities,
   fieldsFor,
-  notificationSwitches,
   object,
   type CrmRecord,
   type CrmSettings,
   type Entity,
-  type NotificationKind,
 } from './schema.js';
+import { capabilityActions } from './resources.js';
 import { jsonTextLike } from './json-text.js';
+import { LONG_TEXT_LIMIT } from './limits.js';
+import { CrmComments } from './comments.js';
+import { CrmApprovals } from './approvals.js';
+import type { ApprovalFlow } from './approval-flow.js';
+import {
+  recordHistory,
+  recordSave,
+  writeHistory,
+  RELATED_PAGE,
+  type HistoryOptions,
+} from './history.js';
+import { array } from './record-fields.js';
+import { writeRules, prepareWrite } from './record-write.js';
 
-// The approval statuses that carry a message, named by the status.
-const approvalEvents = ['pending', 'withdrawn', 'approved', 'rejected'];
+export { array, sellerRoles } from './record-fields.js';
+export { RELATED_PAGE } from './history.js';
 
 export interface ListOptions {
   search?: string;
@@ -127,6 +122,9 @@ export interface ListOptions {
   pool?: string;
   // Tasks a user runs or takes part in: their own agenda.
   involvedId?: string;
+  // Companies or contacts by their select custom fields: a JSON object of
+  // field keys and the choice each must hold (custom-fields.ts).
+  custom?: string;
   // The order rows come in: a column this reader may read, a leading minus
   // for descending; the default is newest first by creation. The columns a
   // list page's headers sort by are ordered by what the page shows
@@ -179,17 +177,6 @@ export function searchWords(text: string): string[] {
 // match of the letters' case (CrmService.containing).
 const CASELESS_LIMIT = 5000;
 
-// A detail page's related lists and history come this many at a time.
-export const RELATED_PAGE = 20;
-// Settings → Approval process: the approver rule as roles and people, the
-// version it is at (0 while it is the default), who saved it and when, and
-// the users it names now.
-export interface ApproverRuleView extends ApproverRuleInput {
-  revision: number;
-  updatedById: string | null;
-  updatedAt: string | null;
-  approvers: string[];
-}
 export interface ListResult {
   data: CrmRecord[];
   total: number;
@@ -220,37 +207,6 @@ export function deletionChecks(entity: Entity): [Entity, string][] {
       : [];
 }
 
-// The roles that may own records; see save().
-export const sellerRoles = ['sales-representative', 'sales-manager'];
-
-// A comment's stored changes: its text and, when it has any, the colleagues it
-// mentions and the files attached to it (ids of `crmFiles`).
-function commentChanges(
-  text: string,
-  mentions: readonly string[],
-  attachments: readonly string[] = [],
-): { text: string; mentions?: string[]; attachments?: string[] } {
-  return {
-    text,
-    ...(mentions.length ? { mentions: [...mentions] } : {}),
-    ...(attachments.length ? { attachments: [...attachments] } : {}),
-  };
-}
-// A comment's text: within a long text's length, and something to say
-// unless files say it.
-function commentText(value: unknown, files = false): string {
-  const text = typeof value === 'string' ? value.trim() : '';
-  if ((!text && !files) || text.length > LONG_TEXT_LIMIT)
-    throw new CrmError('invalidInput', 400, 'text');
-  return text;
-}
-
-// What of a task its lead, company, opportunity or contact is told on its
-// timeline: added, moved (its due time), handed to another owner, completed
-// or cancelled, and deleted. Its other edits stay on the task.
-const TOLD = ['dueAt', 'ownerId'];
-const TOLD_STATUSES = ['completed', 'cancelled'];
-
 // One message the CRM sends a person: what happened (`event`) on which
 // record, keyed by the event so it is sent once, and for a mention or a reply
 // the comment it concerns.
@@ -267,14 +223,22 @@ export interface CrmMessage {
 // (CrmService.quietly).
 const quiet = new AsyncLocalStorage<boolean>();
 
+// Why the reader may not edit or delete a record (CrmService.detail).
+export type Refusal = 'noPermission' | 'notOwn' | 'state';
+
+// Requests someone decided, or whose waiting ones they are asked to decide.
+const decidedBy =
+  (userId: string, waiting: readonly string[]) => (eb: ExpressionBuilder) =>
+    eb.or([
+      eb.and([eb('approverId', '=', userId), eb('status', '!=', 'draft')]),
+      ...(waiting.length ? [eb('id', 'in', [...waiting])] : []),
+    ]);
+
 export class CrmService {
-  // The record lifecycles' runtime the approvals move by
-  // (server/providers/lifecycles.ts); one over the same database when none
-  // is given, as in tests.
-  public readonly lifecycles: LifecycleRuntime;
-  // The versions of what an administrator sets on a lifecycle: the
-  // approver rule.
-  private readonly parameters: LifecycleParameterStore;
+  private readonly approvals: CrmApprovals;
+  private readonly comments = new CrmComments(this, (message) =>
+    this.sendMessage(message),
+  );
   // The settings a company has not chosen: `defaultSettings`, the AI's
   // language, the currency and the business time zone following the
   // application's (`i18n.defaultLocale`, APP_DEFAULT_LOCALE), so a
@@ -285,11 +249,9 @@ export class CrmService {
   constructor(
     public readonly database: DatabaseManager,
     public readonly authz: AppAuthorization,
-    lifecycles?: LifecycleRuntime,
     options: { defaultLocale?: string } = {},
   ) {
-    this.lifecycles = lifecycles ?? createLifecycleRuntime(database);
-    this.parameters = lifecycleParameterStore(database);
+    this.approvals = new CrmApprovals(this);
     this.defaults = {
       ...defaultSettings,
       currency: defaultCurrencyFor(options.defaultLocale),
@@ -309,11 +271,14 @@ export class CrmService {
       .select('value')
       .where('id', '=', 'business')
       .executeTakeFirst();
+    return this.businessSettings(row?.value);
+  }
+  businessSettings(value: unknown): CrmSettings {
     // Option lists live in code (schema.ts), not in the stored settings: a
     // stored value from before that decision is ignored rather than merged.
     // object() rejects a missing row (no settings saved yet); the defaults
     // then stand alone.
-    const parsed = jsonValue(row?.value);
+    const parsed = jsonValue(value);
     const stored = (
       parsed && typeof parsed === 'object' && !Array.isArray(parsed)
         ? parsed
@@ -324,13 +289,13 @@ export class CrmService {
     // language for the whole team, the default unless one was chosen.
     if (stored.aiLanguage !== undefined && !isAiLanguage(stored.aiLanguage))
       delete stored.aiLanguage;
-    // Mentions and replies were told under the record-change switch until
-    // they had one of their own: a row from before keeps what it chose.
-    if (
-      stored.notifyComments === undefined &&
-      stored.notifyRecordChanges === false
-    )
-      stored.notifyComments = false;
+    // The four switches of the in-app notifications, gone 2026-12-22: a
+    // row from before drops them here, and is saved without them next.
+    for (const key of Object.keys(stored))
+      if (
+        /^notify(?:Approvals|RecordChanges|Comments|TaskReminders)$/.test(key)
+      )
+        delete stored[key as keyof CrmSettings];
     return {
       ...this.defaults,
       ...stored,
@@ -341,9 +306,10 @@ export class CrmService {
   // plugin (ai-model.ts `aiAvailable`), set by CrmProvider. The pages show
   // the AI's entries, and the follow-ups, reviews and captures run, only
   // then. Without it (the tests) there is no AI.
-  aiCheck: () => Promise<boolean> = () => Promise.resolve(false);
-  async assistantEnabled(): Promise<boolean> {
-    return this.aiCheck().catch(() => false);
+  aiCheck: (hasChatModel?: boolean) => Promise<boolean> = () =>
+    Promise.resolve(false);
+  async assistantEnabled(hasChatModel?: boolean): Promise<boolean> {
+    return this.aiCheck(hasChatModel).catch(() => false);
   }
   // What each person may read, as their last workspace load found it
   // (server/routes/workspace.ts): the Agents plugin resolves the records a
@@ -394,7 +360,7 @@ export class CrmService {
           prepared.decisions![`${toText(entity)}.${toText(action)}`] = null;
         }
       }
-    for (const action of ['assign', 'approve', 'export'])
+    for (const action of capabilityActions)
       prepared.capabilities![`sales.${toText(action)}`] = await capability(
         actor,
         action,
@@ -417,6 +383,158 @@ export class CrmService {
     });
     for (const callback of afterCommit) await callback();
     return result;
+  }
+  // The custom fields of companies and contacts (custom-fields.ts).
+  async customFields(
+    query: QueryAdapter = this.database.query(),
+  ): Promise<CustomFieldSettings> {
+    const row = await query
+      .selectFrom('crmSettings')
+      .select('value')
+      .where('id', '=', CUSTOM_FIELDS_SETTING)
+      .executeTakeFirst();
+    return readCustomFields(row?.value);
+  }
+  // The custom fields of the objects whose values the reader may read,
+  // turned on, for an agent naming the keys of a record's `customFields`;
+  // refused to one who may read neither object.
+  async readableCustomFields(actor: Actor): Promise<CustomFieldSettings> {
+    const all = await this.customFields();
+    const result: CustomFieldSettings = { companies: [], contacts: [] };
+    let any = false;
+    for (const entity of customFieldEntities) {
+      try {
+        const access = await conditions(actor, entity, 'read');
+        if (!outputFields(entity, access).includes('customFields')) continue;
+      } catch {
+        continue;
+      }
+      any = true;
+      result[entity] = all[entity].filter((f) => !f.archived && !f.deleted);
+    }
+    if (!any) throw new CrmError('forbidden', 403);
+    return result;
+  }
+  // Saves the custom fields of the objects given; an object left out keeps
+  // its own. Checked against what was kept inside the row's lock, so two
+  // administrators saving at once cannot drop each other's fields.
+  async saveCustomFields(
+    actor: Actor,
+    raw: unknown,
+  ): Promise<CustomFieldSettings> {
+    await requireCapability(actor, 'manage', 'settings');
+    const input = object(raw);
+    for (const key of Object.keys(input))
+      if (!hasCustomFields(key)) throw new CrmError('invalidInput', 400, key);
+    let failure: CrmError | undefined;
+    await upsertCrmSetting(this.database, CUSTOM_FIELDS_SETTING, (current) => {
+      const kept = readCustomFields(current);
+      try {
+        for (const entity of customFieldEntities)
+          if (entity in input)
+            kept[entity] = checkCustomFields(input[entity], kept[entity]);
+      } catch (error) {
+        failure = new CrmError(
+          'invalidCustomFields',
+          400,
+          error instanceof Error ? error.message : undefined,
+        );
+      }
+      return kept;
+    });
+    if (failure) throw failure;
+    return this.customFields();
+  }
+  // The records of an object holding a value of one custom field, by id
+  // with their values. The LIKE narrows to rows naming the key at all.
+  private async customFieldHolders(
+    entity: CustomFieldHolder,
+    key: string,
+    query: QueryAdapter,
+  ): Promise<{ id: string; values: Record<string, unknown> }[]> {
+    const table = definitions[entity].table;
+    const naming = await jsonTextLike(
+      this.database.connection(),
+      table,
+      'customFields',
+      [`%${key.replace(/[%\\]/g, '')}%`],
+    );
+    const rows = await query
+      .selectFrom(table)
+      .select(['id', 'customFields'])
+      .where((eb) => naming(eb))
+      .execute();
+    return rows.flatMap((row) => {
+      const values = jsonValue(row.customFields);
+      return values &&
+        typeof values === 'object' &&
+        !Array.isArray(values) &&
+        key in values
+        ? [{ id: toText(row.id), values: values as Record<string, unknown> }]
+        : [];
+    });
+  }
+  // How many records a custom field holds a value on: what deleting it
+  // clears, said before it is deleted.
+  async customFieldUsage(
+    actor: Actor,
+    entity: string,
+    key: string,
+  ): Promise<number> {
+    await requireCapability(actor, 'manage', 'settings');
+    if (!hasCustomFields(entity)) throw new CrmError('notFound', 404);
+    const field = (await this.customFields())[entity].find(
+      (f) => f.key === key && !f.deleted,
+    );
+    if (!field) throw new CrmError('notFound', 404);
+    // Its object's records, and the leads holding it until they convert.
+    const query = this.database.query();
+    return (
+      (await this.customFieldHolders(entity, key, query)).length +
+      (await this.customFieldHolders('leads', key, query)).length
+    );
+  }
+  // A custom field deleted: marked so in the definitions, where the
+  // history's lines still find its label, and its values cleared from
+  // every record, together.
+  async deleteCustomField(
+    actor: Actor,
+    entity: string,
+    key: string,
+  ): Promise<CustomFieldSettings> {
+    await requireCapability(actor, 'manage', 'settings');
+    if (!hasCustomFields(entity)) throw new CrmError('notFound', 404);
+    await this.database.transaction(async (connection) => {
+      const query = connection.query;
+      const all = await this.customFields(query);
+      let next: CustomFieldSettings[CustomFieldEntity];
+      try {
+        next = deleteCustomField(all[entity], key);
+      } catch (error) {
+        const reason = error instanceof Error ? error.message : undefined;
+        if (reason === 'key') throw new CrmError('notFound', 404);
+        throw new CrmError('invalidCustomFields', 400, reason);
+      }
+      await query
+        .updateTable('crmSettings')
+        .set({ value: JSON.stringify({ ...all, [entity]: next }) })
+        .where('id', '=', CUSTOM_FIELDS_SETTING)
+        .execute();
+      for (const table of [entity, 'leads'] as const)
+        for (const holder of await this.customFieldHolders(table, key, query)) {
+          const { [key]: _cleared, ...rest } = holder.values;
+          await query
+            .updateTable(definitions[table].table)
+            .set(
+              encodeRow({
+                customFields: Object.keys(rest).length ? rest : null,
+              }),
+            )
+            .where('id', '=', holder.id)
+            .execute();
+        }
+    });
+    return this.customFields();
   }
   async saveSettings(actor: Actor, raw: unknown): Promise<CrmSettings> {
     await requireCapability(actor, 'manage', 'settings');
@@ -450,13 +568,8 @@ export class CrmService {
     ] as const)
       if (!Number.isFinite(value[key]) || value[key] < 0 || value[key] > 525600)
         throw new CrmError('invalidInput', 400, key);
-    for (const key of [
-      ...Object.values(notificationSwitches),
-      'assistantDock',
-      'leadPoolRecall',
-    ] as const)
-      if (typeof value[key] !== 'boolean')
-        throw new CrmError('invalidInput', 400, key);
+    if (typeof value.leadPoolRecall !== 'boolean')
+      throw new CrmError('invalidInput', 400, 'leadPoolRecall');
     // Written over the shipped guidance; blank goes back to it.
     if (
       typeof value.businessGuidance !== 'string' ||
@@ -496,148 +609,73 @@ export class CrmService {
   async users(actor: Actor): Promise<Row[]> {
     if (actor.users) return actor.users;
     await conditions(actor, 'leads', 'read');
-    const users = await listUsers(this.database);
-    const assignments = await this.authz.permissionSets.listAssignments();
-    const disabled = new Set(
-      (
-        await this.database
-          .query()
-          .selectFrom('user')
-          .select('id')
-          .where('disabledAt', 'is not', null)
-          .execute()
-      ).map((row) => toText(row.id)),
-    );
-    const listed = users.map((user) => {
-      // In the roles' own order, whatever order the sets were assigned in.
-      const held = new Set(
-        assignments
-          .filter((a) => a.subject.type === 'user' && a.subject.id === user.id)
-          .map((a) => roleOf(a.permissionSet)),
-      );
+    const [users, assignments, canApprove, inactive] = await Promise.all([
+      listUsers(this.database),
+      this.authz.permissionSets.listAssignments(),
+      approvalCapabilitySets(this.authz),
+      this.database
+        .query()
+        .selectFrom('user')
+        .select('id')
+        .where('disabledAt', 'is not', null)
+        .execute(),
+    ]);
+    const disabled = new Set(inactive.map((row) => toText(row.id)));
+    const capable = new Set<string>();
+    const assignedRoles = new Map<string, Set<string>>();
+    let everyone = false;
+    for (const { subject, permissionSet } of assignments) {
+      if (
+        subject.type === 'authenticated' &&
+        subject.id === '*' &&
+        canApprove.has(permissionSet)
+      )
+        everyone = true;
+      if (subject.type !== 'user') continue;
+      if (canApprove.has(permissionSet)) capable.add(subject.id);
+      const role = roleOf(permissionSet);
+      if (!role) continue;
+      const held = assignedRoles.get(subject.id) ?? new Set<string>();
+      held.add(role);
+      assignedRoles.set(subject.id, held);
+    }
+    return users.map((user) => {
+      if (everyone) capable.add(user.id);
+      const held = assignedRoles.get(user.id);
       return {
         id: user.id,
         name: user.name,
         username: user.username ?? null,
         email: user.email,
-        roles: roles.filter((role) => held.has(role)),
+        roles: roles.filter((role) => held?.has(role)),
         // Disabled at the company, on the Users page: such a user cannot
         // sign in, and is not offered as an owner or approver either.
         disabled: disabled.has(toText(user.id)),
+        // Active and holding the approve capability; whom a request is sent
+        // to, the approval flow says (approvers.ts).
+        canApprove: capable.has(user.id) && !disabled.has(toText(user.id)),
       };
     });
-    // An approver is whom the approver rule names (Settings → Approval
-    // process; the sales managers until an administrator sets it), active
-    // and holding the approve capability. Administrators hold it for the
-    // system's sake, but are offered only when the rule names them.
-    const capable = new Set<string>();
-    for (const user of listed)
-      if (await capability(crmActor(this.authz, { id: user.id }), 'approve'))
-        capable.add(toText(user.id));
-    const approvers = await this.approvers(listed, capable);
-    const result = listed.map((user) => ({
-      ...user,
-      canApprove: approvers.has(user.id),
-    }));
-    this.approveCapable.set(result, capable);
-    return result;
   }
-  // Who of a list `users` returned holds `approve`, whatever the rule names:
-  // read with the list, before a transaction opens, so an approval's own
-  // rule can be applied inside one (checkApprover).
-  private readonly approveCapable = new WeakMap<
-    readonly Row[],
-    ReadonlySet<string>
-  >();
-  // The approver rule as it stands: the administrator's latest version, or
-  // the lifecycle's default. A new approval freezes it when it is created.
-  private async currentApproverRule(): Promise<readonly ReviewerSelection[]> {
-    const values = (await this.lifecycles.resolveParameters(
-      APPROVAL_LIFECYCLE,
-      { record: null, purpose: 'preview', transactionHandle: undefined },
-    )) as ApprovalParameters;
-    return values.approverRule;
+  approversOf(...args: Parameters<CrmApprovals['approversOf']>) {
+    return this.approvals.approversOf(...args);
   }
-  // The rule an existing approval was created under (its parameter
-  // snapshot), read in the transaction it is checked in.
-  private async approvalApproverRule(
-    record: CrmRecord,
-    transaction: unknown,
-  ): Promise<readonly ReviewerSelection[]> {
-    const values = (await this.lifecycles.resolveParameters(
-      APPROVAL_LIFECYCLE,
-      {
-        record: { ...record, id: toText(record.id) },
-        purpose: 'preview',
-        transactionHandle: transaction,
-      },
-    )) as ApprovalParameters;
-    return values.approverRule;
+  withApprovers<T extends Row>(rows: readonly T[], query: QueryAdapter) {
+    return this.approvals.withApprovers(rows, query);
   }
-  private async approvers(
-    users: readonly { id: string; roles: string[]; disabled: boolean }[],
-    capable: ReadonlySet<string>,
-    rule?: readonly ReviewerSelection[],
-  ): Promise<ReadonlySet<string>> {
-    return resolveApprovers(
-      rule ?? (await this.currentApproverRule()),
-      users,
-      async (id) => capable.has(id),
-    );
+  // The Approvals plugin running the approvals (approval-flow.ts), set at
+  // boot; without it a request moves in the CRM alone.
+  approvalFlow?: ApprovalFlow;
+  // Told of a step that failed once the change it was part of had committed.
+  warnApproval?: (id: string, action: string, error: unknown) => void;
+  approvalAsking<T>(id: string, actor: Actor, work: () => Promise<T>) {
+    return this.approvals.asking(id, actor, work);
   }
-  // Settings → Approval process: who may approve, with the version it is at,
-  // who set it and when, and the people it names now.
-  async approverRuleView(actor: Actor): Promise<ApproverRuleView> {
-    await requireCapability(actor, 'manage', 'settings');
-    const [version, users] = await Promise.all([
-      this.parameters.readConfiguration(
-        LIFECYCLE_PARAMETER_SCOPE,
-        APPROVAL_LIFECYCLE,
-      ),
-      this.users(actor),
-    ]);
-    const rule = await this.currentApproverRule();
-    return {
-      ...approverRuleInput(rule),
-      revision: version?.revision ?? 0,
-      updatedById: version?.actorId ?? null,
-      updatedAt: version?.at ?? null,
-      approvers: users.filter((u) => u.canApprove).map((u) => toText(u.id)),
-    };
+  approvalMoved(...args: Parameters<CrmApprovals['approvalMoved']>) {
+    return this.approvals.approvalMoved(...args);
   }
-  // A new version of the rule, made from the version the page showed
-  // (`revision`): one saved meanwhile by someone else is a conflict, and a
-  // request sent again under the same id saves nothing twice. A rule naming
-  // nobody who may approve is refused, since no request could then be
-  // submitted.
-  async saveApproverRule(
-    actor: Actor,
-    input: ApproverRuleInput & { revision: number; requestId: string },
-  ): Promise<ApproverRuleView> {
-    await requireCapability(actor, 'manage', 'settings');
-    const users = await this.users(actor);
-    const rule = approverRule(input, new Set(users.map((u) => toText(u.id))));
-    if (!(await this.approverIds(users, rule)).size)
-      throw new CrmError('noApprovers', 400, 'roles');
-    try {
-      // One revision for the whole definition, under its name, as the
-      // runtime reads it when an approval is created.
-      await this.parameters.save({
-        scope: LIFECYCLE_PARAMETER_SCOPE,
-        group: configurationGroup(APPROVAL_LIFECYCLE, [approverParameterGroup]),
-        values: { approverRule: rule as unknown as JsonValue },
-        expectedRevision: input.revision,
-        requestId: input.requestId,
-        actorId: actor.id,
-        at: new Date().toISOString(),
-      });
-    } catch (error) {
-      if (!(error instanceof ParameterConfigurationError)) throw error;
-      throw error.code === 'CONFIGURATION_INVALID'
-        ? new CrmError('invalidInput', 400, 'roles')
-        : new CrmError('conflict', 409);
-    }
-    return this.approverRuleView({ ...actor, users: undefined });
+  approvalAction(...args: Parameters<CrmApprovals['approvalAction']>) {
+    return this.approvals.approvalAction(...args);
   }
   // Set by CrmProvider to the lead evaluation (lead-evaluation.ts), for the
   // ways a lead is created one at a time outside the create route: the
@@ -755,13 +793,20 @@ export class CrmService {
           participantLikes(involved),
         )
       : null;
+    const waiting =
+      narrow.approverId && entity === 'approvals'
+        ? await this.approvals.waitingOn(
+            this.database.query(),
+            narrow.approverId,
+          )
+        : [];
     return (eb) => {
       let ids = eb
         .selectFrom(definitions[entity].table)
         .select('id')
         .where((inner) => compileFilter(inner, access.scope));
       if (narrow.approverId && entity === 'approvals')
-        ids = ids.where('approverId', '=', narrow.approverId);
+        ids = ids.where(decidedBy(narrow.approverId, waiting));
       if (involved && participant)
         ids = ids.where((inner) =>
           inner.or([inner('ownerId', '=', involved), participant(inner)]),
@@ -773,11 +818,11 @@ export class CrmService {
   // The records of one object this actor may read that match the list
   // filters, as a query still to be ordered and paged: the list and the
   // summary read the same rows.
-  private async filtered(
+  async filtered(
     actor: Actor,
     entity: Entity,
     options: ListOptions,
-    query: QueryAdapter,
+    query: QueryAdapter = this.database.query(),
   ) {
     const access = await conditions(actor, entity, 'read');
     const fields = outputFields(entity, access);
@@ -787,6 +832,49 @@ export class CrmService {
       .selectFrom(definition.table)
       .select(fields)
       .where((eb) => compileFilter(eb, access.scope));
+    select = this.filterColumns(select, entity, options);
+    if (entity === 'tasks') select = await this.filterTasks(select, options);
+    if (entity === 'approvals')
+      select = await this.filterApprovers(select, options, query);
+    // Ignore custom filters for readers who cannot read custom fields:
+    // filtering would reveal their values.
+    if (
+      options.custom &&
+      holdsCustomFields(entity) &&
+      fields.includes('customFields')
+    )
+      select = await this.filterCustomChoices(
+        select,
+        entity,
+        options.custom,
+        query,
+      );
+    if (options.ids !== undefined) {
+      const ids = options.ids.split(',').filter(Boolean);
+      select = ids.length
+        ? select.where('id', 'in', ids)
+        : select.where('id', '=', '');
+    }
+    if (options.from) select = select.where('createdAt', '>=', options.from);
+    if (options.to) select = select.where('createdAt', '<=', options.to);
+    if (options.search)
+      select = await this.filterSearch(
+        select,
+        actor,
+        entity,
+        fields,
+        options.search,
+        query,
+      );
+    return { select, fields, unrestricted: access.scope === true };
+  }
+
+  private filterColumns(
+    select: SelectQuery,
+    entity: Entity,
+    options: ListOptions,
+  ) {
+    const definition = definitions[entity];
     for (const key of [
       'ownerId',
       'companyId',
@@ -794,7 +882,6 @@ export class CrmService {
       'opportunityId',
       'source',
       'topic',
-      'approverId',
     ] as const)
       if (options[key] && fieldsFor(entity).includes(key))
         select = select.where(key, '=', options[key]);
@@ -812,16 +899,17 @@ export class CrmService {
         'not in',
         options.excludeStatus.split(',').filter(Boolean),
       );
-    if (entity === 'tasks') {
-      if (options.dueFrom)
-        select = select.where('dueAt', '>=', options.dueFrom);
-      if (options.dueTo) select = select.where('dueAt', '<=', options.dueTo);
-    }
     if (
       (options.employed === 'true' || options.employed === 'false') &&
       fieldsFor(entity).includes('employed')
     )
       select = select.where('employed', '=', options.employed === 'true');
+    return select;
+  }
+
+  private async filterTasks(select: SelectQuery, options: ListOptions) {
+    if (options.dueFrom) select = select.where('dueAt', '>=', options.dueFrom);
+    if (options.dueTo) select = select.where('dueAt', '<=', options.dueTo);
     // The text match runs per database (json-text.ts).
     const takingPart = (id: string) =>
       jsonTextLike(
@@ -830,81 +918,152 @@ export class CrmService {
         'internalParticipants',
         participantLikes(id),
       );
-    if (options.participantId && entity === 'tasks') {
+    if (options.participantId) {
       const participant = await takingPart(options.participantId);
       select = select.where((eb) => participant(eb));
     }
-    if (options.involvedId && entity === 'tasks') {
+    if (options.involvedId) {
       const id = options.involvedId;
       const participant = await takingPart(id);
       select = select.where((eb) =>
         eb.or([eb('ownerId', '=', id), participant(eb)]),
       );
     }
-    // An approval is mine whether I asked for it or decide it.
-    if (options.involvedId && entity === 'approvals') {
-      const id = options.involvedId;
-      select = select.where((eb) =>
-        eb.or([eb('ownerId', '=', id), eb('approverId', '=', id)]),
+    return select;
+  }
+
+  private async filterApprovers(
+    select: SelectQuery,
+    options: ListOptions,
+    query: QueryAdapter,
+  ) {
+    // An approval waiting on someone, or decided by them.
+    if (options.approverId)
+      select = select.where(
+        decidedBy(
+          options.approverId,
+          await this.approvals.waitingOn(query, options.approverId),
+        ),
       );
+    // An approval is mine whether I asked for it or decide it.
+    if (options.involvedId) {
+      const id = options.involvedId;
+      const mine = decidedBy(id, await this.approvals.waitingOn(query, id));
+      select = select.where((eb) => eb.or([eb('ownerId', '=', id), mine(eb)]));
     }
-    if (options.ids !== undefined) {
-      const ids = options.ids.split(',').filter(Boolean);
-      select = ids.length
-        ? select.where('id', 'in', ids)
-        : select.where('id', '=', '');
-    }
-    if (options.from) select = select.where('createdAt', '>=', options.from);
-    if (options.to) select = select.where('createdAt', '<=', options.to);
-    if (options.search) {
-      const term = toText(options.search.slice(0, 200));
-      const searchFields = SEARCH_FIELDS.filter((f) => fields.includes(f));
-      // A number typed as people write it (138 0000 5217, +86 …) finds the
-      // number as it is kept, as one term.
-      const phone = /^[\d\s+().-]{5,}$/.test(term.trim())
-        ? normalizePhone(term)
-        : '';
-      if (phone && searchFields.includes('phone')) {
+    return select;
+  }
+
+  private async filterCustomChoices(
+    select: SelectQuery,
+    entity: CustomFieldHolder,
+    custom: string,
+    query: QueryAdapter,
+  ) {
+    // A select custom field holding a choice; a field the object does not
+    // have, or not a select one, is ignored as any filter the list does not
+    // offer is.
+    const wanted = jsonValue(custom);
+    const fields = customFieldsFor(await this.customFields(query), entity);
+    if (wanted && typeof wanted === 'object' && !Array.isArray(wanted))
+      for (const [key, choice] of Object.entries(wanted)) {
+        const field = fields.find((f) => f.key === key);
+        if (field?.type !== 'select' || typeof choice !== 'string') continue;
+        const holding = await jsonTextLike(
+          this.database.connection(),
+          definitions[entity].table,
+          'customFields',
+          customChoiceLikes(key, choice),
+        );
+        select = select.where((eb) => holding(eb));
+      }
+    return select;
+  }
+
+  private async filterSearch(
+    select: SelectQuery,
+    actor: Actor,
+    entity: Entity,
+    fields: string[],
+    search: string,
+    query: QueryAdapter,
+  ) {
+    const term = toText(search.slice(0, 200));
+    const searchFields = SEARCH_FIELDS.filter((f) => fields.includes(f));
+    // A company's and a contact's custom fields, for a reader who may
+    // read them: a word in their JSON text (an id, a code, a choice).
+    const inCustom = async (
+      text: string,
+    ): Promise<((eb: ExpressionBuilder) => Expression<SqlBool>) | null> => {
+      const bare = text.replace(/["\\]/g, '');
+      // Not what every value's key starts with (`cf_…`).
+      if (
+        !holdsCustomFields(entity) ||
+        !fields.includes('customFields') ||
+        bare.length < 2 ||
+        'cf'.startsWith(bare.toLowerCase())
+      )
+        return null;
+      return jsonTextLike(
+        this.database.connection(),
+        definitions[entity].table,
+        'customFields',
+        [`%${bare}%`],
+      );
+    };
+    // A number typed as people write it (138 0000 5217, +86 …) finds the
+    // number as it is kept, as one term.
+    const phone = /^[\d\s+().-]{5,}$/.test(term.trim())
+      ? normalizePhone(term)
+      : '';
+    if (phone && searchFields.includes('phone')) {
+      const holding = await this.containing(
+        definitions[entity].table,
+        searchFields,
+        term.trim(),
+      );
+      const custom = await inCustom(term.trim());
+      select = select.where((eb) =>
+        eb.or([
+          eb('phone', 'like', `%${phone}%`),
+          ...holding(eb),
+          ...(custom ? [custom(eb)] : []),
+        ]),
+      );
+    } else {
+      // Otherwise word by word, in any order: every word matches one of
+      // the search fields.
+      const words = searchWords(term);
+      if (!words.length || !searchFields.length)
+        select = select.where('id', '=', '');
+      // A deal and a contact are titled with their company's name, which
+      // they link rather than hold: a word finds them through the
+      // companies it names that the reader may read.
+      const byCompany =
+        (entity === 'opportunities' || entity === 'contacts') &&
+        fields.includes('companyId')
+          ? await this.companiesNamed(actor, words, query)
+          : undefined;
+      for (const word of words) {
+        const companies = byCompany?.get(word) ?? [];
         const holding = await this.containing(
           definitions[entity].table,
           searchFields,
-          term.trim(),
+          word,
         );
+        const custom = await inCustom(word);
         select = select.where((eb) =>
-          eb.or([eb('phone', 'like', `%${phone}%`), ...holding(eb)]),
+          eb.or([
+            ...holding(eb),
+            ...(custom ? [custom(eb)] : []),
+            ...(companies.length ? [eb('companyId', 'in', companies)] : []),
+          ]),
         );
-      } else {
-        // Otherwise word by word, in any order: every word matches one of
-        // the search fields.
-        const words = searchWords(term);
-        if (!words.length || !searchFields.length)
-          select = select.where('id', '=', '');
-        // A deal and a contact are titled with their company's name, which
-        // they link rather than hold: a word finds them through the
-        // companies it names that the reader may read.
-        const byCompany =
-          (entity === 'opportunities' || entity === 'contacts') &&
-          fields.includes('companyId')
-            ? await this.companiesNamed(actor, words, query)
-            : undefined;
-        for (const word of words) {
-          const companies = byCompany?.get(word) ?? [];
-          const holding = await this.containing(
-            definitions[entity].table,
-            searchFields,
-            word,
-          );
-          select = select.where((eb) =>
-            eb.or([
-              ...holding(eb),
-              ...(companies.length ? [eb('companyId', 'in', companies)] : []),
-            ]),
-          );
-        }
       }
     }
-    return { select, fields };
+    return select;
   }
+
   // Where any of the fields holds the text, ignoring case. LIKE does so on
   // SQLite (for ASCII letters) and on MySQL (by its default collation), but
   // matches case exactly on PostgreSQL, and the query layer has neither
@@ -975,6 +1134,33 @@ export class CrmService {
     }
     return named;
   }
+  // Decisions and history use the newest 1,000 matches, never a page count.
+  async recentRecords(
+    actor: Actor,
+    entity: Entity,
+    options: Pick<
+      ListOptions,
+      | 'ids'
+      | 'ownerId'
+      | 'approverId'
+      | 'leadId'
+      | 'companyId'
+      | 'opportunityId'
+    >,
+  ): Promise<CrmRecord[]> {
+    const { select } = await this.filtered(
+      actor,
+      entity,
+      options,
+      this.database.query(),
+    );
+    const rows = await select
+      .orderBy('createdAt', 'desc')
+      .orderBy('id', 'asc')
+      .limit(1000)
+      .execute();
+    return this.decoded(entity, rows, this.database.query());
+  }
   async list(
     actor: Actor,
     entity: Entity,
@@ -993,96 +1179,97 @@ export class CrmService {
     const direction = options.sort?.startsWith('-') === false ? 'asc' : 'desc';
     // A sort is by a column the reader may read: ordering by another would
     // leak its values through the order.
-    if (!DATABASE_ORDERS.has(sortField) && !fields.includes(sortField))
+    const displayOrder = !DATABASE_ORDERS.has(sortField);
+    if (displayOrder && !fields.includes(sortField))
       throw new CrmError('invalidInput', 400, 'sort');
-    if (!options.contactId) {
-      const count = await select
-        .clearSelect()
-        .select((eb) => [eb.fn.countAll().as('total')])
-        .executeTakeFirst();
-      const total = Number(count?.total ?? 0);
-      if (!DATABASE_ORDERS.has(sortField) && total <= ORDER_IN_MEMORY_LIMIT) {
-        const keyed = await select
-          .clearSelect()
-          .select(['id', 'createdAt', sortField])
-          .execute();
-        const order = orderKind(entity, sortField);
-        let names: Record<string, string> = {};
-        if (order.kind === 'relation') {
-          const ids = [
-            ...new Set(keyed.map((r) => toText(r[sortField] ?? ''))),
-          ].filter(Boolean);
-          names =
-            order.target === 'users'
-              ? Object.fromEntries(
-                  (await this.users(actor)).map((u) => [
-                    toText(u.id),
-                    toText(u.name ?? ''),
-                  ]),
-                )
-              : (await resolveTitles(this, actor, {}, { [order.target]: ids }))
-                  .titles;
-        }
-        const keys = new Map(
-          keyed.map((r) => [
-            toText(r.id),
-            orderKey(order, decodeRow(r)[sortField], names),
-          ]),
-        );
-        const pageIds = orderRecords(
-          keyed,
-          keys,
-          direction,
-          actor.locale,
-        ).slice((page - 1) * pageSize, page * pageSize);
-        const rows = pageIds.length
-          ? await select.where('id', 'in', pageIds).execute()
-          : [];
-        const byId = new Map(rows.map((r) => [toText(r.id), r]));
-        return {
-          data: pageIds
-            .map((id) => byId.get(id))
-            .filter((r): r is Row => Boolean(r))
-            .map((row) => decodeRow(row) as CrmRecord),
-          total,
-          page,
-          pageSize,
-        };
-      }
-      // On a tie (two tasks starting at the same time), the one
-      // created later comes first; the id only keeps the order stable.
-      let ordered = select.orderBy(sortField, direction);
-      if (sortField !== 'createdAt')
-        ordered = ordered.orderBy('createdAt', 'desc');
-      const records = await ordered
-        .orderBy('id', 'asc')
-        .limit(pageSize)
-        .offset((page - 1) * pageSize)
-        .execute();
-      return {
-        data: records.map((row) => decodeRow(row) as CrmRecord),
-        total,
-        page,
-        pageSize,
-      };
-    }
-    // Related contact membership is JSON; apply its filter before pagination.
-    const all = await select.orderBy('createdAt', 'desc').execute();
-    const filtered = options.contactId
-      ? all.filter(
-          (r) =>
-            // A task has no customer people of its own.
+    // On a tie, the one created later comes first, then a stable id.
+    // Qualify the column to bypass the formatted timestamp projection
+    // and let the task index supply both the order and the id tie-breaker.
+    const orderColumn =
+      entity === 'tasks' && sortField === 'createdAt'
+        ? 'crmTasks.createdAt'
+        : sortField;
+    let ordered = select.orderBy(orderColumn, direction);
+    if (sortField !== 'createdAt')
+      ordered = ordered.orderBy('createdAt', 'desc');
+    ordered = ordered.orderBy('id', 'asc');
+    // Checking contact membership already reads the rows. Sort display
+    // values only after filtering. PostgreSQL cannot order JSON in SQL.
+    const matching = options.contactId
+      ? (await (displayOrder ? select : ordered).execute()).filter(
+          (row) =>
             entity !== 'tasks' &&
-            array(r.contacts).some(
-              (x) => object(x).contactId === options.contactId,
+            array(row.contacts).some(
+              (contact) => object(contact).contactId === options.contactId,
             ),
         )
-      : all;
+      : undefined;
+    const total =
+      matching?.length ??
+      Number(
+        (
+          await select
+            .clearSelect()
+            .select((eb) => [eb.fn.countAll().as('total')])
+            .executeTakeFirst()
+        )?.total ?? 0,
+      );
+    const offset = (page - 1) * pageSize;
+    let records: Row[];
+    // A sparse task filter can walk the entire ordering index for an empty page.
+    if (entity === 'tasks' && offset >= total) {
+      records = [];
+    } else if (displayOrder && (matching || total <= ORDER_IN_MEMORY_LIMIT)) {
+      const keyed =
+        matching ??
+        (await select
+          .clearSelect()
+          .select(['id', 'createdAt', sortField])
+          .execute());
+      const order = orderKind(entity, sortField);
+      let names: Record<string, string> = {};
+      if (order.kind === 'relation') {
+        const ids = [
+          ...new Set(keyed.map((r) => toText(r[sortField] ?? ''))),
+        ].filter(Boolean);
+        names =
+          order.target === 'users'
+            ? Object.fromEntries(
+                (await this.users(actor)).map((u) => [
+                  toText(u.id),
+                  toText(u.name ?? ''),
+                ]),
+              )
+            : (await resolveTitles(this, actor, {}, { [order.target]: ids }))
+                .titles;
+      }
+      const keys = new Map(
+        keyed.map((r) => [
+          toText(r.id),
+          orderKey(order, decodeRow(r)[sortField], names),
+        ]),
+      );
+      const pageIds = orderRecords(keyed, keys, direction, actor.locale).slice(
+        offset,
+        offset + pageSize,
+      );
+      const rows =
+        matching ??
+        (pageIds.length
+          ? await select.where('id', 'in', pageIds).execute()
+          : []);
+      const byId = new Map(rows.map((r) => [toText(r.id), r]));
+      records = pageIds
+        .map((id) => byId.get(id))
+        .filter((r): r is Row => Boolean(r));
+    } else {
+      records = matching
+        ? matching.slice(offset, offset + pageSize)
+        : await ordered.limit(pageSize).offset(offset).execute();
+    }
     return {
-      data: filtered
-        .slice((page - 1) * pageSize, page * pageSize)
-        .map((row) => decodeRow(row) as CrmRecord),
-      total: filtered.length,
+      data: await this.decoded(entity, records, query),
+      total,
       page,
       pageSize,
     };
@@ -1160,7 +1347,18 @@ export class CrmService {
       .where((eb) => compileFilter(eb, access.scope))
       .executeTakeFirst();
     if (!row) throw new CrmError('notFound', 404);
-    return decodeRow(row) as CrmRecord;
+    return (await this.decoded(entity, [row], query))[0];
+  }
+  // Rows as records, an approval's with who decides it (approvers.ts).
+  private async decoded(
+    entity: Entity,
+    rows: readonly Row[],
+    query: QueryAdapter,
+  ): Promise<CrmRecord[]> {
+    const records = rows.map((row) => decodeRow(row) as CrmRecord);
+    return entity === 'approvals'
+      ? this.approvals.withApprovers(records, query)
+      : records;
   }
   // A record's activity feed, newest first, a page at a time, with the
   // fields the reader may not see left out of each entry: people's changes,
@@ -1171,502 +1369,218 @@ export class CrmService {
     actor: Actor,
     entity: Entity,
     id: string,
-    options: {
-      page?: number;
-      pageSize?: number;
-      source?: string;
-      // Only the comments, for the comments beside a record's particulars.
-      action?: string;
-    } = {},
+    options: HistoryOptions = {},
   ): Promise<{ data: Row[]; total: number; page: number; pageSize: number }> {
     const subject = await this.get(actor, entity, id);
-    // Mail from before the record existed (mail-timeline.ts reaches 180
-    // days back) is one entry at the end of its story, `mailBefore`, its
-    // conversations inside, rather than one entry per conversation, under
-    // which a customer's long correspondence would bury the record's own.
-    const born = Date.parse(toText(subject.createdAt ?? ''));
-    const createdAt = Number.isNaN(born)
-      ? undefined
-      : new Date(born).toISOString();
-    // The mail alone (a Mail tab's colleagues' conversations) is never
-    // folded: every conversation is wanted.
-    const foldsMail =
-      Boolean(createdAt) &&
-      options.action !== 'comment' &&
-      options.source !== 'mail';
-    // An approval's AI review is its approver's working draft: it reads
-    // with the approver's access (precedents on companies the applicant may
-    // not see) and leans on a decision not yet made, so no one else reads it.
-    // A task's preparation likewise the people doing it: it reads their
-    // mail.
-    const hideReviews =
-      (entity === 'approvals' && subject.approverId !== actor.id) ||
-      (entity === 'tasks' && !doesTask(subject, actor.id));
-    const readable = outputFields(
-      entity,
-      await conditions(actor, entity, 'read'),
-    );
-    const page = Math.max(1, options.page ?? 1);
-    const pageSize = Math.min(
-      1000,
-      Math.max(1, options.pageSize ?? RELATED_PAGE),
-    );
-    const query = this.database.query();
-    // The tasks linked to the record that the reader may see: their
-    // planning, edits and outcome are part of the record's story (one
-    // deleted is told on the record itself, as taskDeleted). Not for
-    // the comments alone.
-    const link = (
-      {
-        leads: 'leadId',
-        companies: 'companyId',
-        opportunities: 'opportunityId',
-      } as Partial<Record<Entity, keyof ListOptions>>
-    )[entity];
-    const tasks = new Map<string, CrmRecord>();
-    if (link && options.action !== 'comment')
-      for (const task of (
-        await this.list(actor, 'tasks', { [link]: id, pageSize: 1000 })
-      ).data)
-        tasks.set(toText(task.id), task);
-    const taskIds = [...tasks.keys()];
-    // A deal's approvals the reader may read: submitted, decided and
-    // withdrawn are part of the deal's story too. Only their status
-    // changes: an approval's AI review stays its approver's.
-    const approvals = new Map<string, CrmRecord>();
-    if (entity === 'opportunities' && options.action !== 'comment')
-      for (const approval of (
-        await this.list(actor, 'approvals', {
-          opportunityId: id,
-          pageSize: 1000,
-        })
-      ).data)
-        approvals.set(toText(approval.id), approval);
-    const approvalIds = [...approvals.keys()];
-    const taskFields = taskIds.length
-      ? outputFields('tasks', await conditions(actor, 'tasks', 'read'))
-      : [];
-    const readableOf = (values: Row): Row =>
-      Object.fromEntries(
-        Object.entries(values).filter(
-          ([key]) => TOLD.includes(key) && taskFields.includes(key),
-        ),
-      );
-    // The record's own entries, and those of its tasks that tell.
-    const ofRecord = (eb: ExpressionBuilder): Expression<SqlBool> => {
-      const own = eb.and([
-        eb('entity', '=', entity),
-        eb('recordId', '=', id),
-        // A reply is read with its comment (below), not as an entry of its
-        // own; the comments alone (an AI's reading) take them all.
-        ...(options.action === 'comment' ? [] : [eb('replyToId', 'is', null)]),
-        ...(foldsMail
-          ? [
-              eb.or([
-                eb('action', '!=', 'mail'),
-                eb('createdAt', '>=', createdAt),
-              ]),
-            ]
-          : []),
-      ]);
-      const linked = [
-        ...(taskIds.length
-          ? [
-              eb.and([
-                eb('entity', '=', 'tasks'),
-                eb('recordId', 'in', taskIds),
-                eb('action', 'in', ['created', 'status', 'updated']),
-              ]),
-            ]
-          : []),
-        ...(approvalIds.length
-          ? [
-              eb.and([
-                eb('entity', '=', 'approvals'),
-                eb('recordId', 'in', approvalIds),
-                eb('action', '=', 'status'),
-              ]),
-            ]
-          : []),
-      ];
-      return linked.length ? eb.or([own, ...linked]) : own;
-    };
-    // People's own changes carry no source; the AI's carry `ai` (its own
-    // work) or `assistant` (its proposal, confirmed).
-    const scoped = <
-      Q extends { where(column: string, op: string, value: unknown): Q },
-    >(
-      select: Q,
-    ): Q => {
-      const sourced =
-        options.source === 'ai'
-          ? select.where('source', 'in', ['ai', 'assistant', 'capture'])
-          : options.source === 'user'
-            ? select.where('source', 'is', null)
-            : options.source === 'mail'
-              ? select.where('action', '=', 'mail')
-              : select;
-      const shown = hideReviews
-        ? sourced.where('action', 'not in', ['ai', 'aiRevise'])
-        : sourced;
-      return options.action === 'comment'
-        ? shown.where('action', '=', 'comment')
-        : shown;
-    };
-    // A task's edit tells the record only when it changes who has it
-    // or when it is (TOLD), and a change of status only to done or called
-    // off; its other edits stay on the task. Which
-    // fields an edit changed is read from its JSON, so a record with
-    // tasks is filtered and paged here rather than by the database (a
-    // record's history is short).
-    const told = (event: Row): boolean =>
-      event.entity !== 'tasks' ||
-      entity === 'tasks' ||
-      event.action === 'created' ||
-      (event.action === 'status' &&
-        TOLD_STATUSES.includes(toText(event.toValue))) ||
-      (event.action === 'updated' &&
-        Object.keys(object(jsonValue(event.changes) ?? {})).some((key) =>
-          TOLD.includes(key),
-        ));
-    const ordered = scoped(
-      query.selectFrom('crmHistory').selectAll().where(ofRecord),
-    )
-      .orderBy('createdAt', 'desc')
-      .orderBy('id', 'asc');
-    let rows: Row[];
-    let total: number;
-    if (taskIds.length) {
-      const all = (await ordered.execute()).filter(told);
-      total = all.length;
-      rows = all.slice((page - 1) * pageSize, page * pageSize);
-    } else {
-      const count = await scoped(
-        query
-          .selectFrom('crmHistory')
-          .select((eb) => [eb.fn.countAll().as('total')])
-          .where(ofRecord),
-      ).executeTakeFirst();
-      total = Number(count?.total ?? 0);
-      rows = await ordered
-        .limit(pageSize)
-        .offset((page - 1) * pageSize)
-        .execute();
-    }
-    // The earlier mail, newest first (its latest gives the entry its time),
-    // unless the reader filtered to the AI's or people's entries, which leave
-    // mail out anyway.
-    const earlier =
-      foldsMail && !options.source
-        ? await query
-            .selectFrom('crmHistory')
-            .selectAll()
-            .where('entity', '=', entity)
-            .where('recordId', '=', id)
-            .where('action', '=', 'mail')
-            .where('createdAt', '<', createdAt!)
-            .orderBy('createdAt', 'desc')
-            .orderBy('id', 'asc')
-            .execute()
-        : [];
-    // It comes after every other entry: on the page where the list ends.
-    const position = total;
-    if (earlier.length) total += 1;
-    const data: Row[] = rows.map((event) =>
-      // One of the deal's approvals changing status: the approval as it now
-      // reads, and its decision comment once decided.
-      event.entity === 'approvals' && entity !== 'approvals'
-        ? (() => {
-            const approval = approvals.get(toText(event.recordId))!;
-            return {
-              ...event,
-              changes: {},
-              previous: null,
-              ai: null,
-              approval: {
-                id: approval.id,
-                name: approval.name,
-                topic: approval.topic,
-                status: approval.status,
-                decisionComment: approval.decisionComment ?? null,
-              },
-            };
-          })()
-        : // A task's entry: the task as it now reads (name, status, due
-          // time, result) and, for a new due time, the one before.
-          // (Not the task's own history, whose entries are its own.)
-          event.entity === 'tasks' && entity !== 'tasks'
-          ? (() => {
-              const task = tasks.get(toText(event.recordId))!;
-              const changes = object(jsonValue(event.changes) ?? {});
-              const previous = object(jsonValue(event.previous) ?? {});
-              return {
-                ...event,
-                // When it is due; for an edit, the fields it changed
-                // that the record is told of and the reader may read, before
-                // and after.
-                changes:
-                  event.action === 'created'
-                    ? { dueAt: changes.dueAt ?? null }
-                    : event.action === 'updated'
-                      ? readableOf(changes)
-                      : {},
-                previous:
-                  event.action === 'updated' ? readableOf(previous) : null,
-                ai: null,
-                task: {
-                  id: task.id,
-                  name: task.name,
-                  status: task.status,
-                  dueAt: task.dueAt ?? null,
-                  result: task.result ?? null,
-                },
-              };
-            })()
-          : // A comment's text is the comment, not a field of the record; an edit
-            // entry carries the text as changed, and a person's instruction to
-            // the AI to redo a card (aiRevise) its words, a mail
-            // conversation (mail-timeline.ts) its summary, a customer's
-            // WhatsApp day (whatsapp/service.ts) its counts, and a company
-            // signal (company-signals.ts) what was found and where.
-            event.action === 'comment' ||
-              event.action === 'mail' ||
-              event.action === 'whatsapp' ||
-              event.action === 'signal' ||
-              event.action === 'commentEdited' ||
-              event.action === 'aiRevise' ||
-              event.action === 'taskDeleted'
-            ? {
-                ...event,
-                changes: object(jsonValue(event.changes) ?? {}),
-                previous:
-                  event.previous == null
-                    ? null
-                    : object(jsonValue(event.previous) ?? {}),
-                ai: null,
-              }
-            : {
-                ...event,
-                changes:
-                  event.action === 'merged'
-                    ? (() => {
-                        // A merge (lead-merge.ts): the lead merged in, by its
-                        // readable fields, and what came over with it.
-                        const merge = object(jsonValue(event.changes) ?? {});
-                        return {
-                          lead: Object.fromEntries(
-                            Object.entries(object(merge.lead ?? {})).filter(
-                              ([key]) => key === 'id' || readable.includes(key),
-                            ),
-                          ),
-                          tasks: merge.tasks ?? 0,
-                          comments: merge.comments ?? 0,
-                          // A lead not yet saved, merged from the capture review.
-                          ...(merge.captured ? { captured: true } : {}),
-                        };
-                      })()
-                    : Object.fromEntries(
-                        Object.entries(
-                          object(jsonValue(event.changes) ?? {}),
-                        ).filter(
-                          ([key]) =>
-                            readable.includes(key) ||
-                            // The lead pool's particulars, which are no
-                            // field of the lead: why it was released, how
-                            // long it was quiet before the recall
-                            // (lead-pool.ts).
-                            (event.action === 'released' && key === 'reason') ||
-                            (event.action === 'recalled' && key === 'days'),
-                        ),
-                      ),
-                // Null for entries written before earlier values were kept.
-                previous:
-                  event.previous == null
-                    ? null
-                    : Object.fromEntries(
-                        Object.entries(
-                          object(jsonValue(event.previous) ?? {}),
-                        ).filter(([key]) => readable.includes(key)),
-                      ),
-                ...(!readable.includes(definitions[entity].statusField ?? '')
-                  ? { fromValue: null, toValue: null }
-                  : {}),
-                // The AI's own work: what it concluded and where that stands.
-                ...(event.action === 'ai'
-                  ? (() => {
-                      const entry = readEntry(event);
-                      return { aiStatus: entry.status, ai: entry.ai };
-                    })()
-                  : { ai: null }),
-              },
-    );
-    // Each comment's replies at any depth, oldest first, each naming what it
-    // answers (the page draws the tree).
-    const commentIds = data
-      .filter((row) => row.action === 'comment' && options.action !== 'comment')
-      .map((row) => toText(row.id));
-    if (commentIds.length) {
-      const replies = await this.repliesUnder(query, commentIds);
-      const parentOf = new Map(
-        replies.map((reply) => [toText(reply.id), toText(reply.replyToId)]),
-      );
-      const rootOf = (id: string): string => {
-        let at = id;
-        for (let depth = 0; parentOf.has(at) && depth < 50; depth += 1)
-          at = parentOf.get(at)!;
-        return at;
-      };
-      const byComment = new Map<string, Row[]>();
-      for (const reply of replies) {
-        const root = rootOf(toText(reply.id));
-        byComment.set(root, [
-          ...(byComment.get(root) ?? []),
-          {
-            id: reply.id,
-            replyToId: reply.replyToId,
-            actorId: reply.actorId,
-            createdAt: reply.createdAt,
-            editedAt: reply.editedAt ?? null,
-            source: reply.source ?? null,
-            changes: object(jsonValue(reply.changes) ?? {}),
-          },
-        ]);
-      }
-      for (const row of data)
-        if (row.action === 'comment')
-          row.replies = byComment.get(toText(row.id)) ?? [];
-    }
-    if (
-      earlier.length &&
-      position >= (page - 1) * pageSize &&
-      position < page * pageSize
-    )
-      data.push({
-        id: `mailBefore:${id}`,
-        entity,
-        recordId: id,
-        actorId: null,
-        action: 'mailBefore',
-        source: 'mail',
-        // When the latest of them took place.
-        createdAt: earlier[0].createdAt,
-        // How many; the Mail tab lists them.
-        changes: { count: earlier.length },
-        previous: null,
-        ai: null,
-      });
-    return { data, total, page, pageSize };
+    return recordHistory(this, actor, entity, id, subject, options);
   }
+
+  // Keep permission predicates in SQL: they can use columns the reader
+  // cannot see. A scoped action matches at most the same primary key.
+  private async detailRecord(actor: Actor, entity: Entity, id: string) {
+    const read = await conditions(actor, entity, 'read');
+    const fields = outputFields(entity, read);
+    if (!fields.length) throw new CrmError('forbidden', 403);
+    const table = definitions[entity].table;
+    let select = this.database
+      .query()
+      .selectFrom(`${table} as subject`)
+      .select(fields.map((field) => `subject.${field}`))
+      .where('subject.id', '=', id)
+      .where((eb) => compileFilter(eb, read.scope, 'subject'));
+    // Whether the role holds the action at all: refused outright, the page
+    // says the role lacks it; held on a scope this record is outside, that
+    // the record is not theirs.
+    const held = { update: false, delete: false };
+    const check = async (action: 'update' | 'delete', alias: string) => {
+      try {
+        const access = await conditions(actor, entity, action);
+        held[action] = true;
+        if (access.scope === true) return true;
+        select = select
+          .leftJoin(`${table} as ${alias}`, (join) =>
+            join
+              .onRef(`${alias}.id`, '=', 'subject.id')
+              .on((eb) => compileFilter(eb, access.scope, alias)),
+          )
+          .select(`${alias}.id as ${alias}Id`);
+      } catch (error) {
+        if (!(error instanceof CrmError && error.code === 'forbidden'))
+          throw error;
+      }
+      return false;
+    };
+    const editAll = await check('update', 'editable');
+    const deleteAll = await check('delete', 'deletable');
+    const row = await select.executeTakeFirst();
+    if (!row) throw new CrmError('notFound', 404);
+    const { editableId, deletableId, ...visible } = row;
+    return {
+      record: (await this.decoded(entity, [visible], this.database.query()))[0],
+      canEdit: editAll || editableId != null,
+      canDelete: deleteAll || deletableId != null,
+      holdsEdit: held.update,
+      holdsDelete: held.delete,
+    };
+  }
+
   // The record with the first page of its history and of each related list;
   // the page asks for further pages through the list and history endpoints.
   async detail(actor: Actor, entity: Entity, id: string): Promise<Row> {
-    const record = await this.get(actor, entity, id);
-    const historyPage = await this.historyOf(actor, entity, id);
-    const history = historyPage.data;
-    const historyTotal = historyPage.total;
+    const subject = await this.detailRecord(actor, entity, id);
+    const { record } = subject;
+    let { canEdit, canDelete } = subject;
+    // Why an action is refused, for the page to dim its button and say so
+    // (`noPermission`, `notOwn`) or to leave it out (`state`, a business
+    // state no permission changes).
+    const refusal = (holds: boolean, can: boolean): Refusal | null =>
+      can ? null : holds ? 'notOwn' : 'noPermission';
+    let editRefusal = refusal(subject.holdsEdit, canEdit);
+    let deleteRefusal = refusal(subject.holdsDelete, canDelete);
+    // A business state outranks the reader's permissions: nobody may, so
+    // nobody is shown a dimmed button.
+    if (entity === 'leads' && record.status === 'converted') {
+      editRefusal = deleteRefusal = 'state';
+      canEdit = canDelete = false;
+    }
+    if (entity === 'approvals') {
+      const own = record.ownerId === actor.id;
+      const open = ['draft', 'withdrawn'].includes(toText(record.status));
+      if (!open) editRefusal = 'state';
+      else if (canEdit && !own) editRefusal = 'notOwn';
+      canEdit = canEdit && own && open;
+      if (
+        canDelete &&
+        !canEdit &&
+        !(await capability(actor, 'manage', 'settings'))
+      ) {
+        deleteRefusal = editRefusal;
+        canDelete = false;
+      }
+    }
     const related: Partial<Record<Entity, CrmRecord[]>> = {};
     const relatedTotals: Partial<Record<Entity, number>> = {};
-    const firstPage = async (
-      child: Entity,
-      options: ListOptions,
-    ): Promise<void> => {
+    const blockers: Partial<Record<Entity, number>> = {};
+    const query = this.database.query();
+    const checks = new Map(canDelete ? deletionChecks(entity) : []);
+    // Only a complete read scope on the very same foreign key can replace
+    // a delete check. Hidden rows still prevent deletion.
+    const reuseTotal = (child: Entity, field: string, total: number) => {
+      if (checks.get(child) !== field) return;
+      checks.delete(child);
+      if (total) blockers[child] = total;
+    };
+    const firstPage = async (child: Entity, options: ListOptions) => {
       const result = await this.list(actor, child, {
         ...options,
         pageSize: RELATED_PAGE,
-      });
+      }).catch(omitForbiddenRelation);
+      if (!result) return;
       related[child] = result.data;
       relatedTotals[child] = result.total;
     };
-    const link: ListOptions =
-      entity === 'leads'
-        ? { leadId: id }
-        : entity === 'companies'
-          ? { companyId: id }
-          : entity === 'opportunities'
-            ? { opportunityId: id }
-            : entity === 'contacts'
-              ? { contactId: id }
-              : {};
-    if (['leads', 'companies', 'contacts', 'opportunities'].includes(entity))
-      await firstPage('tasks', { ...link, sort: 'dueAt' });
-    if (entity === 'companies') {
-      await firstPage('contacts', { companyId: id });
-      await firstPage('opportunities', { companyId: id });
-      await firstPage('followUps', { companyId: id, sort: '-followUpAt' });
-    }
-    // Where the object came from: the leads whose conversion produced it.
-    // Read for the "converted from" line, and on companies for the delete check.
-    const convertedBy: Partial<Record<Entity, string>> = {
-      companies: 'convertedCompanyId',
-      contacts: 'convertedContactId',
-      opportunities: 'convertedOpportunityId',
-    };
-    const convertedField = convertedBy[entity];
-    if (convertedField) {
-      const leadAccess = await conditions(actor, 'leads', 'read');
-      related.leads = await this.database
-        .query()
-        .selectFrom('crmLeads')
-        .select(outputFields('leads', leadAccess))
-        .where(convertedField, '=', id)
-        .where((eb) => compileFilter(eb, leadAccess.scope))
+    const byParent = async (
+      child: Entity,
+      field: 'companyId' | 'opportunityId',
+      parent: string,
+    ) => {
+      const filtered = await this.filtered(
+        actor,
+        child,
+        { [field]: parent },
+        query,
+      ).catch(omitForbiddenRelation);
+      if (!filtered) return [];
+      const { select, unrestricted } = filtered;
+      // History needs the newest 1,000 approvals. The related tab shows
+      // the first page of that same ordering.
+      const limit = child === 'approvals' ? 1000 : RELATED_PAGE;
+      const rows = await select
+        .orderBy('createdAt', 'desc')
+        .orderBy('id', 'asc')
+        .limit(limit + 1)
         .execute();
-    }
-    if (entity === 'contacts')
-      await firstPage('opportunities', { contactId: id });
-    if (entity === 'opportunities') {
-      await firstPage('approvals', { opportunityId: id });
-      await firstPage('followUps', { opportunityId: id, sort: '-followUpAt' });
-      // The people a deal can involve come from its company; the page
-      // offers the first of them and asks for more on demand.
-      if (record.companyId)
-        await firstPage('contacts', { companyId: toText(record.companyId) });
-    }
-    let canEdit = false;
-    let canDelete = false;
-    try {
-      await this.get(actor, entity, id, this.database.query(), 'update');
-      canEdit = true;
-    } catch {
-      /* Unauthorized controls are hidden; APIs check again. */
-    }
-    try {
-      await this.get(actor, entity, id, this.database.query(), 'delete');
-      canDelete = true;
-    } catch {
-      /* Same boundary as update. */
-    }
-    if (entity === 'leads' && record.status === 'converted')
-      canEdit = canDelete = false;
-    if (entity === 'approvals') {
-      canEdit =
-        canEdit &&
-        record.ownerId === actor.id &&
-        ['draft', 'withdrawn'].includes(toText(record.status));
-      canDelete =
-        canDelete &&
-        (canEdit || (await capability(actor, 'manage', 'settings')));
-    }
-    // Counts of what would block a delete, keyed by child object, so the
-    // confirmation dialog can name them instead of failing afterwards.
-    const blockers: Partial<Record<Entity, number>> = {};
-    if (canDelete) {
-      const query = this.database.query();
-      for (const [child, field] of deletionChecks(entity)) {
-        const row = await query
-          .selectFrom(definitions[child].table)
-          .select((eb) => [eb.fn.countAll().as('n')])
-          .where(field, '=', id)
-          .executeTakeFirst();
-        const n = Number(row?.n ?? 0);
-        if (n) blockers[child] = n;
+      let total = rows.length;
+      if (total > limit) {
+        const count = await select
+          .clearSelect()
+          .select((eb) => [eb.fn.countAll().as('total')])
+          .executeTakeFirstOrThrow();
+        total = Number(count.total);
       }
+      const data = await this.decoded(child, rows.slice(0, limit), query);
+      related[child] = data.slice(0, RELATED_PAGE);
+      relatedTotals[child] = total;
+      if (unrestricted && parent === id) reuseTotal(child, field, total);
+      return data;
+    };
+    const convertedFrom = async (field: string) => {
+      const access = await conditions(actor, 'leads', 'read').catch(
+        omitForbiddenRelation,
+      );
+      if (!access) return;
+      related.leads = await query
+        .selectFrom('crmLeads')
+        .select(outputFields('leads', access))
+        .where(field, '=', id)
+        .where((eb) => compileFilter(eb, access.scope))
+        .execute();
+      if (access.scope === true)
+        reuseTotal('leads', field, related.leads.length);
+    };
+    const pages: Promise<unknown>[] = [];
+    let approvals: Promise<CrmRecord[]> | undefined;
+    if (entity === 'leads')
+      pages.push(firstPage('tasks', { leadId: id, sort: 'dueAt' }));
+    if (entity === 'companies')
+      pages.push(
+        firstPage('tasks', { companyId: id, sort: 'dueAt' }),
+        byParent('contacts', 'companyId', id),
+        byParent('opportunities', 'companyId', id),
+        convertedFrom('convertedCompanyId'),
+      );
+    if (entity === 'contacts') {
+      // Contacts have no task relation. Preserve the empty page for task
+      // readers and omit it for everyone else without loading any tasks.
+      const access = await conditions(actor, 'tasks', 'read').catch(
+        omitForbiddenRelation,
+      );
+      if (access && outputFields('tasks', access).length) {
+        related.tasks = [];
+        relatedTotals.tasks = 0;
+      }
+      pages.push(
+        firstPage('opportunities', { contactId: id }),
+        convertedFrom('convertedContactId'),
+      );
+    }
+    if (entity === 'opportunities') {
+      approvals = byParent('approvals', 'opportunityId', id);
+      pages.push(
+        firstPage('tasks', { opportunityId: id, sort: 'dueAt' }),
+        approvals,
+        convertedFrom('convertedOpportunityId'),
+      );
+      if (record.companyId)
+        pages.push(byParent('contacts', 'companyId', toText(record.companyId)));
+    }
+    const [{ data: history, total: historyTotal }] = await Promise.all([
+      recordHistory(this, actor, entity, id, record, {}, approvals),
+      ...pages,
+    ]);
+    for (const [child, field] of checks) {
+      const row = await query
+        .selectFrom(definitions[child].table)
+        .select((eb) => [eb.fn.countAll().as('n')])
+        .where(field, '=', id)
+        .executeTakeFirst();
+      const n = Number(row?.n ?? 0);
+      if (n) blockers[child] = n;
     }
     // What deleting a contact would edit rather than block: the opportunities
     // that list it. Counted by reading, as the lists are JSON.
     const unlinks: Partial<Record<Entity, number>> = {};
     if (canDelete && entity === 'contacts') {
-      const query = this.database.query();
       for (const [child, table, field] of [
         ['opportunities', 'crmOpportunities', 'contacts'],
       ] as const) {
@@ -1694,9 +1608,11 @@ export class CrmService {
       permissions: {
         edit: canEdit,
         delete: canDelete,
+        editRefusal,
+        deleteRefusal,
         approve:
           entity === 'approvals' &&
-          record.approverId === actor.id &&
+          array(record.approverIds).includes(actor.id) &&
           record.status === 'pending' &&
           (await capability(actor, 'approve')),
       },
@@ -1715,6 +1631,10 @@ export class CrmService {
       );
     const supplied = object(raw);
     const known = new Set(definitions[entity].fields.map((f) => f.key));
+    if (holdsCustomFields(entity)) known.add('customFields');
+    // Not a field of the form or the API (InputSchemas): the datasets that
+    // name who decides a request the Approvals plugin does not hold.
+    if (entity === 'approvals') known.add('approverId');
     if (Object.keys(supplied).some((f) => !known.has(f)))
       throw new CrmError('invalidInput');
     const access = await conditions(
@@ -1738,32 +1658,12 @@ export class CrmService {
       throw new CrmError('approvalLocked', 409);
     const settings = await this.settings(tx);
     const now = new Date().toISOString();
-    const defaults: Row = {
+
+    const rules = writeRules[entity];
+    const input: Row = {
       ownerId: actor.id,
       source: 'other',
-      ...(entity === 'leads'
-        ? { status: 'new' }
-        : entity === 'companies'
-          ? { status: 'prospect', stage: 'lead', followUpCycle: '7' }
-          : entity === 'contacts'
-            ? { employed: true, gender: 'unknown' }
-            : entity === 'opportunities'
-              ? {
-                  stage: 'lead',
-                  currency: settings.currency,
-                  contacts: [],
-                }
-              : entity === 'tasks'
-                ? {
-                    status: 'open',
-                    internalParticipants: [],
-                  }
-                : entity === 'followUps'
-                  ? { attachments: [] }
-                  : { status: 'draft' }),
-    };
-    const input: Row = {
-      ...defaults,
+      ...rules.defaults(settings),
       ...previous,
       ...supplied,
       id: id ?? randomUUID(),
@@ -1771,391 +1671,53 @@ export class CrmService {
       updatedAt: now,
       createdById: previous?.createdById ?? actor.id,
     };
-    if (entity === 'approvals') input.ownerId = previous?.ownerId ?? actor.id;
-    // A lead saved without an owner is in the lead pool (lead-pool.ts):
-    // only someone who may assign records puts it there this way (the owner
-    // releases theirs with a reason instead), and only an open lead; a
-    // pooled lead stays pooled through an edit that leaves its owner alone.
-    const pooling =
-      entity === 'leads' &&
-      (input.ownerId === undefined ||
-        input.ownerId === null ||
-        input.ownerId === '');
-    if (pooling) {
-      input.ownerId = null;
-      if (!['new', 'working', 'nurturing'].includes(toText(input.status)))
-        throw new CrmError('required', 400, 'ownerId');
-      if (previous?.ownerId && !(await capability(actor, 'assign')))
-        throw new CrmError('forbidden', 403);
-      if (!previous && !(await capability(actor, 'assign')))
-        throw new CrmError('forbidden', 403);
-      if (previous?.ownerId || !previous) input.pooledAt = now;
-    } else if (entity === 'leads') input.pooledAt = null;
-    // An opportunity saved without a name (through the API, a plan, an
-    // import or a conversion that names none) is called as the forms suggest:
-    // its company's name and "opportunity", in the CRM's working language.
-    if (!input.name && entity === 'opportunities' && input.companyId) {
-      const suffix = aiTexts(
-        aiLanguageOf(settings.aiLanguage),
-      ).opportunitySuffix;
-      const company = toText(
-        (await this.get(actor, 'companies', toText(input.companyId), tx)).name,
+
+    // A change to the custom fields names only the fields it sets; the
+    // record keeps the rest (custom-fields.ts).
+    if (holdsCustomFields(entity) && supplied.customFields !== undefined) {
+      const merged = mergeCustomValues(
+        customFieldsFor(await this.customFields(tx), entity),
+        previous?.customFields,
+        supplied.customFields,
       );
-      // A company name at the column's length keeps the suffix in it.
-      input.name = `${company.slice(0, TEXT_LIMIT - suffix.length)}${suffix}`;
-    }
-    const users = await this.users(actor);
-    // An owner is someone who sells: an administrator runs the system and
-    // is not a valid owner, even for records they create themselves. An
-    // approval is the exception: its "owner" is whoever raised it.
-    const owner = users.find(
-      (u) =>
-        u.id === input.ownerId &&
-        !u.disabled &&
-        (entity === 'approvals'
-          ? array(u.roles).length
-          : sellerRoles.some((r) => array(u.roles).includes(r))),
-    );
-    if (!owner && !pooling) throw new CrmError('invalidOwner', 400, 'ownerId');
-    if (
-      !pooling &&
-      input.ownerId !== actor.id &&
-      input.ownerId !== previous?.ownerId &&
-      !(await capability(actor, 'assign'))
-    )
-      throw new CrmError('forbidden', 403);
-    for (const field of definitions[entity].fields) {
-      let value = input[field.key];
-      if (typeof value === 'string') {
-        // Editing another field must not reformat a stored phone number.
-        if (field.key !== 'phone') value = value.trim();
-        else if (value !== previous?.phone) value = normalizePhone(value);
-        input[field.key] = value || null;
-      }
-      if (
-        field.required &&
-        (value === undefined || value === null || value === '')
-      )
-        throw new CrmError('required', 400, field.key);
-      if (value === undefined || value === null || value === '') continue;
-      if (field.type === 'number') {
-        if (
-          !Number.isFinite(Number(value)) ||
-          Number(value) < 0 ||
-          Number(value) > 1e14
-        )
-          throw new CrmError('invalidInput', 400, field.key);
-        input[field.key] = Number(value);
-      } else if (field.type === 'boolean') {
-        if (typeof value !== 'boolean' && value !== 0 && value !== 1)
-          throw new CrmError('invalidInput', 400, field.key);
-        input[field.key] = Boolean(value);
-      } else if (['date', 'datetime'].includes(field.type)) {
-        if (!Number.isFinite(new Date(toText(value)).getTime()))
-          throw new CrmError('invalidInput', 400, field.key);
-        input[field.key] = new Date(toText(value)).toISOString();
-      } else if (['multi', 'contacts', 'files'].includes(field.type)) {
-        if (!Array.isArray(value) || value.length > LIST_LIMIT)
-          throw new CrmError('invalidInput', 400, field.key);
-      } else {
-        if (typeof value !== 'string' || value.length > lengthLimit(field.type))
-          throw new CrmError('invalidInput', 400, field.key);
-      }
-      const options =
-        settings.options[
-          field.key === 'type' && entity === 'companies'
-            ? 'companyType'
-            : field.key
-        ] ?? field.options;
-      if (
-        field.type === 'select' &&
-        options &&
-        !options.includes(toText(value)) &&
-        value !== previous?.[field.key]
-      )
-        throw new CrmError('invalidInput', 400, field.key);
-      if (
-        field.type === 'email' &&
-        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(toText(value))
-      )
-        throw new CrmError('invalidInput', 400, field.key);
-      // "url" fields accept any text: a website typed as "example.com" is
-      // still a website. The client links it when it looks like one.
-      // Values predating the ISO codes stay editable, matching the select rule above.
-      const unchanged = value === previous?.[field.key];
-      if (field.type === 'country' && !isCountry(toText(value)) && !unchanged)
-        throw new CrmError('invalidInput', 400, field.key);
-      if (field.type === 'subdivision' && !unchanged) {
-        const country = toText(input.country ?? previous?.country);
-        if (!isSubdivision(country, toText(value))) {
-          // A name (in either language, "Jiangxi") is taken for its code.
-          const code = subdivisionCode(country, toText(value));
-          if (!code) throw new CrmError('invalidInput', 400, field.key);
-          input[field.key] = code;
-        }
-      }
-    }
-    if (
-      entity === 'leads' &&
-      input.status === 'invalid' &&
-      !input.invalidReason
-    )
-      throw new CrmError('required', 400, 'invalidReason');
-    if (
-      entity === 'companies' &&
-      input.status === 'churned' &&
-      !input.churnReason
-    )
-      throw new CrmError('required', 400, 'churnReason');
-    if (input.companyId)
-      await this.get(actor, 'companies', toText(input.companyId), tx);
-    // A follow-up names its customer's company, and optionally a contact
-    // and a deal of that company; both must belong to it. Its title is made
-    // from the company and the date when the form leaves it empty.
-    if (entity === 'followUps') {
-      if (input.contactId) {
-        const contact = await this.get(
-          actor,
-          'contacts',
-          toText(input.contactId),
-          tx,
+      if ('error' in merged)
+        throw new CrmError(
+          merged.error,
+          400,
+          merged.key ? `customFields.${merged.key}` : 'customFields',
         );
-        if (toText(contact.companyId) !== toText(input.companyId))
-          throw new CrmError('companyMismatch');
-      }
-      if (input.opportunityId) {
-        const opportunity = await this.get(
-          actor,
-          'opportunities',
-          toText(input.opportunityId),
-          tx,
-        );
-        if (toText(opportunity.companyId) !== toText(input.companyId))
-          throw new CrmError('companyMismatch');
-      }
-      if (!input.name && input.companyId) {
-        const company = await this.get(
-          actor,
-          'companies',
-          toText(input.companyId),
-          tx,
-        );
-        input.name = `${toText(company.name)} · ${toText(input.followUpAt).slice(0, 10)}`;
-      }
+      input.customFields = Object.keys(merged.values).length
+        ? merged.values
+        : null;
     }
-    // A company's next follow-up follows its cadence when the cadence (or
-    // the last contact) was saved and no next time is given.
-    if (
-      entity === 'companies' &&
-      supplied.followUpCycle !== undefined &&
-      supplied.nextFollowUpAt === undefined
-    ) {
-      const cycle = Number(input.followUpCycle);
-      if ([3, 7, 14, 30].includes(cycle)) {
-        const base = new Date(toText(input.lastContactAt ?? now));
-        input.nextFollowUpAt = new Date(
-          base.getTime() + cycle * 86400000,
-        ).toISOString();
-      }
-    }
-    if (
-      entity === 'contacts' &&
-      previous?.companyId !== input.companyId &&
-      previous
-    ) {
-      const used = await tx
-        .selectFrom('crmOpportunities')
-        .select('contacts')
-        .where('companyId', '=', previous.companyId)
-        .execute();
-      if (
-        used.some((r) =>
-          array(r.contacts).some((c) => object(c).contactId === id),
-        )
-      )
-        throw new CrmError('relatedRecords', 409);
-    }
-    if (entity === 'opportunities') {
-      if (!/^[A-Z]{3}$/.test(toText(input.currency)))
-        throw new CrmError('invalidInput', 400, 'currency');
-      // A deal's tasks were held with its company's people, so a deal
-      // that has any stays with that company. Checked before the contacts,
-      // which the page takes off the deal when it moves: this is the reason
-      // a move with both cannot go ahead.
-      if (
-        previous &&
-        previous.companyId !== input.companyId &&
-        (await tx
-          .selectFrom('crmTasks')
-          .select('id')
-          .where('opportunityId', '=', id)
-          .executeTakeFirst())
-      )
-        throw new CrmError('opportunityHasTasks', 409);
-      if (input.stage === 'lost' && !input.lostReason)
-        throw new CrmError('required', 400, 'lostReason');
-      if (input.stage === 'paused' && !input.pauseReason)
-        throw new CrmError('required', 400, 'pauseReason');
-      for (const key of ['lostReason', 'pauseReason'] as const)
-        if (input[key] && !settings.options[key].includes(toText(input[key])))
-          throw new CrmError('invalidInput', 400, key);
-      const contacts = array(input.contacts);
-      const ids = new Set();
-      for (const value of contacts) {
-        const contact = object(value);
-        if (ids.has(contact.contactId))
-          throw new CrmError('invalidInput', 400, 'contacts');
-        ids.add(contact.contactId);
-        if (
-          ![
-            'decisionMaker',
-            'champion',
-            'evaluator',
-            'influencer',
-            'user',
-            'blocker',
-            'other',
-          ].includes(toText(contact.role))
-        )
-          throw new CrmError('invalidInput', 400, 'contacts');
-        const linked = await this.get(
-          actor,
-          'contacts',
-          toText(contact.contactId),
-          tx,
-        );
-        if (linked.companyId !== input.companyId)
-          throw new CrmError('companyMismatch');
-      }
-      // A contact on an opportunity carries its role and nothing else.
-      input.contacts = contacts.map((value) => {
-        const contact = object(value);
-        return { contactId: contact.contactId, role: contact.role };
-      });
-      if (previous?.stage !== input.stage) {
-        input.closedAt = ['won', 'repurchase', 'lost'].includes(
-          toText(input.stage),
-        )
-          ? now
-          : null;
-        if (input.stage === 'won' || input.stage === 'repurchase') {
-          const company = await this.get(
-            actor,
-            'companies',
-            toText(input.companyId),
-            tx,
-          );
-          await tx
-            .updateTable('crmCompanies')
-            .set({ status: 'customer', updatedAt: now })
-            .where('id', '=', input.companyId)
-            .execute();
-          if (company.status !== 'customer')
-            await this.history(
-              tx,
-              actor,
-              'companies',
-              toText(input.companyId),
-              'status',
-              company.status,
-              'customer',
-            );
-        }
-      }
-    }
-    if (entity === 'tasks') {
-      // A task may stand on its own: no record to link is required. Its
-      // time is optional and has no end.
-      if (input.opportunityId) {
-        const opp = await this.get(
-          actor,
-          'opportunities',
-          toText(input.opportunityId),
-          tx,
-        );
-        if (input.companyId && opp.companyId !== input.companyId)
-          throw new CrmError('companyMismatch');
-        input.companyId = opp.companyId;
-      }
-      if (input.leadId) {
-        const lead = await this.get(actor, 'leads', toText(input.leadId), tx);
-        if (
-          lead.status === 'converted' &&
-          (!previous || previous.leadId !== input.leadId)
-        )
-          throw new CrmError('convertedReadOnly');
-        // A task is about a lead, or about a company and its deal, not
-        // both: a lead has neither until it is converted, when its tasks are
-        // given the company and deal it became (conversion.ts).
-        // Checked when the links are set, so a task linked both ways before
-        // this rule can still be edited otherwise.
-        if (
-          lead.status !== 'converted' &&
-          (input.companyId || input.opportunityId) &&
-          ['leadId', 'companyId', 'opportunityId'].some(
-            (key) => key in supplied,
-          )
-        )
-          throw new CrmError('leadOrCompany');
-        // A new lead is being worked once something has been done with it:
-        // a task of it completed (as a comment or mail does).
-        if (input.status === 'completed' && previous?.status !== 'completed')
-          await this.leadWorked(tx, actor, toText(input.leadId), now);
-      }
-      if (
-        array(input.internalParticipants).some(
-          (userId) =>
-            !users.some(
-              (u) => u.id === userId && !u.disabled && array(u.roles).length,
-            ),
-        )
-      )
-        throw new CrmError('invalidOwner');
-      if (input.status === 'completed' && previous?.status !== 'completed')
-        input.completedAt = now;
-      if (input.status !== 'completed') input.completedAt = null;
-    }
-    if (entity === 'approvals') {
-      // The deal must be one the applicant may edit (their own, for a
-      // salesperson); a deal they can only read gets a reason, not "not
-      // found".
-      try {
-        await this.get(
-          actor,
-          'opportunities',
-          toText(input.opportunityId),
-          tx,
-          'update',
-        );
-      } catch (error) {
-        if (!(error instanceof CrmError && error.code === 'notFound'))
-          throw error;
-        await this.get(actor, 'opportunities', toText(input.opportunityId), tx);
-        throw new CrmError('approvalOpportunity', 403, 'opportunityId');
-      }
-      if (input.approverId)
-        await this.checkApprover(
-          actor,
-          toText(input.approverId),
-          id ? previous : undefined,
-        );
-    }
-    for (const fileId of array(input.attachments))
-      if (
-        !array(previous?.attachments).includes(fileId) &&
-        !(await this.canReadFile(actor, toText(fileId), tx))
-      )
-        throw new CrmError('notFound', 404);
+
+    const write = {
+      service: this,
+      actor,
+      tx,
+      entity,
+      input,
+      previous,
+      supplied,
+      settings,
+      now,
+    };
+    await prepareWrite(write);
     const values = Object.fromEntries(
       fieldsFor(entity)
         .filter((key) => input[key] !== undefined)
         .map((key) => [key, input[key]]),
     );
-    // An approval's status is its lifecycle's alone
-    // (server/lifecycles/approvals.ts): an edit leaves it as it is, and a
-    // new approval is created through the runtime, which starts it as a
-    // draft and logs its creation.
-    if (entity === 'approvals') delete values.status;
+    // An approval's status moves only through its actions
+    // (CrmApprovals.approvalAction): an edit leaves it as it is, and a new
+    // approval starts as a draft.
+    if (entity === 'approvals') {
+      delete values.status;
+      if (!id) {
+        values.status = 'draft';
+        values.statusChangedAt = now;
+      }
+    }
     if (id) {
       const result = await tx
         .updateTable(definitions[entity].table)
@@ -2165,147 +1727,14 @@ export class CrmService {
         .where((eb) => compileFilter(eb, access.scope))
         .execute();
       if (!result.updatedCount) throw new CrmError('conflict', 409);
-    } else if (entity === 'approvals') {
-      if (!actor.transaction)
-        throw new Error(
-          'An approval is created only within CrmService.mutate.',
-        );
-      await this.lifecycles
-        .create(APPROVAL_LIFECYCLE, values, {
-          actor: { id: actor.id },
-          transaction: actor.transaction,
-        })
-        .catch((error: unknown) => {
-          throw lifecycleRefusal(error);
-        });
     } else
       await tx
         .insertInto(definitions[entity].table)
         .values(encodeRow(values))
         .execute();
-    // A company has at most one primary contact: marking this one clears the
-    // flag on its siblings in the same transaction, so the star on the company
-    // page moves rather than multiplies.
-    if (entity === 'contacts' && input.primary && input.companyId)
-      await tx
-        .updateTable('crmContacts')
-        .set({ primary: false })
-        .where('companyId', '=', toText(input.companyId))
-        .where('id', '!=', toText(input.id))
-        .execute();
-    // Saving a follow-up updates its customer and deal automatically: the
-    // current stage (when the follow-up moves it), the last contact time and
-    // the next follow-up time (picked by hand, else planned from the
-    // customer's cadence of 3/7/14/30 days).
-    if (entity === 'followUps' && input.companyId) {
-      const company = await this.get(
-        actor,
-        'companies',
-        toText(input.companyId),
-        tx,
-      );
-      const followUpAt = toText(input.followUpAt);
-      let nextFollowUpAt = input.nextFollowUpAt
-        ? toText(input.nextFollowUpAt)
-        : '';
-      if (!nextFollowUpAt) {
-        const cycle = Number(company.followUpCycle);
-        nextFollowUpAt = [3, 7, 14, 30].includes(cycle)
-          ? new Date(
-              new Date(followUpAt).getTime() + cycle * 86400000,
-            ).toISOString()
-          : toText(company.nextFollowUpAt ?? '');
-      }
-      const stage = input.stage ? toText(input.stage) : '';
-      const companyPatch: Row = {
-        lastContactAt: followUpAt,
-        nextFollowUpAt: nextFollowUpAt || null,
-        updatedAt: now,
-      };
-      if (stage) companyPatch.stage = stage;
-      await tx
-        .updateTable('crmCompanies')
-        .set(encodeRow(companyPatch))
-        .where('id', '=', toText(input.companyId))
-        .execute();
-      if (input.opportunityId) {
-        const opportunityPatch: Row = {
-          lastContactAt: followUpAt,
-          nextFollowUpAt: nextFollowUpAt || null,
-          updatedAt: now,
-        };
-        if (stage) {
-          opportunityPatch.stage = stage;
-          if (['won', 'repurchase', 'lost'].includes(stage))
-            opportunityPatch.closedAt = now;
-          if (stage === 'lost') {
-            const opportunity = await this.get(
-              actor,
-              'opportunities',
-              toText(input.opportunityId),
-              tx,
-            );
-            if (!opportunity.lostReason)
-              opportunityPatch.lostReason = 'other';
-          }
-        }
-        await tx
-          .updateTable('crmOpportunities')
-          .set(encodeRow(opportunityPatch))
-          .where('id', '=', toText(input.opportunityId))
-          .execute();
-      }
-      // The company's timeline tells the follow-up, and the link is named.
-      await this.history(
-        tx,
-        actor,
-        'companies',
-        toText(input.companyId),
-        'updated',
-        undefined,
-        undefined,
-        {
-          followUpId: toText(input.id),
-          lastContactAt: followUpAt,
-          ...(nextFollowUpAt ? { nextFollowUpAt } : {}),
-          ...(stage ? { stage } : {}),
-        },
-      );
-    }
-    // One entry per save. A status or stage move is not a second row: it is the
-    // same save, labelled by what changed and carrying the old and new value.
-    const movedField =
-      entity === 'opportunities' ? 'stage' : definitions[entity].statusField;
-    const moved = Boolean(
-      id && movedField && previous?.[movedField] !== input[movedField],
-    );
-    // An update records the fields that actually changed, each with the
-    // value it held before, so the history can show "old → new"; a field the
-    // save resent unchanged is not a change.
-    const changedKeys = previous
-      ? Object.keys(supplied).filter(
-          (key) => !sameValue(previous[key], input[key]),
-        )
-      : Object.keys(supplied);
-    // A save that changed nothing leaves no entry.
-    if (!previous || moved || changedKeys.length)
-      await this.history(
-        tx,
-        actor,
-        entity,
-        toText(input.id),
-        !id ? 'created' : moved ? (movedField as string) : 'updated',
-        moved ? previous?.[movedField as string] : undefined,
-        moved ? input[movedField as string] : undefined,
-        previous
-          ? Object.fromEntries(changedKeys.map((key) => [key, input[key]]))
-          : supplied,
-        previous
-          ? Object.fromEntries(
-              changedKeys.map((key) => [key, previous[key] ?? null]),
-            )
-          : undefined,
-      );
+
+    await rules.afterWrite?.(write);
+    await recordSave(write);
     await this.recordNotifications(tx, actor, entity, input, previous);
     return this.get(actor, entity, toText(input.id), tx);
   }
@@ -2469,23 +1898,6 @@ export class CrmService {
         .set({ convertedOpportunityId: null })
         .where('convertedOpportunityId', '=', id)
         .execute();
-    // Follow-ups follow the record they belong to: a customer's follow-ups
-    // go with it, and a follow-up of a deleted contact or deal keeps its
-    // customer with that link cleared.
-    if (entity === 'companies')
-      await tx.deleteFrom('crmFollowUps').where('companyId', '=', id).execute();
-    if (entity === 'contacts')
-      await tx
-        .updateTable('crmFollowUps')
-        .set({ contactId: null, updatedAt: new Date().toISOString() })
-        .where('contactId', '=', id)
-        .execute();
-    if (entity === 'opportunities')
-      await tx
-        .updateTable('crmFollowUps')
-        .set({ opportunityId: null, updatedAt: new Date().toISOString() })
-        .where('opportunityId', '=', id)
-        .execute();
     if (
       entity === 'leads' ||
       entity === 'companies' ||
@@ -2570,314 +1982,24 @@ export class CrmService {
     }
     await this.history(tx, actor, entity, id, 'deleted');
   }
-  async history(
-    query: QueryAdapter,
-    actor: Actor,
-    entity: Entity,
-    recordId: string,
-    action: string,
-    fromValue?: unknown,
-    toValue?: unknown,
-    changes?: Row,
-    // The values the changed fields held before an update.
-    previousValues?: Row,
-  ): Promise<void> {
-    await query
-      .insertInto('crmHistory')
-      .values({
-        id: randomUUID(),
-        entity,
-        recordId,
-        actorId: actor.id,
-        action,
-        fromValue: fromValue == null ? null : toText(fromValue),
-        toValue: toValue == null ? null : toText(toValue),
-        changes: JSON.stringify(changes ?? {}),
-        previous: previousValues ? JSON.stringify(previousValues) : null,
-        source: actor.via ?? null,
-        origin: actor.origin ? JSON.stringify(actor.origin) : null,
-        createdAt: new Date().toISOString(),
-      })
-      .execute();
+
+  history(...args: Parameters<typeof writeHistory>) {
+    return writeHistory(...args);
   }
-  // Comments: what a person (or the AI, confirmed) writes into a record's
-  // activity feed, stored with its history as action 'comment' and the text in
-  // `changes`. Anyone who may read the record may add one; only the author
-  // may change or remove it, and only while they may still read the record.
-  async addComment(
-    actor: Actor,
-    entity: Entity,
-    id: string,
-    text: unknown,
-    // The colleagues the comment @-mentions, by id; each is told once the comment
-    // is saved (mentioned()).
-    mentions?: unknown,
-    // The comment or reply of the same record it answers: a reply hangs
-    // under what it answers, a reply to a reply under that reply.
-    replyTo?: unknown,
-    // Files uploaded for it, by id, which the record's readers may then
-    // open (canReadFile) and its attachments tab lists.
-    attachments?: unknown,
-  ): Promise<Row> {
-    const files = await this.commentFileIds(actor, attachments);
-    const body = commentText(text, files.length > 0);
-    await this.get(actor, entity, id);
-    const mentioned = await this.mentionIds(actor, mentions);
-    const thread = replyTo ? await this.thread(entity, id, replyTo) : null;
-    const comment = {
-      id: randomUUID(),
-      entity,
-      recordId: id,
-      actorId: actor.id,
-      action: 'comment',
-      fromValue: null,
-      toValue: null,
-      changes: JSON.stringify(commentChanges(body, mentioned, files)),
-      previous: null,
-      source: actor.via ?? null,
-      origin: actor.origin ? JSON.stringify(actor.origin) : null,
-      replyToId: thread?.parentId ?? null,
-      createdAt: new Date().toISOString(),
-    };
-    await this.database.transaction(async ({ query }) => {
-      await query.insertInto('crmHistory').values(comment).execute();
-      // Writing down what happened with a new lead is working it.
-      if (entity === 'leads')
-        await this.leadWorked(query, actor, id, comment.createdAt);
-    });
-    this.mentioned(actor, entity, id, comment.id, mentioned);
-    // A reply tells the thread: whoever wrote the comment and whoever replied
-    // before, but not whom the reply mentions, who is told so already.
-    if (thread)
-      for (const recipientId of thread.people.filter(
-        (person) => !mentioned.includes(person),
-      ))
-        void this.sendMessage('comments', {
-          entity,
-          recordId: id,
-          recipientId,
-          actorId: actor.id,
-          event: 'replied',
-          key: `record-notification:${entity}:${id}:replied:${recipientId}:${comment.id}`,
-          commentId: comment.id,
-        }).catch(() => undefined);
-    return {
-      ...comment,
-      changes: commentChanges(body, mentioned, files),
-      editedAt: null,
-    };
+  addComment(...args: Parameters<CrmComments['addComment']>) {
+    return this.comments.addComment(...args);
   }
-  // The files a comment carries: a list of file ids, each one the writer may
-  // read (their own upload, or a file already on what they read); those it
-  // carried before (`kept`) stay without asking again.
-  private async commentFileIds(
-    actor: Actor,
-    value: unknown,
-    kept: readonly string[] = [],
-  ): Promise<string[]> {
-    if (value === undefined || value === null) return [];
-    if (!Array.isArray(value) || value.length > LIST_LIMIT)
-      throw new CrmError('invalidInput', 400, 'attachments');
-    const ids = [...new Set(value.map(toText).filter(Boolean))];
-    for (const fileId of ids)
-      if (!kept.includes(fileId) && !(await this.canReadFile(actor, fileId)))
-        throw new CrmError('notFound', 404, 'attachments');
-    return ids;
+  addCommentIn(...args: Parameters<CrmComments['addCommentIn']>) {
+    return this.comments.addCommentIn(...args);
   }
-  // The files on a record's comments and replies, newest first, each with
-  // the comment that carries it and who wrote it: the record's attachments
-  // tab lists them beside its own.
-  // A comment written inside a transaction already open (a plan's steps,
-  // plans/engine.ts): plain text with mentions, read through that
-  // transaction, the colleagues it names told only once it commits (through
-  // the prepared actor's `after`), so a rolled-back rehearsal tells no one.
-  async addCommentIn(
-    actor: Actor,
-    query: QueryAdapter,
-    entity: Entity,
-    id: string,
-    text: unknown,
-    mentions?: unknown,
-  ): Promise<Row> {
-    const body = commentText(text, false);
-    await this.get(actor, entity, id, query);
-    const active = new Set(
-      (actor.users ?? (await this.users(actor)))
-        .filter((user) => !user.disabled)
-        .map((user) => toText(user.id)),
-    );
-    const mentioned = [
-      ...new Set(
-        (Array.isArray(mentions) ? mentions : [])
-          .map((person) => toText(person))
-          .filter((person) => person && person !== actor.id),
-      ),
-    ]
-      .filter((person) => active.has(person))
-      .slice(0, 20);
-    const comment = {
-      id: randomUUID(),
-      entity,
-      recordId: id,
-      actorId: actor.id,
-      action: 'comment',
-      fromValue: null,
-      toValue: null,
-      changes: JSON.stringify(commentChanges(body, mentioned, [])),
-      previous: null,
-      source: actor.via ?? null,
-      origin: actor.origin ? JSON.stringify(actor.origin) : null,
-      replyToId: null,
-      createdAt: new Date().toISOString(),
-    };
-    await query.insertInto('crmHistory').values(comment).execute();
-    if (entity === 'leads')
-      await this.leadWorked(query, actor, id, comment.createdAt);
-    actor.after?.(() => {
-      this.mentioned(actor, entity, id, comment.id, mentioned);
-      return Promise.resolve();
-    });
-    return {
-      ...comment,
-      changes: commentChanges(body, mentioned, []),
-      editedAt: null,
-    };
+  commentFiles(...args: Parameters<CrmComments['commentFiles']>) {
+    return this.comments.commentFiles(...args);
   }
-  async commentFiles(
-    actor: Actor,
-    entity: Entity,
-    id: string,
-  ): Promise<{ fileId: string; commentId: string; actorId: string }[]> {
-    await this.get(actor, entity, id);
-    const rows = await this.database
-      .query()
-      .selectFrom('crmHistory')
-      .select(['id', 'actorId', 'changes', 'createdAt'])
-      .where('entity', '=', entity)
-      .where('recordId', '=', id)
-      .where('action', '=', 'comment')
-      .orderBy('createdAt', 'desc')
-      .execute();
-    return rows.flatMap((row) =>
-      array(object(jsonValue(row.changes) ?? {}).attachments).map((fileId) => ({
-        fileId: toText(fileId),
-        commentId: toText(row.id),
-        actorId: toText(row.actorId),
-      })),
-    );
+  editComment(...args: Parameters<CrmComments['editComment']>) {
+    return this.comments.editComment(...args);
   }
-  // The thread a reply joins: what it answers, which must be a comment or a
-  // reply of the same record, and everyone who has written in that thread,
-  // from its comment down.
-  private async thread(
-    entity: Entity,
-    recordId: string,
-    replyTo: unknown,
-  ): Promise<{ parentId: string; people: string[] }> {
-    const query = this.database.query();
-    const parent = await query
-      .selectFrom('crmHistory')
-      .select(['id', 'replyToId'])
-      .where('id', '=', toText(replyTo))
-      .where('entity', '=', entity)
-      .where('recordId', '=', recordId)
-      .where('action', '=', 'comment')
-      .executeTakeFirst();
-    if (!parent) throw new CrmError('notFound', 404);
-    // Up to the comment the thread hangs from.
-    let root = parent;
-    for (let depth = 0; root.replyToId && depth < 50; depth += 1) {
-      const up = await query
-        .selectFrom('crmHistory')
-        .select(['id', 'replyToId'])
-        .where('id', '=', toText(root.replyToId))
-        .executeTakeFirst();
-      if (!up) break;
-      root = up;
-    }
-    const writers = await query
-      .selectFrom('crmHistory')
-      .select('actorId')
-      .where('id', 'in', [
-        toText(root.id),
-        ...(await this.repliesUnder(query, [toText(root.id)])).map((row) =>
-          toText(row.id),
-        ),
-      ])
-      .execute();
-    return {
-      parentId: toText(parent.id),
-      people: [
-        ...new Set(writers.map((row) => toText(row.actorId)).filter(Boolean)),
-      ],
-    };
-  }
-  // Every reply under the given comments, at any depth, oldest first.
-  private async repliesUnder(
-    query: QueryAdapter,
-    ids: readonly string[],
-  ): Promise<Row[]> {
-    const found: Row[] = [];
-    let level = [...ids];
-    for (let depth = 0; level.length && depth < 50; depth += 1) {
-      const rows = await query
-        .selectFrom('crmHistory')
-        .selectAll()
-        .where('replyToId', 'in', level)
-        .where('action', '=', 'comment')
-        .execute();
-      found.push(...rows);
-      level = rows.map((row) => toText(row.id));
-    }
-    return found.sort(
-      (left, right) =>
-        toText(left.createdAt).localeCompare(toText(right.createdAt)) ||
-        toText(left.id).localeCompare(toText(right.id)),
-    );
-  }
-  // The colleagues a comment may mention: active accounts other than the
-  // writer, each once, at most twenty. Whether one may read the record is
-  // not asked here: a message to someone who may not is never delivered
-  // (CrmProvider's deliver reads the record as its recipient).
-  private async mentionIds(actor: Actor, raw: unknown): Promise<string[]> {
-    const ids = [
-      ...new Set(
-        (Array.isArray(raw) ? raw : [])
-          .map((id) => toText(id))
-          .filter((id) => id && id !== actor.id),
-      ),
-    ].slice(0, 20);
-    if (!ids.length) return [];
-    const rows = await this.database
-      .query()
-      .selectFrom('user')
-      .select(['id', 'disabledAt'])
-      .where('id', 'in', ids)
-      .execute();
-    const active = new Set(
-      rows.filter((row) => row.disabledAt == null).map((row) => toText(row.id)),
-    );
-    return ids.filter((id) => active.has(id));
-  }
-  // Tells each colleague a comment newly mentions, once the comment is saved; the
-  // comment's id keys the message, so one mention is one message.
-  private mentioned(
-    actor: Actor,
-    entity: Entity,
-    recordId: string,
-    commentId: string,
-    recipients: readonly string[],
-  ): void {
-    for (const recipientId of recipients)
-      void this.sendMessage('comments', {
-        entity,
-        recordId,
-        recipientId,
-        actorId: actor.id,
-        event: 'mentioned',
-        key: `record-notification:${entity}:${recordId}:mentioned:${recipientId}:${commentId}`,
-        commentId,
-      }).catch(() => undefined);
+  removeComment(...args: Parameters<CrmComments['removeComment']>) {
+    return this.comments.removeComment(...args);
   }
   // A new lead turns working once something has been done with it: a task
   // of it completed, a comment written, mail exchanged (mail-timeline.ts).
@@ -2909,344 +2031,6 @@ export class CrmService {
       'working',
     );
   }
-  async editComment(
-    actor: Actor,
-    commentId: string,
-    text: unknown,
-    mentions?: unknown,
-    // Its files as they now stand; left out, they stay as they were.
-    attachments?: unknown,
-  ): Promise<Row> {
-    const comment = await this.ownComment(actor, commentId);
-    if (object(jsonValue(comment.changes) ?? {}).deleted)
-      throw new CrmError('notFound', 404);
-    const editedAt = new Date().toISOString();
-    const previous = object(jsonValue(comment.changes) ?? {});
-    const had = array(previous.attachments).map(toText);
-    const files =
-      attachments === undefined
-        ? had
-        : await this.commentFileIds(actor, attachments, had);
-    const body = commentText(text, files.length > 0);
-    const mentioned = await this.mentionIds(actor, mentions);
-    // Only those the edit adds are told; who was mentioned already was told
-    // when they were.
-    const before = new Set(
-      (Array.isArray(previous.mentions) ? previous.mentions : []).map(toText),
-    );
-    // The comment changes in place; the feed also says, at the time of the
-    // edit, who changed a comment and to what.
-    await this.database.transaction(async ({ query }) => {
-      await query
-        .updateTable('crmHistory')
-        .set({
-          changes: JSON.stringify(commentChanges(body, mentioned, files)),
-          previous: JSON.stringify({ text: toText(previous.text ?? '') }),
-          editedAt,
-        })
-        .where('id', '=', commentId)
-        .execute();
-      await query
-        .insertInto('crmHistory')
-        .values({
-          id: randomUUID(),
-          entity: comment.entity,
-          recordId: comment.recordId,
-          actorId: actor.id,
-          action: 'commentEdited',
-          fromValue: null,
-          toValue: null,
-          // Which comment: the timeline's "edited a comment" leads to it.
-          changes: JSON.stringify({ text: body, commentId }),
-          previous: null,
-          source: actor.via ?? null,
-          origin: actor.origin ? JSON.stringify(actor.origin) : null,
-          createdAt: editedAt,
-        })
-        .execute();
-    });
-    this.mentioned(
-      actor,
-      asEntity(toText(comment.entity)),
-      toText(comment.recordId),
-      commentId,
-      mentioned.filter((id) => !before.has(id)),
-    );
-    return {
-      ...comment,
-      changes: commentChanges(body, mentioned, files),
-      editedAt,
-    };
-  }
-  // Removing a comment leaves its place in the feed to say one was removed,
-  // by whom and when, without the text its author took back.
-  // A comment or a reply with replies under it keeps its place for them: its
-  // text goes and it reads as deleted. One without goes, and with it each
-  // deleted place above it that is left with nothing under it.
-  async removeComment(actor: Actor, commentId: string): Promise<void> {
-    const comment = await this.ownComment(actor, commentId);
-    const under = await this.database
-      .query()
-      .selectFrom('crmHistory')
-      .select('id')
-      .where('replyToId', '=', commentId)
-      .execute();
-    if (under.length) {
-      await this.database
-        .query()
-        .updateTable('crmHistory')
-        .set({
-          changes: JSON.stringify({ text: '', deleted: true }),
-          previous: null,
-          editedAt: new Date().toISOString(),
-        })
-        .where('id', '=', commentId)
-        .execute();
-      return;
-    }
-    await this.database.transaction(async ({ query }) => {
-      await query
-        .deleteFrom('crmHistory')
-        .where('id', '=', commentId)
-        .execute();
-      if (comment.replyToId) {
-        let parentId = toText(comment.replyToId);
-        for (let depth = 0; parentId && depth < 50; depth += 1) {
-          const parent = await query
-            .selectFrom('crmHistory')
-            .select(['id', 'changes', 'replyToId'])
-            .where('id', '=', parentId)
-            .executeTakeFirst();
-          const left = await query
-            .selectFrom('crmHistory')
-            .select('id')
-            .where('replyToId', '=', parentId)
-            .execute();
-          if (
-            !parent ||
-            left.length ||
-            !object(jsonValue(parent.changes) ?? {}).deleted
-          )
-            break;
-          await query
-            .deleteFrom('crmHistory')
-            .where('id', '=', parentId)
-            .execute();
-          parentId = toText(parent.replyToId ?? '');
-        }
-        // A reply's removal is the thread's own affair, not the timeline's.
-        return;
-      }
-      await query
-        .insertInto('crmHistory')
-        .values({
-          id: randomUUID(),
-          entity: comment.entity,
-          recordId: comment.recordId,
-          actorId: actor.id,
-          action: 'commentDeleted',
-          fromValue: null,
-          toValue: null,
-          changes: JSON.stringify({}),
-          previous: null,
-          source: actor.via ?? null,
-          origin: actor.origin ? JSON.stringify(actor.origin) : null,
-          createdAt: new Date().toISOString(),
-        })
-        .execute();
-    });
-  }
-  // A comment the actor wrote on a record they may still read; any other
-  // entry, or someone else's comment, is refused.
-  private async ownComment(actor: Actor, commentId: string): Promise<Row> {
-    const comment = await this.database
-      .query()
-      .selectFrom('crmHistory')
-      .selectAll()
-      .where('id', '=', commentId)
-      .where('action', '=', 'comment')
-      .executeTakeFirst();
-    if (!comment) throw new CrmError('notFound', 404);
-    await this.get(
-      actor,
-      asEntity(toText(comment.entity)),
-      toText(comment.recordId),
-    );
-    if (comment.actorId !== actor.id) throw new CrmError('forbidden', 403);
-    return comment;
-  }
-  // Who of `users` (a list `users` returned) the rule names, active and
-  // holding `approve`.
-  private async approverIds(
-    users: readonly Row[],
-    rule: readonly ReviewerSelection[],
-  ): Promise<ReadonlySet<string>> {
-    let capable = this.approveCapable.get(users);
-    if (!capable) {
-      const holders = new Set<string>();
-      for (const user of users)
-        if (
-          await capability(
-            crmActor(this.authz, { id: toText(user.id) }),
-            'approve',
-          )
-        )
-          holders.add(toText(user.id));
-      capable = holders;
-    }
-    return this.approvers(
-      users.map((u) => ({
-        id: toText(u.id),
-        roles: u.roles as string[],
-        disabled: u.disabled === true,
-      })),
-      capable,
-      rule,
-    );
-  }
-  async checkApprover(
-    actor: Actor,
-    id: string,
-    approval?: CrmRecord,
-  ): Promise<void> {
-    // The same rule the pickers apply (approverChoices in
-    // client/components/crm/approver-choices.ts): an active user the approver
-    // rule names who holds `approve`, and oneself only when no one else is.
-    // A new approval is checked against the rule in force, which its
-    // creation freezes; an existing one against the rule it was created
-    // under (its parameter snapshot).
-    const users = await this.users(actor);
-    const named = approval
-      ? await this.approverIds(
-          users,
-          await this.approvalApproverRule(approval, actor.transaction),
-        )
-      : new Set(users.filter((u) => u.canApprove).map((u) => toText(u.id)));
-    const approvers = users.filter(
-      (u) => !u.disabled && named.has(toText(u.id)),
-    );
-    if (!approvers.some((u) => u.id === id))
-      throw new CrmError('invalidApprover');
-    if (id === actor.id && approvers.some((u) => u.id !== actor.id))
-      throw new CrmError('selfApproval');
-  }
-  async approvalAction(
-    actor: Actor,
-    id: string,
-    action: string,
-    comment = '',
-    tx?: QueryAdapter,
-  ): Promise<CrmRecord> {
-    if (!tx)
-      return this.mutate(actor, (prepared, query) =>
-        this.approvalAction(prepared, id, action, comment, query),
-      );
-    const record = await this.get(actor, 'approvals', id, tx);
-    const now = new Date().toISOString();
-    let status: string;
-    if (action === 'submit') {
-      if (
-        record.ownerId !== actor.id ||
-        !['draft', 'withdrawn'].includes(toText(record.status))
-      )
-        throw new CrmError('approvalLocked', 409);
-      await this.get(
-        actor,
-        'opportunities',
-        toText(record.opportunityId),
-        tx,
-        'update',
-      );
-      if (!record.approverId) throw new CrmError('required', 400, 'approverId');
-      await this.checkApprover(actor, toText(record.approverId), record);
-      status = 'pending';
-    } else if (action === 'withdraw') {
-      if (record.ownerId !== actor.id || record.status !== 'pending')
-        throw new CrmError('approvalLocked', 409);
-      status = 'withdrawn';
-    } else {
-      if (!['approve', 'reject'].includes(action))
-        throw new CrmError('invalidInput');
-      await requireCapability(actor, 'approve');
-      // Their own request too, when they were its approver: checkApprover
-      // let them be chosen only while no one else could approve.
-      if (record.approverId !== actor.id || record.status !== 'pending')
-        throw new CrmError('forbidden', 403);
-      status = action === 'approve' ? 'approved' : 'rejected';
-    }
-    // The state moves by the approvals' lifecycle (server/lifecycles/
-    // approvals.ts), in this transaction: it writes the status with the
-    // dates and comment the transition sets, logs the transition, and
-    // refuses one the approval was moved past meanwhile.
-    if (!actor.transaction)
-      throw new Error('An approval moves only within CrmService.mutate.');
-    try {
-      await this.lifecycles.fire(APPROVAL_LIFECYCLE, id, action, {
-        actor: { id: actor.id },
-        input: ['approve', 'reject'].includes(action) ? { comment } : {},
-        transaction: actor.transaction,
-      });
-    } catch (error) {
-      throw lifecycleRefusal(error);
-    }
-    // A decision's comment is told on its entry in the timeline, where the
-    // approval page shows it.
-    const decisionComment = ['approve', 'reject'].includes(action)
-      ? comment.slice(0, 10000).trim()
-      : '';
-    await this.history(
-      tx,
-      actor,
-      'approvals',
-      id,
-      'status',
-      record.status,
-      status,
-      decisionComment ? { decisionComment } : undefined,
-    );
-    // Decided or withdrawn, a review still waiting has nothing left to
-    // decide (approval-review.ts); a review's own decision marks it after.
-    // It keeps what became of the approval, by whom and when, so the
-    // approver's Waiting on me still shows it, among those handled, rather
-    // than losing it without a word.
-    if (status !== 'pending')
-      for (const row of await tx
-        .selectFrom('crmHistory')
-        .select(['id', 'ai'])
-        .where('entity', '=', 'approvals')
-        .where('recordId', '=', id)
-        .where('action', '=', 'ai')
-        .where('aiStatus', 'in', ['pending', 'running'])
-        .execute())
-        await tx
-          .updateTable('crmHistory')
-          .set({
-            aiStatus: 'superseded',
-            ai: JSON.stringify({
-              ...((jsonValue(row.ai) ?? {}) as Row),
-              approvalOutcome: status,
-              retiredAt: now,
-              retiredById: actor.id,
-            }),
-          })
-          .where('id', '=', row.id)
-          .execute();
-    const changed = await this.get(actor, 'approvals', id, tx);
-    // The message is sent once the change is committed: a submission or
-    // withdrawal to the approver, a decision to the applicant.
-    this.afterCommit(actor, () => this.notifyApproval(actor, changed));
-    // A withdrawal counts too: it may be the last of those submitted
-    // together to leave the queue (index.ts follows the deal up then).
-    if (['approved', 'rejected', 'withdrawn'].includes(status) && !actor.quiet)
-      this.afterCommit(actor, async () =>
-        this.approvalDecided?.(actor, changed),
-      );
-    if (status === 'pending' && !actor.quiet)
-      this.afterCommit(actor, async () =>
-        this.approvalSubmitted?.(actor, changed),
-      );
-    return changed;
-  }
   // Runs work once the current transaction has committed; a caller that
   // supplied its own transaction without a hook gets it run at once.
   afterCommit(actor: Actor, work: () => Promise<unknown>): void {
@@ -3257,19 +2041,17 @@ export class CrmService {
   // CrmProvider's `deliver` (the Notification plugin's notify()), once the
   // change that caused it has committed. Its key makes it once: a repeat
   // sends nothing more. None to whoever made the change, for a record that
-  // is gone, while the settings switch its kind off, or inside `quietly`.
+  // is gone, or inside `quietly`.
   // These were workflows of the workflow plugin until the template stopped
   // enabling the plugin (1.0.0-beta.58), then rows of the CRM's own outbox
   // (crmOutbox) a pass sent every half minute until 1.0.0-beta.93; the
   // rules are the same.
   private async sendMessage(
-    kind: NotificationKind,
     message: CrmMessage & { actorId: string },
   ): Promise<boolean> {
     if (quiet.getStore()) return false;
     if (!message.recipientId || message.recipientId === message.actorId)
       return false;
-    if (!(await this.settings())[notificationSwitches[kind]]) return false;
     const record = await this.database
       .query()
       .selectFrom(definitions[message.entity].table)
@@ -3280,22 +2062,26 @@ export class CrmService {
     const { actorId: _actorId, ...sent } = message;
     return this.deliver(sent);
   }
-  // A submission or withdrawal to the approver, a decision to the
-  // applicant.
-  async notifyApproval(actor: Actor, record: CrmRecord): Promise<boolean> {
-    const event = toText(record.status);
-    if (!approvalEvents.includes(event)) return false;
+  // A withdrawal, to the approvers it waited on. The Approvals plugin tells
+  // of a submission and a decision itself.
+  async notifyApprovalWithdrawn(
+    actor: Actor,
+    record: CrmRecord,
+  ): Promise<boolean> {
     const approvalId = toText(record.id);
-    return this.sendMessage('approvals', {
-      entity: 'approvals',
-      recordId: approvalId,
-      recipientId: ['pending', 'withdrawn'].includes(event)
-        ? toText(record.approverId)
-        : toText(record.ownerId),
-      actorId: actor.id,
-      event,
-      key: `approval-notification:${approvalId}:${event}:${toText(record.updatedAt)}`,
-    });
+    const recipients = await this.approvals.approversOf(approvalId);
+    let sent = false;
+    for (const recipientId of recipients)
+      sent =
+        (await this.sendMessage({
+          entity: 'approvals',
+          recordId: approvalId,
+          recipientId,
+          actorId: actor.id,
+          event: 'withdrawn',
+          key: `approval-notification:${approvalId}:withdrawn:${toText(record.updatedAt)}${recipients.length > 1 ? `:${recipientId}` : ''}`,
+        })) || sent;
+    return sent;
   }
   // A record changing hands, and a task's internal participants being
   // invited, removed, rescheduled or told of a cancellation.
@@ -3307,7 +2093,7 @@ export class CrmService {
     event: string,
   ): Promise<boolean> {
     const recordId = toText(record.id);
-    return this.sendMessage('recordChanges', {
+    return this.sendMessage({
       entity,
       recordId,
       recipientId,
@@ -3323,7 +2109,7 @@ export class CrmService {
     signalId: string,
     recipientId: string,
   ): Promise<boolean> {
-    return this.sendMessage('recordChanges', {
+    return this.sendMessage({
       entity: 'companies',
       recordId: companyId,
       recipientId,
@@ -3343,7 +2129,7 @@ export class CrmService {
     actorId: string,
     round: string,
   ): Promise<boolean> {
-    return this.sendMessage('recordChanges', {
+    return this.sendMessage({
       entity: 'leads',
       recordId: leadId,
       recipientId,
@@ -3358,7 +2144,7 @@ export class CrmService {
   async remindTask(task: Row, recipientId: string): Promise<boolean> {
     const taskId = toText(task.id);
     const dueAt = toText(task.dueAt);
-    return this.sendMessage('taskReminders', {
+    return this.sendMessage({
       entity: 'tasks',
       recordId: taskId,
       recipientId,
@@ -3417,44 +2203,4 @@ export class CrmService {
           ),
         );
   }
-}
-// Whether a field kept its value through a save: instants compare as the
-// same moment, and JSON values (participants, contact roles) by content.
-function sameValue(before: unknown, after: unknown): boolean {
-  const plain = (value: unknown): unknown =>
-    value instanceof Date ? value.toISOString() : (value ?? null);
-  return JSON.stringify(plain(before)) === JSON.stringify(plain(after));
-}
-export function array(value: unknown): unknown[] {
-  if (Array.isArray(value)) return value;
-  if (typeof value === 'string') {
-    try {
-      const parsed: unknown = JSON.parse(value);
-      return Array.isArray(parsed) ? parsed : [];
-    } catch {
-      return [];
-    }
-  }
-  return [];
-}
-
-// A transition the approvals' lifecycle refused, in the CRM's own terms, as
-// the checks before it answer: a guard's refusal by the code it gives (an
-// applicant's lock, an approver's place, the approver to choose), a state
-// the approval has left as locked, a concurrent change as a conflict.
-// CrmService.approvalAction checks first, so these are what slipped past.
-function lifecycleRefusal(error: unknown): unknown {
-  if (!(error instanceof LifecycleError)) return error;
-  const code = error.blockers[0]?.code;
-  if (error.code === 'GUARD_REJECTED')
-    return code === 'required'
-      ? new CrmError('required', 400, 'approverId')
-      : code === 'approvalLocked'
-        ? new CrmError('approvalLocked', 409)
-        : new CrmError('forbidden', 403);
-  if (error.code === 'INVALID_STATE')
-    return new CrmError('approvalLocked', 409);
-  if (error.code === 'CONFLICT') return new CrmError('conflict', 409);
-  if (error.code === 'RECORD_NOT_FOUND') return new CrmError('notFound', 404);
-  return error;
 }

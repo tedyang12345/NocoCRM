@@ -731,7 +731,7 @@ export const enAiRuns: DemoAiRuns = {
       day: -2,
       hour: 10,
       minute: 3,
-      status: 'accepted',
+      status: 'dismissed',
       result: {
         recommendation: 'follow',
         grade: 'B',
@@ -1449,7 +1449,7 @@ export const enAiRuns: DemoAiRuns = {
       day: -2,
       hour: 10,
       minute: 5,
-      status: 'accepted',
+      status: 'dismissed',
       result: {
         recommendation: 'continue',
         confidence: 'medium',
@@ -1569,7 +1569,7 @@ export const enAiRuns: DemoAiRuns = {
       result: {
         recommendation: 'advance',
         confidence: 'medium',
-        stage: 'inquiry',
+        stage: 'qualification',
         summary:
           'Requirements call booked for Friday; stage evidence is there but terms need approval.',
         brief:
@@ -1714,7 +1714,7 @@ export const enAiRuns: DemoAiRuns = {
       result: {
         recommendation: 'advance',
         confidence: 'medium',
-        stage: 'sampling',
+        stage: 'proposal',
         summary:
           'Quote confirmed and internal approval started; move to Proposal.',
         brief:

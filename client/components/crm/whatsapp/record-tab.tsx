@@ -1,5 +1,4 @@
 import { useToaster } from '@nocobase/app-client';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { MessageCircle, PanelRight } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 import {
@@ -13,11 +12,12 @@ import { Tabs, TabsList, TabsTrigger } from '#components/ui/tabs';
 import { LoadFailure } from '../../load-failure.js';
 import { Button } from '#components/ui/button';
 import { WhatsAppConversationDrawer } from './conversation-drawer.js';
-import { toText, useCrmApi, useCrmScopeKey, useCrmText } from '../api.js';
+import { toText, useCrmApi, useCrmText } from '../api.js';
 import {
-  TAB_POLL_MS,
+  useRecordWhatsApp,
   useWhatsAppPage,
   type RecordMessages,
+  type WhatsAppEntity,
   type WhatsAppMessage,
 } from './api.js';
 import { MessagesSkeleton, WhatsAppMessages } from './messages.js';
@@ -30,9 +30,6 @@ import { MessagesSkeleton, WhatsAppMessages } from './messages.js';
 // two people interleaved would not say whom they answer. Read only in this
 // phase.
 
-export type WhatsAppEntity =
-  'leads' | 'contacts' | 'companies' | 'opportunities';
-
 export function RecordWhatsAppPanel({
   entity,
   id,
@@ -43,21 +40,13 @@ export function RecordWhatsAppPanel({
   const { text, language } = useCrmText();
   const api = useCrmApi();
   const toaster = useToaster();
-  const scopeKey = useCrmScopeKey();
   const mayOpen = useWhatsAppPage();
   // The conversation open in the drawer.
   const [opened, setOpened] = useState<string | null>(null);
   // The person picked; the server's choice, the latest to write, until then.
   const [picked, setPicked] = useState<string>();
   const base = `${entity}/${encodeURIComponent(id)}/whatsappMessages`;
-  const path = picked ? `${base}?person=${encodeURIComponent(picked)}` : base;
-  const query = useQuery({
-    queryKey: [...scopeKey, path],
-    queryFn: () => api<{ data: RecordMessages }>(path).then((r) => r.data),
-    refetchInterval: TAB_POLL_MS,
-    // The person's tabs stay while another's conversation loads.
-    placeholderData: keepPreviousData,
-  });
+  const query = useRecordWhatsApp(entity, id, picked);
   // Earlier pages, of the person they were loaded for.
   const [loaded, setLoaded] = useState<{
     person: string | null;
@@ -131,10 +120,10 @@ export function RecordWhatsAppPanel({
     // On the card's white, as the Mail tab's list is: its head and its
     // body each drawing their part of the card's border, so the head keeps
     // its top edge and corners while it stays at the top of the column.
-    <div data-slot='record-whatsapp' className='flex flex-col'>
-      {/* Whose conversation: line tabs over a rule, as the record's own
-          tabs are, each person with their count; one person, their name.
-          It stays at the top of the column while the body scrolls under
+    <div className='flex flex-col'>
+      {/* Whose conversation: a segmented switch, not line tabs, which
+          would repeat the record's own just above; each person with their
+          count; one person, their name. It stays at the top of the column while the body scrolls under
           it. */}
       <div className='sticky top-0 z-10 flex min-h-14 items-center justify-between gap-3 rounded-t-xl border border-border bg-card px-4'>
         {talking.length > 1 ? (
@@ -142,21 +131,9 @@ export function RecordWhatsAppPanel({
             value={person ?? ''}
             onValueChange={(next) => setPicked(String(next))}
           >
-            <TabsList
-              variant='line'
-              // Laid out by this head, not by the line tabs' shared rule
-              // (client/styles.css).
-              data-tabs-layout='own'
-              className='h-14 gap-4 p-0'
-              aria-label={toText(text('whatsapp.tabPeopleLabel'))}
-            >
+            <TabsList aria-label={toText(text('whatsapp.tabPeopleLabel'))}>
               {talking.map((one) => (
-                <TabsTrigger
-                  key={one.id}
-                  value={one.id}
-                  // The active line on the head's rule, not under it.
-                  className='px-0 group-data-horizontal/tabs:after:bottom-[-2px]'
-                >
+                <TabsTrigger key={one.id} value={one.id} className='px-3'>
                   {one.name}
                   <span className='font-normal text-muted-foreground'>
                     {one.messageCount.toLocaleString(language)}

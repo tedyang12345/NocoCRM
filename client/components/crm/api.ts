@@ -1,3 +1,4 @@
+import type { Refusal } from './gate.js';
 import { isEndOfDay } from '../../../server/providers/crm/zone-time.js';
 import {
   authenticationClientToken,
@@ -25,6 +26,7 @@ import type {
   Field,
 } from '../../../server/providers/crm/schema.js';
 export type { CrmRecord, Entity, EntityDefinition, CrmSettings, Field };
+import type { CustomFieldSettings } from '../../../server/providers/crm/custom-fields.js';
 export type Data = Record<string, unknown>;
 export interface User {
   id: string;
@@ -37,6 +39,9 @@ export interface User {
 }
 export interface Metadata {
   definitions: Record<Entity, EntityDefinition>;
+  // The custom fields of companies and contacts, turned-off ones included
+  // (components/crm/custom-fields.tsx).
+  customFields?: CustomFieldSettings;
   probabilities: Record<string, number>;
   // Per object and action: the fields allowed and whether the action
   // reaches every record (`all`) or only a scope such as one's own.
@@ -66,10 +71,6 @@ export interface Metadata {
   // Whether an administrator has left the assistant switched on, whether
   // or not the AI can answer (the Agents page's switch).
   assistantSwitch?: boolean;
-  // The models a conversation with the assistant may answer with, as
-  // `service/model`, the one a new conversation starts on first (an
-  // administrator's choice on its page).
-  assistantModels?: string[];
   // The CRM's work agents' names as written and the references translating
   // them, by work (crm-agents/work-agents.ts): the dialogs doing that work
   // name it.
@@ -86,9 +87,6 @@ export interface Metadata {
       skills?: { id: string; name: string }[];
     }
   >;
-  // The library ids of the CRM's method skills, by name, which the agents'
-  // pages link to.
-  methodSkills?: Record<string, string>;
   // Which of the agents' triggers are on (server/providers/crm/agents.ts).
   agents?: Record<
     string,
@@ -129,7 +127,14 @@ export interface Detail extends Titled {
   blockers?: Partial<Record<Entity, number>>;
   // Records a delete would edit (a contact taken out of their lists).
   unlinks?: Partial<Record<Entity, number>>;
-  permissions: { edit: boolean; delete: boolean; approve: boolean };
+  permissions: {
+    edit: boolean;
+    delete: boolean;
+    approve: boolean;
+    // Why edit or delete is refused (components/crm/gate.ts).
+    editRefusal?: Refusal | null;
+    deleteRefusal?: Refusal | null;
+  };
 }
 export function useCrmApi() {
   const api = useService(apiClientToken);

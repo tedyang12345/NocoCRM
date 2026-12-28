@@ -2,6 +2,53 @@
 
 ## Unreleased
 
+- A task due on a date alone shows and keeps the date picked, in the new task
+  dialog and when edited, whatever the browser's time zone. A browser ahead of
+  the business time zone showed the next day, and one 12 hours or more ahead
+  also saved the day before.
+- An opportunity counts as past its close date from the day after it, in the
+  business time zone. It counted from midnight UTC of the day itself, 8:00 in
+  Shanghai. The daily check takes close and resume dates as days too.
+- A WhatsApp conversation offers Change link, Not a customer and Mark as spam
+  only to people who may edit the lead or contact it is linked to; opening the
+  link dialog by its address says why it can't be changed.
+- On a phone, the header keeps a gap between the logo and its buttons, draws
+  the inbox and More buttons without a border, and the account avatar smaller.
+- Upgrade the application template to 3.0.0-beta.12. The mail pages moved from
+  `/mail` to `/mailboxes`; the former addresses still open them. The ways to sign
+  in are configuration (`auth.authenticators`), so an administrator turns one
+  on or off without a restart; accounts are still created by an administrator,
+  so give a social or single sign-on provider `signUp: existing`. API keys and
+  agents can be given administrative actions such as assigning roles, which are
+  never ticked by default. Back up the database first: two plugin migrations
+  run at the first start. **On MySQL 8 without TLS, an account using
+  `caching_sha2_password` may fail to connect**: turn on verified TLS before
+  upgrading or, on a trusted network only, set the connection's
+  `driverOptions.allowPublicKeyRetrieval: true`.
+- The CRM no longer brings its own list of mailbox servers (Gmail, Yahoo,
+  iCloud, Zoho, Fastmail, Tencent Exmail, Alibaba Mail and QQ Mail by
+  IMAP/SMTP). An administrator adds the services people connect to on System
+  settings › Mail. **Accounts already connected through one of them stop
+  syncing until a service with the same name is added again**: `gmail-imap`,
+  `yahoo-mail`, `icloud-mail`, `zoho-mail`, `fastmail`, `tencent-exmail`,
+  `aliyun-qiye` or `qq-mail`.
+- Deal approvals now run on NocoBase's Approvals plugin. Approvals in the menu
+  opens its approval center, where the approver decides and the applicant
+  follows the request; the request itself, with its deal, files, comments and
+  AI review, opens from there and from the deal, at `/approval-records`. New
+  requests and decisions are notified by the plugin. The flow is
+  opened at the first start and takes over the requests already waiting; an
+  administrator can close it on System settings › Approvals, and no approval
+  can be submitted while it is closed.
+- Upgrade the application template to 3.0.0-beta.11: access to a page and the
+  actions on its records are granted separately (existing roles are converted),
+  and System settings gains Departments and Appearance. The mail pages, the
+  inbox and the assistant's panel are now the plugins' own: AI suggestions wait
+  in the inbox's Pending tab, conversations live at `/chat` and are named by
+  the model answering, and the assistant's models are managed on System
+  settings › AI › Agents (the models offered before are converted once). The
+  floating ask box is gone. Two of the plugins' migrations cannot be reversed:
+  stop the application and back up the database before deploying.
 - Upgrade Demo Mode from 0.2.0-beta.9 to 0.2.0-beta.13: on a demo site, the
   language a visitor chooses now stays in that visitor's own browser instead
   of being saved to the shared demo account, where it changed the language for

@@ -1,3 +1,4 @@
+import { LONG_TEXT_LIMIT, TEXT_LIMIT } from '../../providers/crm/limits.js';
 import { z } from 'zod';
 import { JsonObject, TitlesShape } from './common.js';
 import { OpportunityContact, RecordSchemas } from './records.js';
@@ -99,16 +100,11 @@ export const DecideOpportunityEvaluationInput = z.strictObject({
   companyFields: companyFindings.optional(),
   task: PlannedTask.optional(),
   approvals: z
-    .array(
-      z.object({
-        index: z.number().int().min(0),
-        approverId: z.string().optional(),
-      }),
-    )
+    .array(z.object({ index: z.number().int().min(0) }))
     .optional()
     .meta({
       description:
-        'The proposed approvals to submit, by their place in the result, each to its approver.',
+        'The proposed approvals to submit, by their place in the result.',
     }),
   contacts: z.array(z.number().int().min(0)).optional().meta({
     description: 'The proposed people to keep, by their place in the result.',
@@ -146,8 +142,14 @@ export const DecideReviewInput = z.strictObject({
 // New lead with the AI: the pasted text, and, to adjust, the person's
 // instruction with the leads as the review holds them.
 export const CaptureLeadsInput = z.strictObject({
-  text: z.string().meta({ description: 'The pasted text.' }),
-  instruction: z.string().optional(),
+  text: z
+    .string()
+    .max(LONG_TEXT_LIMIT)
+    .meta({ description: 'The pasted text.' }),
+  instruction: z
+    .string()
+    .max(TEXT_LIMIT * 4)
+    .optional(),
   leads: z
     .array(
       // A lead form's values as they stand, under the review's key; the
@@ -186,8 +188,14 @@ const Person = z.object({
 });
 
 export const CaptureOpportunityInput = z.strictObject({
-  text: z.string().meta({ description: 'The pasted text.' }),
-  instruction: z.string().optional(),
+  text: z
+    .string()
+    .max(LONG_TEXT_LIMIT)
+    .meta({ description: 'The pasted text.' }),
+  instruction: z
+    .string()
+    .max(TEXT_LIMIT * 4)
+    .optional(),
   // The opportunity form's values as they stand, its contact rows
   // included; the capture reads the opportunity's fields from it.
   deal: JsonObject.optional(),
@@ -356,6 +364,20 @@ export const ApprovalActionInput = z.strictObject({
   comment: z.string().optional().meta({
     description: "The decision's comment.",
   }),
+});
+
+export const ApprovalDocumentParams = z.object({
+  documentId: z
+    .string()
+    .regex(/^\d{1,20}$/)
+    .meta({
+      description: "The document's number in the approval center.",
+      example: '1',
+    }),
+});
+
+export const ApprovalDocumentRequest = z.object({
+  approvalId: z.string().meta({ description: "The CRM's approval." }),
 });
 
 export { OpportunityContact };

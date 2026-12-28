@@ -14,7 +14,6 @@ export function bindScan(
   { paths, values }: QualityManifest['bindings'],
 ) {
   const rep = state.identities.representative;
-  const manager = state.identities.manager;
   const subject = { type: 'user', ids: [rep] };
   const agentId = id('agent');
   const scope = { scopeKind: 'agent', scopeId: agentId };
@@ -37,7 +36,6 @@ export function bindScan(
       name: 'Scan discount',
       topic: 'discount',
       opportunityId: state.records.otherRepresentative.opportunities,
-      approverId: manager,
     },
   };
   for (const [entity, input] of Object.entries(inputs)) {
@@ -52,7 +50,6 @@ export function bindScan(
       text: 'Review the proposal',
     };
   for (const area of [
-    'defaultAccess',
     'sharingRules',
     'restrictionRules',
     'permissionSets',
@@ -63,7 +60,7 @@ export function bindScan(
     const key = 'quality-' + area.toLowerCase();
     paths['/api/authorization/' + area] = {
       key,
-      resource: { type: 'composite', id: 'crm.leads' },
+      resource: { type: 'resource', id: 'crm.leads' },
       actions: [
         {
           action: 'view',
@@ -110,7 +107,7 @@ export function bindScan(
     },
     'DELETE /api/authorization/permissionSets/{key}/assignments/{assignmentId}':
       { key: 'quality-empty', assignmentId: id('empty-assignment') },
-    'GET /api/mail/syncRuns/{syncRunId}': { syncRunId: id('sync') },
+    'GET /api/me/mail/syncRuns/{syncRunId}': { syncRunId: id('sync') },
     '/api/systemApiKeys/{identityId}*': {
       identityId: serviceId,
       permissions: { grants: [] },
@@ -136,7 +133,7 @@ export function bindScan(
     '/api/agents/chatAttachments/{attachmentId}*': {
       attachmentId: id('chat-file'),
     },
-    'POST /api/agents/workspaces/{subjectKind}/{subjectId}/reset': {
+    'POST /api/me/agents/workspaces/{subjectKind}/{subjectId}/reset': {
       subjectKind: 'agent',
       subjectId: agentId,
     },
@@ -165,7 +162,7 @@ export function bindScan(
     'PUT /api/aiAgents/{agent}/switches': { agent: 'leads', enabled: false },
     'PATCH /api/comments/{commentId}': { text: 'Revised proposal' },
     'PATCH /api/tasks/{taskId}': { leadId: null },
-    'PATCH /api/approvals/{approvalId}': { approverId: manager },
+    'PATCH /api/approvals/{approvalId}': { topic: 'other' },
     'POST /api/attachments/upload': {
       file: {
         $file: 'quality.txt',
@@ -196,21 +193,12 @@ export function bindScan(
     'POST /api/whatsapp/conversations/{conversationId}/messages': {
       text: 'Quality reply',
     },
-    'PUT /api/approverRule': {
-      roles: ['sales-manager'],
-      users: [],
-      revision: 0,
-      requestId: id('rule'),
-    },
-    'PUT /api/apiKeys/rules': {
+    'PATCH /api/apiKeys/rules': {
       personalDefaultDays: 30,
       personalMaxDays: 90,
       idleDisableDays: 30,
     },
-    'PATCH /api/config': {
-      dryRun: true,
-      changes: [{ op: 'set', path: 'logging.level', value: 'warn' }],
-    },
+    'PATCH /api/config/appearance': { sidebarVariant: 'sidebar' },
     '/api/plans/*': {
       planId: id('plan-edit'),
       position: 1,
@@ -225,7 +213,7 @@ export function bindScan(
       expectedRevision: 1,
       name: 'Revised agent',
     },
-    '/api/agents/runners/{runnerId}*': {
+    '/api/me/agents/runners/{runnerId}*': {
       runnerId: id('runner'),
       name: 'Offline runner',
     },
@@ -240,17 +228,17 @@ export function bindScan(
     'POST /api/agents/skills': {
       content: skillContent.replace('quality-review', 'quality-summary'),
     },
-    '/api/agents/skillAttachments/*': {
+    '/api/me/agents/skillAttachments/*': {
       scopeKind: 'global',
       scopeId: 'default',
       skillIds: [],
     },
-    '/api/agents/variables/*': {
+    '/api/me/agents/variables/*': {
       ...scope,
       variableName: 'QUALITY_SAMPLE',
       value: 'sample',
     },
-    '/api/agents/runAgents': {
+    '/api/me/agents/runAgents': {
       subjectKind: 'conversation',
       subjectId: values.conversationId,
     },
@@ -282,10 +270,11 @@ export function bindScan(
       invitationId: id('invitation-revoke'),
     },
   });
-  Object.assign(paths['/api/mail/*'], {
-    identityId: id('sender'),
-    signatureId: id('signature'),
-    labelId: id('label'),
-    templateId: id('template'),
-  });
+  for (const area of ['/api/mail/*', '/api/me/mail/*'])
+    Object.assign(paths[area], {
+      identityId: id('sender'),
+      signatureId: id('signature'),
+      labelId: id('label'),
+      templateId: id('template'),
+    });
 }

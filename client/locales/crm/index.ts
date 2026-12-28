@@ -40,7 +40,271 @@ const wording = {
   opportunityName: ['{{name}} opportunity', '{{name}}商机'],
   workspace: ['Sales workspace', '销售工作台'],
   dashboard: ['Overview', '工作台'],
+  // The foreign-trade desk (server/providers/trade): the product library, the
+  // quotations offered to a buyer, the orders that follow an accepted one and
+  // the payments received against them. The objects' fields and their choices
+  // are the module's (providers/trade/schema.ts); these are their labels, which
+  // the page reads by field key (`trade.fields.<key>`) and by choice value
+  // (`trade.options.<value>`). A choice this map does not name shows its own
+  // value, as currencies do.
+  trade: {
+    title: ['Foreign trade', '外贸'],
+    objects: {
+      products: ['Products', '产品'],
+      quotations: ['Quotations', '报价单'],
+      orders: ['Orders', '订单'],
+      payments: ['Payments', '收款'],
+    },
+    newRecord: ['New {{object}}', '新建{{object}}'],
+    actions: {
+      view: ['Details', '详情'],
+      more: ['Actions', '操作'],
+      edit: ['Edit', '编辑'],
+      delete: ['Delete', '删除'],
+      save: ['Save', '保存'],
+      cancel: ['Cancel', '取消'],
+      confirmDelete: [
+        'Delete this record? Its line items go with it.',
+        '确定删除这条记录？商品明细会一并删除。',
+      ],
+      search: ['Search records and buyers', '搜索记录与客户'],
+      status: ['Status', '状态'],
+      addLine: ['Add a line item', '添加明细'],
+      removeLine: ['Remove', '移除'],
+      record: ['Record', '记录信息'],
+      lines: ['Line items', '商品明细'],
+      none: ['No records yet.', '暂无记录。'],
+      loading: ['Loading…', '加载中…'],
+      failed: ['The records could not be loaded.', '记录加载失败。'],
+      count: ['{{count}} records', '{{count}} 条记录'],
+    },
+    fields: {
+      name: ['Name', '名称'],
+      sku: ['SKU', 'SKU'],
+      unit: ['Unit', '计量单位'],
+      hsCode: ['HS code', 'HS 编码'],
+      fobPrice: ['FOB price', 'FOB 价'],
+      cifPrice: ['CIF price', 'CIF 价'],
+      priceUnit: ['Price unit', '计价单位'],
+      moq: ['Minimum order quantity', '起订量'],
+      leadTimeDays: ['Lead time (days)', '交货周期（天）'],
+      cartonQty: ['Units per carton', '每箱数量'],
+      cartonCbm: ['CBM per carton', '每箱体积（m³）'],
+      grossWeight: ['Gross weight (kg)', '毛重（kg）'],
+      netWeight: ['Net weight (kg)', '净重（kg）'],
+      packaging: ['Packaging', '包装'],
+      description: ['Description', '产品描述'],
+      quotationNo: ['Quotation no.', '报价单号'],
+      companyId: ['Buyer', '买方客户'],
+      contactId: ['Contact', '联系人'],
+      opportunityId: ['Deal', '商机'],
+      incoterms: ['Incoterms', '贸易术语'],
+      shippingMethod: ['Shipping method', '运输方式'],
+      currency: ['Currency', '币种'],
+      paymentTerms: ['Payment terms', '付款条件'],
+      validUntil: ['Valid until', '有效期至'],
+      sampleStage: ['Sample stage', '样品阶段'],
+      freightAmount: ['Freight', '运费'],
+      discountAmount: ['Discount', '折扣'],
+      subtotalAmount: ['Subtotal', '小计'],
+      totalAmount: ['Total', '合计'],
+      status: ['Status', '状态'],
+      lostReason: ['Reason lost', '丢单原因'],
+      notes: ['Notes', '备注'],
+      orderNo: ['Order no.', '订单号'],
+      quotationId: ['Quotation', '来源报价单'],
+      contractDate: ['Contract date', '签约日期'],
+      depositAmount: ['Deposit', '定金'],
+      receivedAmount: ['Received', '已收金额'],
+      paymentMethod: ['Payment method', '收付方式'],
+      productionStatus: ['Production', '生产状态'],
+      shippingStatus: ['Shipping', '发货状态'],
+      customsStatus: ['Customs', '报关状态'],
+      etd: ['ETD', '预计开船日'],
+      eta: ['ETA', '预计到港日'],
+      orderId: ['Order', '所属订单'],
+      kind: ['Payment kind', '款项类型'],
+      method: ['Method', '收款方式'],
+      amount: ['Amount', '金额'],
+      receivedAt: ['Received on', '到账日期'],
+      category: ['Category', '产品分类'],
+      portOfLoading: ['Port of loading', '起运港'],
+      portOfDischarge: ['Port of discharge', '目的港'],
+      deliveryTime: ['Delivery time', '交货时间'],
+      piNo: ['PI no.', '形式发票号'],
+      vessel: ['Vessel', '船名'],
+      blNo: ['B/L no.', '提单号'],
+      containerNo: ['Container no.', '柜号'],
+      bankReference: ['Bank reference', '银行流水号'],
+      qty: ['Quantity', '数量'],
+      unitPrice: ['Unit price', '单价'],
+      items: ['Line items', '商品明细'],
+      ownerId: ['Owner', '负责人'],
+      attachments: ['Attachments', '附件'],
+    },
+    options: {
+      EXW: ['Ex works', '工厂交货'],
+      FCA: ['Free carrier', '货交承运人'],
+      FAS: ['Free alongside ship', '船边交货'],
+      FOB: ['Free on board', '船上交货'],
+      CFR: ['Cost and freight', '成本加运费'],
+      CIF: ['Cost, insurance and freight', '成本加保险费加运费'],
+      CPT: ['Carriage paid to', '运费付至'],
+      CIP: ['Carriage and insurance paid to', '运费加保险费付至'],
+      DAP: ['Delivered at place', '目的地交货'],
+      DPU: ['Delivered at place unloaded', '卸货地交货'],
+      DDP: ['Delivered duty paid', '完税后交货'],
+      ttAdvance: ['T/T in advance', '电汇预付'],
+      ttDeposit: ['T/T with a deposit', '电汇定金加尾款'],
+      lcSight: ['L/C at sight', '即期信用证'],
+      lcUsance: ['L/C usance', '远期信用证'],
+      dp: ['D/P', '付款交单'],
+      da: ['D/A', '承兑交单'],
+      oa: ['Open account', '赊销'],
+      netTerms: ['Net terms', '账期结算'],
+      sea: ['Sea freight', '海运'],
+      air: ['Air freight', '空运'],
+      express: ['Express', '国际快递'],
+      rail: ['Rail', '铁路运输'],
+      land: ['Land', '陆路运输'],
+      multimodal: ['Multimodal', '多式联运'],
+      northAmerica: ['North America', '北美'],
+      latinAmerica: ['Latin America', '拉美'],
+      eu: ['Europe', '欧洲'],
+      uk: ['United Kingdom', '英国'],
+      cis: ['CIS', '独联体'],
+      middleEast: ['Middle East', '中东'],
+      africa: ['Africa', '非洲'],
+      southAsia: ['South Asia', '南亚'],
+      southeastAsia: ['Southeast Asia', '东南亚'],
+      eastAsia: ['East Asia', '东亚'],
+      oceania: ['Oceania', '大洋洲'],
+      importer: ['Importer', '进口商'],
+      distributor: ['Distributor', '经销商'],
+      wholesaler: ['Wholesaler', '批发商'],
+      retailer: ['Retailer', '零售商'],
+      agent: ['Agent', '代理商'],
+      endUser: ['End user', '终端用户'],
+      oem: ['OEM', '品牌代工'],
+      alibaba: ['Alibaba', '阿里国际站'],
+      madeInChina: ['Made-in-China', '中国制造网'],
+      globalSources: ['Global Sources', '环球资源'],
+      exhibition: ['Exhibition', '展会'],
+      officialSite: ['Website', '官网'],
+      socialMedia: ['Social media', '社交平台'],
+      referral: ['Referral', '客户转介绍'],
+      outbound: ['Outbound', '主动开发'],
+      decisionMaker: ['Decision maker', '决策人'],
+      influencer: ['Influencer', '影响者'],
+      gatekeeper: ['Gatekeeper', '把关人'],
+      user: ['User', '使用者'],
+      finance: ['Finance', '财务'],
+      logistics: ['Logistics', '物流'],
+      none: ['No sample', '未送样'],
+      requested: ['Sample requested', '已索样'],
+      preparing: ['Preparing a sample', '备样中'],
+      sampleSent: ['Sample sent', '样品已寄出'],
+      approved: ['Sample approved', '样品已确认'],
+      sampleRejected: ['Sample rejected', '样品未通过'],
+      pcs: ['pcs', '个'],
+      set: ['set', '套'],
+      pair: ['pair', '对'],
+      box: ['box', '盒'],
+      carton: ['carton', '箱'],
+      bag: ['bag', '袋'],
+      drum: ['drum', '桶'],
+      roll: ['roll', '卷'],
+      kg: ['kg', '千克'],
+      ton: ['ton', '吨'],
+      sqm: ['m²', '平方米'],
+      cbm: ['m³', '立方米'],
+      woodenCase: ['Wooden case', '木箱'],
+      pallet: ['Pallet', '托盘'],
+      container: ['Container', '集装箱'],
+      active: ['Active', '在售'],
+      inactive: ['Inactive', '停售'],
+      draft: ['Draft', '草稿'],
+      sent: ['Sent', '已发送'],
+      negotiating: ['Negotiating', '议价中'],
+      accepted: ['Accepted', '已接受'],
+      expired: ['Expired', '已过期'],
+      rejected: ['Rejected', '已拒绝'],
+      deposit: ['Deposit', '定金'],
+      balance: ['Balance', '尾款'],
+      full: ['Full payment', '全款'],
+      refund: ['Refund', '退款'],
+      tt: ['T/T', '电汇'],
+      lc: ['L/C', '信用证'],
+      wu: ['Western Union', '西联汇款'],
+      paypal: ['PayPal', 'PayPal'],
+      expected: ['Expected', '待到账'],
+      received: ['Received', '已到账'],
+      confirmed: ['Confirmed', '已确认'],
+      failed: ['Failed', '未成功'],
+      notStarted: ['Not started', '未排产'],
+      inProduction: ['In production', '生产中'],
+      finished: ['Finished', '已完工'],
+      inspected: ['Inspected', '已验货'],
+      notShipped: ['Not shipped', '未发货'],
+      booked: ['Booked', '已订舱'],
+      loading: ['Loading', '装柜中'],
+      shipped: ['Shipped', '已发运'],
+      arrived: ['Arrived', '已到港'],
+      notDeclared: ['Not declared', '未报关'],
+      declaring: ['Declaring', '报关中'],
+      cleared: ['Cleared', '已放行'],
+      held: ['Held for inspection', '被查验'],
+      price: ['Price', '价格'],
+      deliveryTime: ['Delivery time', '交期'],
+      quality: ['Quality', '质量'],
+      toCompetitor: ['Lost to a competitor', '被同行拿走'],
+      noReply: ['No reply', '客户失联'],
+      other: ['Other', '其他'],
+    },
+  },
   // The overview's heading, by the time of day in the CRM's time zone.
+  // Why a dimmed button may not be pressed (components/crm/gate.ts): the
+  // role lacks the action, or it reaches only the records the reader is
+  // responsible for, named by their kind.
+  gate: {
+    noPermission: [
+      'Your role does not allow this.',
+      '你的角色没有这项操作的权限。',
+    ],
+    notOwn: {
+      leads: [
+        'You can only do this on leads you own.',
+        '只能操作自己负责的线索。',
+      ],
+      companies: [
+        'You can only do this on companies you own.',
+        '只能操作自己负责的公司。',
+      ],
+      contacts: [
+        'You can only do this on contacts you own.',
+        '只能操作自己负责的联系人。',
+      ],
+      opportunities: [
+        'You can only do this on opportunities you own.',
+        '只能操作自己负责的商机。',
+      ],
+      tasks: [
+        'You can only do this on tasks you own.',
+        '只能操作自己负责的任务。',
+      ],
+      approvals: [
+        'You can only do this on approvals you submitted.',
+        '只能操作自己发起的审批。',
+      ],
+      record: [
+        'You can only do this on records you own.',
+        '只能操作自己负责的记录。',
+      ],
+    },
+  },
+  approvalCenter: {
+    openRequest: ['Open request', '查看申请'],
+  },
   greeting: {
     morning: ['Morning, {{name}}', '早上好，{{name}}'],
     afternoon: ['Afternoon, {{name}}', '下午好，{{name}}'],
@@ -57,118 +321,16 @@ const wording = {
   reportsTitle: ['Reports', '报表'],
   // The four figures that open the reports page.
   keyFigures: ['Key figures', '关键数字'],
-  // The Mailbox page's way to the Mail accounts page (pages/crm-mail).
-  mailManageAccounts: ['Manage mail accounts', '管理邮箱账户'],
-  // The assistant's dock at the bottom of the page (assistant-dock.tsx), the
-  // overview's ask box (assistant-ask-box.tsx), and the questions they
-  // suggest, by page.
+  // The overview's ask box (assistant-ask-box.tsx) and the reports' question
+  // to the assistant.
   dock: {
     placeholder: ['Ask anything…', '问任何问题…'],
     attach: ['Attach files', '上传文件'],
     model: ['Model', '模型'],
-    // On a record's page, by the kind of record.
-    placeholderFor: {
-      leads: ['Ask anything about this lead…', '关于此线索，问任何问题…'],
-      opportunities: [
-        'Ask anything about this opportunity…',
-        '关于此商机，问任何问题…',
-      ],
-      companies: [
-        'Ask anything about this company…',
-        '关于此公司，问任何问题…',
-      ],
-      contacts: [
-        'Ask anything about this contact…',
-        '关于此联系人，问任何问题…',
-      ],
-      tasks: ['Ask anything about this task…', '关于此任务，问任何问题…'],
-      approvals: [
-        'Ask anything about this approval…',
-        '关于此审批，问任何问题…',
-      ],
-    },
-    open: ['Ask AI', '问 AI'],
     suggestions: ['Suggested questions', '推荐问题'],
     q: {
       home: {
         analyze: ['Analyze sales and make a report', '分析销售情况并生成报告'],
-      },
-      leads: {
-        first: [
-          'Which new leads should I contact first?',
-          '哪些新线索应该先联系？',
-        ],
-        quiet: ['Which leads have gone quiet?', '哪些线索很久没有跟进了？'],
-      },
-      opportunities: {
-        closing: [
-          'Which opportunities are expected to close this month?',
-          '本月预计成交哪些商机？',
-        ],
-        risk: ['Which opportunities are at risk?', '哪些商机有风险？'],
-      },
-      companies: {
-        quiet: [
-          "Which companies haven't been contacted lately?",
-          '哪些公司最近没有联系？',
-        ],
-      },
-      contacts: {
-        quiet: [
-          "Who haven't I been in touch with lately?",
-          '最近有哪些联系人没有联系？',
-        ],
-      },
-      tasks: {
-        overdue: ["What's overdue?", '有哪些逾期的任务？'],
-        week: ["What's on my plate this week?", '我这周有哪些任务？'],
-      },
-      approvals: {
-        waiting: ['Which approvals are waiting on me?', '哪些审批在等我处理？'],
-      },
-      lead: {
-        next: [
-          "Is this lead worth pursuing, and what's the next step?",
-          '这条线索值得跟进吗？下一步做什么？',
-        ],
-        summary: ['Summarize this lead', '总结一下这条线索'],
-        email: ['Draft a follow-up email', '起草一封跟进邮件'],
-      },
-      opportunity: {
-        missing: [
-          "What's missing to move this opportunity forward?",
-          '推进这个商机还缺什么？',
-        ],
-        risk: [
-          'What are the risks in this opportunity?',
-          '这个商机有哪些风险？',
-        ],
-        progress: ['Summarize recent progress', '总结最近的进展'],
-      },
-      company: {
-        latest: [
-          "What's the latest with this company?",
-          '这个公司最近有什么进展？',
-        ],
-        contacts: ['Who are the key contacts?', '主要联系人是谁？'],
-        deals: ['Which opportunities are open?', '有哪些进行中的商机？'],
-      },
-      contact: {
-        exchanges: [
-          'Summarize my exchanges with this person',
-          '总结我和这位联系人的往来',
-        ],
-        deals: [
-          'Which opportunities is this person involved in?',
-          '这位联系人参与了哪些商机？',
-        ],
-        email: ['Draft a follow-up email', '起草一封跟进邮件'],
-      },
-      task: {
-        prepare: ['Help me prepare for this task', '帮我为这个任务做准备'],
-      },
-      approval: {
-        decide: ['Should this request be approved?', '这个审批该批准吗？'],
       },
     },
   },
@@ -199,6 +361,10 @@ const wording = {
     ],
     // The AI's answer in the dialog (search-answer.tsx).
     answering: ['The AI is answering…', 'AI 正在回答…'],
+    noAnswer: [
+      'The AI gave no answer. Go back to the results and ask again.',
+      'AI 没有给出回答，请返回搜索结果后重新提问。',
+    ],
     backToResults: ['Back to results', '返回搜索结果'],
     continueAsking: ['Continue asking', '继续追问'],
     askAbout: ['Ask AI: {{text}}', '问 AI：{{text}}'],
@@ -266,10 +432,6 @@ const wording = {
     unknown: [
       'Whether the email was sent could not be confirmed. Check your mailbox before sending again.',
       '无法确认邮件是否已发出，请先到邮箱里确认，再决定是否重发。',
-    ],
-    failed: [
-      'The email could not be sent. Check the delivery result in your mailbox.',
-      '邮件没有发出，请到邮箱查看发送结果。',
     ],
     logFailed: [
       'The email was sent, but what was to follow it could not be done. Refresh and try again.',
@@ -541,16 +703,22 @@ const wording = {
       title: ['Settings', '设置'],
       chatModels: ['Available models', '可用模型'],
       chatModelsHint: [
-        'Conversations may answer with these. With none chosen, every model of the enabled services is offered, those added later too.',
-        '对话可以用这些模型回答。不选时提供所有已启用服务的模型，之后新加的也会自动提供。',
+        'Conversations may answer with these. The choice is among the chat models of the enabled model services.',
+        '对话可以用这些模型回答。可选的是已启用模型服务里的对话模型。',
       ],
-      allModels: ['All enabled models', '全部已启用的模型'],
+      chatModelsRequired: [
+        'Choose at least one model.',
+        '请至少选择一个模型。',
+      ],
       startModel: ['Default model', '默认模型'],
       startModelHint: [
         'A new conversation starts on it; people can switch in the conversation.',
         '新对话默认使用它，对话中可以切换。',
       ],
-      startModelAuto: ['Automatic ({{model}})', '自动（{{model}}）'],
+      startModelAuto: [
+        'Automatic (the first available)',
+        '自动（第一个可用的模型）',
+      ],
       noMatchingModels: ['No matching model', '没有匹配的模型'],
       modelsSummary: [
         '{{count}} models · default {{model}}',
@@ -585,8 +753,8 @@ const wording = {
     ],
     // Who decides on what it finds, on every agent's page.
     decides: [
-      'It only suggests: the owner decides in the inbox whether to accept.',
-      '它只提出建议，由负责人在收件箱里决定是否采纳。',
+      'It only suggests: the owner decides in To decide whether to accept.',
+      '它只提出建议，由负责人在「待决定」里决定是否采纳。',
     ],
     // The task agent's: it decides nothing, its card waits on the task.
     decidesTasks: [
@@ -745,7 +913,7 @@ const wording = {
     acceptance: ['Acceptance rate', '采纳率'],
     statuses: {
       running: ['Working', '运行中'],
-      pending: ['Waiting', '待处理'],
+      pending: ['Waiting', '待决定'],
       accepted: ['Accepted', '已采纳'],
       dismissed: ['Ignored', '已忽略'],
       failed: ['Failed', '失败'],
@@ -782,18 +950,9 @@ const wording = {
     openComposer: ['Edit in the mail composer', '在邮件窗口中编辑'],
     // Beside the recipients: the copy line, drawn once asked for.
     addCc: ['Cc', '抄送'],
-    // "Accept all" with the draft not ready to go.
-    notReady: [
-      'Fill in a recipient, the subject and the message first.',
-      '请先填写收件人、主题和正文。',
-    ],
     noMailbox: [
       'Connect a mailbox to send it from here; for now, copy the draft.',
       '连接邮箱后可直接在这里发送；现在可以先复制草稿。',
-    ],
-    noIdentity: [
-      'This mailbox has no address it may send from.',
-      '这个邮箱没有可用于发送的地址。',
     ],
   },
   // A new approval's quick dialog, laid out as a new task's.
@@ -807,7 +966,6 @@ const wording = {
     searchDeals: ['Search opportunities…', '搜索商机…'],
     saveDraft: ['Save draft', '保存草稿'],
     submit: ['Submit', '提交审批'],
-    approverFirst: ['Choose an approver to submit', '选择审批人后才能提交'],
   },
   // The opportunity page's particulars, grouped as the lead's.
   // The company, contact and approval pages' particulars, likewise.
@@ -846,11 +1004,11 @@ const wording = {
     '没有找到这个省 / 州或国家',
   ],
   loadMore: ['Load more', '加载更多'],
+  loadMoreFailed: ["Couldn't load more.", '无法加载更多。'],
   justNow: ['just now', '刚刚'],
   // The line heading a record's tab, as the Mail tab's does: what the tab
   // lists, by the record's kind.
   tabScope: {
-    followUps: ['Follow-ups of this {{entity}}', '此{{entity}}的跟进'],
     tasks: ['Tasks linked to this {{entity}}', '关联到此{{entity}}的任务'],
     approvals: ['Approvals for this {{entity}}', '此{{entity}}的审批'],
     contacts: ['Contacts at this {{entity}}', '此{{entity}}的联系人'],
@@ -867,7 +1025,11 @@ const wording = {
   // The heading over a record page's particulars when they are one list.
   detailsGroup: ['Details', '详情'],
   requiredField: ['This field is required', '此字段必填'],
+  invalidEmail: ['Enter a valid email address', '请输入有效的邮箱地址'],
+  nonNegative: ['Enter zero or a positive number', '请输入 0 或正数'],
+  invalidNumber: ['Enter a number', '请输入数字'],
   openWebsite: ['Open website in a new tab', '在新窗口打开官网'],
+  openLink: ['Open link in a new tab', '在新窗口打开链接'],
   openLinkedin: ['Open LinkedIn in a new tab', '在新窗口打开 LinkedIn'],
   noTasks: ['No tasks yet', '暂无任务'],
   noTasksOnDay: ['No tasks on this day', '这一天没有任务'],
@@ -937,8 +1099,8 @@ const wording = {
     // One of a deal's approvals, read after the person's name.
     approval: {
       pending: ['submitted', '提交了'],
-      approved: ['approved', '批准了'],
-      rejected: ['rejected', '驳回了'],
+      approved: ['approved', '同意了'],
+      rejected: ['rejected', '拒绝了'],
       withdrawn: ['withdrew', '撤回了'],
       noun: ['approval', '审批'],
     },
@@ -974,20 +1136,23 @@ const wording = {
   },
   aiChip: {
     status: {
-      pending: ['Waiting', '待处理'],
+      pending: ['Waiting', '待决定'],
       accepted: ['Accepted', '已采纳'],
       dismissed: ['Ignored', '已忽略'],
       superseded: ['Replaced', '已替代'],
+      // An approval's review the request left behind: withdrawn, or decided
+      // without it.
+      lapsed: ['No longer applies', '已失效'],
       failed: ['Failed', '失败'],
       done: ['Handled', '已处理'],
     },
   },
   evaluation: {
     title: ['AI follow-up', 'AI 跟进建议'],
-    waiting: ['AI follow-up waiting for you', 'AI 跟进建议待处理'],
+    waiting: ['AI follow-up waiting for you', 'AI 跟进建议待决定'],
     onCard: {
       running: ['AI working', 'AI 跟进中'],
-      pending: ['AI suggestion', 'AI 建议待处理'],
+      pending: ['AI suggestion', 'AI 建议待决定'],
     },
     again: ['Follow up', '跟进'],
     // The chips' rerun, in a word (its full name on hover).
@@ -1154,9 +1319,9 @@ const wording = {
       addContact: ['Add to the opportunity', '加到商机'],
       termStatus: {
         standard: ['Within the standard', '标准内'],
-        approved: ['Approved', '已批准'],
+        approved: ['Approved', '已通过'],
         pending: ['Awaiting approval', '审批中'],
-        rejected: ['Rejected', '已驳回'],
+        rejected: ['Rejected', '已拒绝'],
         needed: ['Needs approval', '需审批'],
       },
       approvalsHint: [
@@ -1299,7 +1464,7 @@ const wording = {
       superseded: ['Replaced', '已被新建议替代'],
       pooled: ['Withdrawn: the lead went to the pool', '线索已放回公海'],
       running: ['AI working', 'AI 跟进中'],
-      pending: ['Waiting', '待处理'],
+      pending: ['Waiting', '待决定'],
       accepted: ['Accepted', '已采纳'],
       dismissed: ['Ignored', '已忽略'],
       failed: ['Not finished', '未完成'],
@@ -1316,7 +1481,21 @@ const wording = {
   // An approval the reader decides.
   // The header's control choosing whose records a list page shows.
   listScope: ['Whose records', '谁的记录'],
-  team: ['Team', '团队'],
+  // The approval list's tabs, by the reader's part in a request.
+  approvalTabs: {
+    all: ['All', '全部'],
+    asked: ['My requests', '我申请的'],
+    waiting: ['To approve', '待我审批'],
+    decided: ['Decided by me', '我已审批'],
+    empty: {
+      asked: [
+        'You have not asked for an approval yet.',
+        '你还没有申请过审批。',
+      ],
+      waiting: ['No request is waiting on you.', '没有待你审批的申请。'],
+      decided: ['You have not decided a request yet.', '你还没有审批过申请。'],
+    },
+  },
   search: ['Search records…', '搜索记录…'],
   // A list page's own filtering, apart from the global search.
   filterList: ['Filter this list', '筛选列表'],
@@ -1541,7 +1720,6 @@ const wording = {
     title: ['AI review', 'AI 审批建议'],
     running: ['The AI is reviewing the request…', 'AI 正在分析这个申请…'],
     failed: ['The AI could not review it', '没能给出审批建议'],
-    superseded: ['decided on the approval itself', '已在审批上直接处理'],
     // Where the latest review stands, and asking for another, on its chip.
     working: ['Reviewing', '分析中'],
     again: ['Rerun the AI review', '重新运行 AI 辅助审批'],
@@ -1549,31 +1727,31 @@ const wording = {
     retired: {
       withdrawn: [
         '{{name}} withdrew the request {{time}}; this review no longer applies',
-        '{{name}} {{time}} 撤回了审批，这条建议已作废',
+        '{{name}} {{time}} 撤回了审批，这条建议已失效',
       ],
       approved: [
         '{{name}} approved it on the request {{time}}; this review no longer applies',
-        '{{name}} {{time}} 在审批上直接批准，这条建议已作废',
+        '{{name}} {{time}} 直接同意了申请，这条建议已失效',
       ],
       rejected: [
         '{{name}} rejected it on the request {{time}}; this review no longer applies',
-        '{{name}} {{time}} 在审批上直接驳回，这条建议已作废',
+        '{{name}} {{time}} 直接拒绝了申请，这条建议已失效',
       ],
     },
     // What the approver did from the card, in the card's heading.
     statuses: {
-      approve: ['Approved', '已批准'],
-      reject: ['Rejected', '已驳回'],
+      approve: ['Approved', '已通过'],
+      reject: ['Rejected', '已拒绝'],
     },
     recommendations: {
-      approve: ['Approve', '建议批准'],
-      conditional: ['Approve on conditions', '建议有条件批准'],
-      reject: ['Reject', '建议驳回'],
+      approve: ['Approve', '建议同意'],
+      conditional: ['Approve on conditions', '建议有条件同意'],
+      reject: ['Reject', '建议拒绝'],
       needMore: ['Ask for more', '建议补充信息'],
     },
     summary: ['Why', '理由'],
     asked: ['Asked vs standard', '申请与标准'],
-    conditions: ['Conditions', '批准条件'],
+    conditions: ['Conditions', '附带条件'],
     reasons: ['Grounds', '依据'],
     together: ['Taken together', '合在一起看'],
     precedents: ['Earlier requests', '以往同类'],
@@ -1584,23 +1762,23 @@ const wording = {
     // On an approval's row in the list, for its approver.
     onRow: {
       running: ['AI reviewing', 'AI 生成建议中'],
-      pending: ['AI suggestion', 'AI 建议待处理'],
+      pending: ['AI suggestion', 'AI 建议待决定'],
     },
     // The card's accept: what the review recommends, with its comment.
     accept: {
-      approve: ['Approve as advised', '按建议批准'],
-      reject: ['Reject as advised', '按建议驳回'],
+      approve: ['Approve as advised', '按建议同意'],
+      reject: ['Reject as advised', '按建议拒绝'],
     },
     // What the accept does, listed on its hover.
     will: {
       title: ['Accepting will:', '采纳将：'],
       approve: [
         'Approve the request with the comment above',
-        '批准此申请，并附上上面的审批意见',
+        '同意此申请，并附上上面的审批意见',
       ],
       reject: [
         'Reject the request with the comment above',
-        '驳回此申请，并附上上面的审批意见',
+        '拒绝此申请，并附上上面的审批意见',
       ],
     },
     // Asking for a review, the first or another, as "Follow up" is for a
@@ -1629,18 +1807,18 @@ const wording = {
   submit: ['Submit for approval', '提交审批'],
   saveAndSubmit: ['Save and submit', '保存并提交'],
   withdraw: ['Withdraw request', '撤回审批'],
-  approve: ['Approve', '通过'],
+  approve: ['Approve', '同意'],
   reject: ['Reject', '拒绝'],
   decisionTitle: {
     submit: ['Submit "{{name}}" for approval?', '提交审批「{{name}}」？'],
     withdraw: ['Withdraw "{{name}}"?', '撤回审批「{{name}}」？'],
-    approve: ['Approve "{{name}}"?', '通过「{{name}}」？'],
+    approve: ['Approve "{{name}}"?', '同意「{{name}}」？'],
     reject: ['Reject "{{name}}"?', '拒绝「{{name}}」？'],
   },
   decisionHint: {
     submit: [
-      'It goes to {{approver}} for a decision. Once submitted it cannot be edited — only withdrawn.',
-      '提交给 {{approver}} 审批。提交后不能再修改，只能撤回。',
+      'It goes to the sales managers for a decision; any one of them decides. Once submitted it cannot be edited — only withdrawn.',
+      '提交给销售经理审批，任意一位处理即可。提交后不能再修改，只能撤回。',
     ],
     withdraw: [
       'The approver will no longer act on it. It returns to "withdrawn", where you can edit it and submit again.',
@@ -1648,7 +1826,7 @@ const wording = {
     ],
     approve: [
       'A comment is optional. The decision is final; the applicant is notified.',
-      '审批意见选填。通过后不可更改，申请人会收到通知。',
+      '审批意见选填。同意后不可更改，申请人会收到通知。',
     ],
     reject: [
       'Say why, so the applicant knows what to change. The decision is final; a new request is needed to try again.',
@@ -1672,10 +1850,27 @@ const wording = {
   leadConversionRate: ['Lead conversion rate', '线索转化率'],
   teamSection: ['Team', '团队'],
   scopeMine: ['Mine', '我的'],
-  scopeTeam: ['Team', '团队'],
   newLeads: ['New leads this month', '本月新增线索'],
   convertedLeads: ['Converted this month', '本月转化'],
   pooledLeads: ['Lead pool', '公海线索'],
+  // Dragging a board's cards, for screen readers (board-drag.ts).
+  boardDrag: {
+    card: ['Card', '卡片'],
+    instructions: [
+      'Press Space to pick up the card. Use the left and right arrow keys to move it to another column, Space to drop it and Escape to cancel.',
+      '按空格键拿起卡片，用左右方向键移到其他列，再按空格键放下，按 Esc 取消。',
+    ],
+    pickedUp: [
+      'Picked up {{name}} from {{column}}',
+      '已从“{{column}}”拿起 {{name}}',
+    ],
+    movedOver: ['{{name}} is over {{column}}', '{{name}} 移到“{{column}}”上方'],
+    dropped: [
+      'Dropped {{name}} into {{column}}',
+      '{{name}} 已放入“{{column}}”',
+    ],
+    cancelled: ['Cancelled moving {{name}}', '已取消移动 {{name}}'],
+  },
   // The lead pool (lead-pool.tsx).
   pool: {
     tab: ['Pool', '公海'],
@@ -1688,7 +1883,7 @@ const wording = {
     releaseTitle: ['Release this lead to the pool?', '把线索放回公海？'],
     releaseDescription: [
       '{{name}} will have no owner, and anyone who sells can claim it. AI suggestions waiting on it are withdrawn.',
-      '{{name}} 将没有负责人，所有销售都可以领取；线索上待处理的 AI 建议会失效。',
+      '{{name}} 将没有负责人，所有销售都可以领取；线索上待决定的 AI 建议会失效。',
     ],
     reason: ['Reason', '原因'],
     reasonPlaceholder: [
@@ -1792,8 +1987,8 @@ const wording = {
     // A suggestion shown in the conversation that was redone or followed
     // up again elsewhere since.
     replaced: [
-      'This suggestion on “{{title}}” has been replaced by a newer one, on the record and in the inbox.',
-      '「{{title}}」的这条建议已被新的建议替换，可在记录和收件箱中查看。',
+      'This suggestion on “{{title}}” has been replaced by a newer one, on the record and in To decide.',
+      '「{{title}}」的这条建议已被新的建议替换，可在记录和「待决定」中查看。',
     ],
   },
   agentWork: {
@@ -1884,8 +2079,6 @@ const wording = {
   agentSearchSource: ['CRM search', 'CRM 搜索'],
   // The CRM's permission model as the Permission Sets page shows it.
   authz: {
-    group: ['CRM', 'CRM'],
-    capabilities: ['CRM capabilities', 'CRM 能力'],
     sales: ['Sales capabilities', '销售能力'],
     // The two sales permission sets (an existing set keeps its stored
     // title; provisioning never rewrites one).
@@ -1907,29 +2100,32 @@ const wording = {
     pages: {
       home: ['Overview', '工作台'],
       record: ['Record pages', '记录详情页'],
-      decisions: ['AI suggestions in the inbox', '收件箱的 AI 建议'],
+      decisions: ['To decide', '待决定'],
       agents: ['Agents', 'Agents'],
       runnerAgents: ['Agents (from runners)', 'Agent（来自运行器）'],
       reports: ['Reports', '报表'],
-      agentChat: ['AI conversations', 'AI 对话'],
       whatsapp: ['WhatsApp', 'WhatsApp'],
     },
   },
-  // The AI's suggestions in the inbox's To do view.
+  // The page of the agents' suggestions and its menu entry (To decide).
   inbox: {
-    suggestions: ['AI suggestions', 'AI 建议'],
-    showHandled: ['Show handled suggestions', '查看已处理的建议'],
-    hideHandled: ['Hide', '收起'],
-    noHandled: ['No handled suggestions yet.', '还没有已处理的建议。'],
+    suggestions: ['To decide', '待决定'],
   },
   decisions: {
-    empty: ['Nothing is waiting on you.', '没有等你处理的事。'],
+    // The To decide page's headings over those waiting and those handled.
+    waiting: ['Not handled', '未处理'],
     handled: ['Handled', '已处理'],
+    // Under the handled ones, once all are read: how far back they go.
+    handledWindow: [
+      'Showing the last {{days}} days; older ones are on their records.',
+      '只显示最近 {{days}} 天的，更早的请在各条记录里查看。',
+    ],
+    description: [
+      'What the agents found in the background, waiting for you to decide.',
+      '后台 Agents 的工作成果，等你决定。',
+    ],
+    empty: ['Nothing is waiting on you.', '没有等你处理的事。'],
   },
-  // The settings' General tab, named so in the permission catalog too
-  // (server/providers/crm/authorization.ts).
-  // The General settings page's title, as its menu entry reads.
-  settings: ['General', '通用'],
   leadCapture: {
     aiTab: ['Organise with AI', 'AI 整理'],
     formTab: ['Fill in a form', '表单录入'],
@@ -2106,18 +2302,17 @@ const wording = {
     ],
     create: ['Create opportunity', '创建商机'],
   },
-  settingsDescription: ['Defaults and reminders.', '配置默认值和提醒。'],
   business: ['Defaults', '默认值'],
-  reminders: ['Reminders', '提醒设置'],
+  timeLimits: ['Time limits', '时限设置'],
   // The business guidance page (crm-guidance.tsx).
   guidance: ['Business guidance', '业务指导'],
   guidanceHint: [
-    'What the AI works from in every conversation and every follow-up, review and preparation: who you are, your editions and prices, when to follow up and when to ask for approval. Markdown.',
-    'AI 在每段对话和每次跟进、审批辅助、任务准备时遵循的业务指导：公司定位、版本和价格、跟进节奏、何时需要审批。支持 Markdown。',
+    'Your company, prices and the rules the agents follow.',
+    'Agent 工作时遵循的公司信息、报价和跟进规则。',
   ],
   guidanceShipped: [
-    "The default guidance: it follows the reminders' days and the AI working language.",
-    '当前是默认指导：跟进天数取自提醒设置，语言跟随 AI 工作语言。',
+    'The default guidance: it follows the days under Time limits and the AI working language.',
+    '当前是默认指导：跟进天数取自时限设置，语言跟随 AI 工作语言。',
   ],
   guidanceCustom: [
     'Your saved guidance is in use. Restore the default to go back to the default guidance.',
@@ -2132,30 +2327,6 @@ const wording = {
     'What is written here is replaced by the default template and saved at once. This cannot be undone.',
     '这里写的内容会被默认模板替换并立即保存，无法撤销。',
   ],
-  // The settings' switches for the in-app messages the CRM sends.
-  notifications: {
-    heading: ['In-app notifications', '站内通知'],
-    notifyApprovals: ['Approval notifications', '审批通知'],
-    notifyApprovalsHint: [
-      'To the approver when a request is submitted or withdrawn, and to the applicant when it is approved or rejected.',
-      '申请提交或撤回时通知审批人，通过或驳回时通知申请人。',
-    ],
-    notifyRecordChanges: ['Record change notifications', '记录变更通知'],
-    notifyRecordChangesHint: [
-      "To the new owner when a record changes hands, to a task's participants when they are invited or removed or the task is rescheduled or cancelled, and to the people selling to a company when the AI finds news about it.",
-      '记录更换负责人时通知新负责人；任务参与人被邀请、移除，或任务改期、取消时通知参与人；AI 发现客户新动态时通知公司和商机的负责人。',
-    ],
-    notifyComments: ['Comment notifications', '评论通知'],
-    notifyCommentsHint: [
-      'To a colleague a comment @-mentions, and to everyone who has written in a thread when someone replies to it.',
-      '评论里 @ 到的同事会收到通知；有人回复时，通知参与过该讨论的人。',
-    ],
-    notifyTaskReminders: ['Task reminders', '任务提醒'],
-    notifyTaskRemindersHint: [
-      'To the owner and participants before a task with a time starts; a task with a date alone is not reminded of.',
-      '有具体时刻的任务开始前提醒负责人和参与人；只填日期的任务不提醒。',
-    ],
-  },
   settingsSaved: ['Settings saved', '设置已保存'],
   searchRecords: ['Type to search', '输入关键字搜索'],
   noMatches: ['No matching records', '没有匹配的记录'],
@@ -2190,7 +2361,11 @@ const wording = {
     '任务将标记为已取消，参与的同事会收到通知。之后仍可重新打开。',
   ],
   completeTaskOf: ['Complete: {{name}}', '完成：{{name}}'],
-  newApproval: ['Request approval', '申请审批'],
+  newApproval: ['New approval', '新建审批'],
+  newApprovalOwnerOnly: [
+    'Only the owner of this opportunity can create an approval for it.',
+    '只有这个商机的负责人可以新建审批。',
+  ],
   linkExisting: ['Link existing', '关联已有'],
   opportunitySuffix: [' opportunity', '商机'],
   conversionImpact: [
@@ -2228,8 +2403,8 @@ const wording = {
       '没有负责人，谁都可以领取',
     ],
     staleLeadsRecall: [
-      'No contact for {{days}}+ days, nothing planned; back to the pool daily',
-      '{{days}} 天没联系，也没安排下一步，每天收回公海',
+      'No contact for {{days}}+ days; back to the pool',
+      '{{days}} 天没联系、没安排，每天收回公海',
     ],
     staleCompanies: ['No contact for {{days}}+ days', '{{days}} 天没联系'],
     staleOpportunities: [
@@ -2283,6 +2458,15 @@ const wording = {
   addToOpportunity: ['Add', '加入'],
   yourDecision: ['Waiting for me', '待我审批'],
   youApprove: ['You are the approver', '你是审批人'],
+  // Several are asked, and any one of them decides.
+  approversAnyOne: [
+    '{{names}} (any one can decide)',
+    '{{names}}（任一人审批即可）',
+  ],
+  approversShort: [
+    '{{name}}, {{total}} in all (any one)',
+    '{{name}} 等 {{total}} 人（任一）',
+  ],
   joinOpportunityTitle: [
     'Add {{name}} to this opportunity',
     '将 {{name}} 加入本商机',
@@ -2334,8 +2518,16 @@ const wording = {
   editValue: ['Edit this value', '编辑此项'],
   copiedValue: ['Copied', '已复制'],
   refresh: ['Refresh', '刷新'],
-  moreFields: ['More: {{fields}}', '更多：{{fields}}'],
-  fewerFields: ['Fewer fields', '收起'],
+  moreGroups: {
+    company: {
+      more: ['More company details', '更多公司信息'],
+      fewer: ['Hide company details', '收起公司信息'],
+    },
+    contact: {
+      more: ['More contact details', '更多联系人信息'],
+      fewer: ['Hide contact details', '收起联系人信息'],
+    },
+  },
   showLess: ['Show less', '收起'],
   prompts: {
     analyzeSales: [
@@ -2366,16 +2558,6 @@ const wording = {
   // The assistant's panel on the Agents plugin
   // (client/components/crm/agent-chat/).
   agentPanel: {
-    title: ['AI', 'AI'],
-    history: ['Conversations', '对话列表'],
-    newConversation: ['New conversation', '新建对话'],
-    openFullPage: ['Open full page', '在整页中打开'],
-    close: ['Close', '关闭'],
-    attachHint: [
-      'Attach files: the AI sees images, and only the names of other files',
-      '添加附件：AI 能看到图片，其他文件只能看到文件名',
-    ],
-    model: ['Model', '模型'],
     removePin: ['Remove {{label}}', '移除{{label}}'],
     notSetUp: [
       'The assistant is not available. Ask an administrator to set up a model service in System settings → AI → Model services.',
@@ -2401,59 +2583,14 @@ const wording = {
   },
   // The conversations with the Agents plugin's agents.
   agentChat: {
-    // The conversations page while the assistant is switched off.
-    switchedOff: [
-      'An administrator has switched {{name}} off.',
-      '管理员已关闭{{name}}。',
-    ],
-    new: ['New conversation', '新建对话'],
-    // Back into the side panel, on the conversation open: the panel's
-    // Open full page undone.
-    collapse: ['Collapse', '收起'],
-    collapseHint: [
-      'Back to the page you came from, the conversation in the side panel',
-      '回到之前的页面，在右侧面板里继续这段对话',
-    ],
-    actions: ['Conversation actions', '对话操作'],
-    // A conversation's last message in its list row, when it is the person's.
-    lastYours: ['You: ', '你：'],
-    lastFrom: ['{{name}}: ', '{{name}}：'],
     copy: ['Copy', '复制'],
     copied: ['Copied', '已复制'],
-    list: ['Conversations', '对话'],
-    // What a conversation started from, under its header.
-    startedFrom: ['Started from', '对话起点'],
-    aiCard: ['AI suggestion', 'AI 建议'],
-    archivedList: ['Archived conversations', '已归档的对话'],
-    empty: ['No conversations yet', '还没有对话'],
-    emptyDescription: [
-      'Ask an agent about your records; the changes it proposes are made once you confirm them.',
-      '问 Agent 关于你的记录的问题，它提出的改动由你确认后执行。',
-    ],
-    nothingOpen: [
-      'Pick a conversation or start a new one',
-      '选择一个对话，或新建一个',
-    ],
-    noAgent: ['No agent yet', '还没有 Agent'],
-    noAgentDescription: [
-      'Set up a model service in System settings → AI → Model services.',
-      '在 系统设置 → AI → 模型服务 里配置模型服务。',
-    ],
     manageAgents: ['Set up models', '配置模型'],
-    send: ['Send', '发送'],
-    sending: ['Sending…', '发送中…'],
-    notSent: ['Not sent', '未发送'],
-    sendAgain: ['Send again', '重新发送'],
-    archive: ['Archive', '归档'],
-    restore: ['Restore', '恢复'],
-    showArchived: ['Show archived', '显示已归档'],
-    hideArchived: ['Hide archived', '隐藏已归档'],
-    noArchived: ['No archived conversations', '没有已归档的对话'],
-    archivedNote: ['This conversation is archived.', '这个对话已归档。'],
     unread: ['Unread', '未读'],
-    jumpToLatest: ['Jump to latest', '回到最新'],
     untitled: ['Untitled conversation', '未命名对话'],
-    you: ['You', '你'],
+    // Before a conversation's newest message, on the overview.
+    lastYours: ['You: ', '你：'],
+    lastFrom: ['{{name}}: ', '{{name}}：'],
     working: ['{{agent}}: {{step}}', '{{agent}}：{{step}}'],
     // What the run is doing, in plain words rather than the CRM command it
     // runs (agent-chat/step-text.ts); {{object}} is the kind of record.
@@ -2480,16 +2617,6 @@ const wording = {
         '正在整理建议的改动，等你确认…',
       ],
     },
-    notFound: ['This conversation does not exist.', '这个对话不存在。'],
-    backToList: ['Back to the conversations', '返回对话列表'],
-    retry: ['Retry', '重试'],
-    // Why an agent cannot answer now (the plugin's offline reasons).
-    // How an answer that did not finish reads.
-    outcome: {
-      failed: ['The answer did not finish.', '回答没有完成。'],
-      cancelled: ['The answer was stopped.', '已停止回答。'],
-      interrupted: ['The answer was interrupted.', '回答被中断。'],
-    },
     offline: {
       agentMissing: ['This agent no longer exists', '这个 Agent 已不存在'],
       agentArchived: ['This agent is archived', '这个 Agent 已归档'],
@@ -2505,6 +2632,8 @@ const wording = {
   // The plans an agent proposes, decided by the person they were proposed to.
   plans: {
     agent: ['Agent', 'Agent'],
+    // The assistant's own, in its conversation.
+    ownMeta: ['Suggested changes · {{time}}', '建议的改动 · {{time}}'],
     meta: [
       'Changes suggested by {{agent}} · {{time}}',
       '{{agent}} 建议的改动 · {{time}}',
@@ -2534,8 +2663,8 @@ const wording = {
       approval: {
         submit: ['Submit approval', '提交审批'],
         withdraw: ['Withdraw approval', '撤回审批'],
-        approve: ['Approve', '批准'],
-        reject: ['Reject', '驳回'],
+        approve: ['Approve', '同意'],
+        reject: ['Reject', '拒绝'],
       },
       suggestion: {
         accept: [
@@ -2611,7 +2740,6 @@ const wording = {
   },
   // Singular, for "New lead" / "Delete contact"; Chinese has no plural.
   entity: {
-    followUps: ['follow-up', '跟进'],
     leads: ['lead', '线索'],
     companies: ['company', '公司'],
     contacts: ['contact', '联系人'],
@@ -2743,6 +2871,10 @@ const wording = {
       "You can't change that record, or it no longer exists",
       '无法修改该记录，或它已不存在',
     ],
+    linkNotAllowed: [
+      "You can't change this link because you don't have permission to edit the linked record.",
+      '你没有编辑所关联记录的权限，因此无法更改关联。',
+    ],
     updateFailed: ["Couldn't update the conversation", '无法更新这个对话'],
     gone: ['This conversation no longer exists', '这个对话已不存在'],
     loadFailed: [
@@ -2859,6 +2991,8 @@ const wording = {
       "Connect the company's WhatsApp numbers through Meta's Cloud API.",
       '通过 Meta Cloud API 连接公司的 WhatsApp 号码。',
     ],
+    setup: ['Setup', '接入配置'],
+    actions: ['Number actions', '号码操作'],
     app: ['Meta app', 'Meta 应用'],
     appBody: [
       'The app every number is connected through; its secret checks each delivery and stays on the server.',
@@ -3017,17 +3151,15 @@ const wording = {
     },
   },
   navigation: {
+    // Its tabs are Defaults (`business`) and Time limits (`timeLimits`).
+    businessSettings: ['Business settings', '业务设置'],
+    // The administrator's own fields (pages/settings/custom-fields.tsx).
+    customFields: ['Custom fields', '自定义字段'],
     reports: ['Reports', '报表'],
-    inbox: ['Inbox', '收件箱'],
-    // The agents' conversations page (pages/crm-agent-chat/), its heading
-    // and its breadcrumb.
-    conversations: ['All conversations', '全部对话'],
     records: ['Records', '记录'],
     // Where the user's connected services sit: mail now, other channels
     // (WhatsApp, LinkedIn) later.
     communication: ['Communication', '沟通'],
-    // As the Mail plugin titles its page.
-    mailbox: ['Mail', '邮件'],
     whatsapp: ['WhatsApp', 'WhatsApp'],
     // The menu's Settings entry and its home page
     // (client/pages/settings/shell-routes.ts).
@@ -3044,10 +3176,6 @@ const wording = {
     demoData: ['Demo data', '演示数据'],
     agentWork: ['Agents', 'Agents'],
     guidance: ['Business guidance', '业务指导'],
-    // The CRM's general settings (pages/crm-settings.tsx).
-    general: ['General', '通用'],
-    // How an approval moves (pages/settings/approval-flow/).
-    approvalFlow: ['Approval process', '审批流程'],
     agentList: ['Agents', 'Agent'],
     models: ['Models', '模型'],
     skills: ['Skills', '技能'],
@@ -3056,13 +3184,21 @@ const wording = {
   // What each card of the settings home is for, under its title
   // (client/pages/settings/routes.ts).
   settingsCards: {
-    general: [
-      'The time zone, currency and AI language the CRM works in, and the reminders it sends.',
-      'CRM 使用的时区、币种和 AI 语言，以及它发送的提醒。',
+    businessSettings: [
+      "The CRM's defaults and time limits.",
+      'CRM 的默认值和时限。',
     ],
-    approvalFlow: [
-      'Who may approve, and the states an approval goes through.',
-      '谁可以审批，以及审批要经过的状态。',
+    customFields: [
+      'Your own fields on companies and contacts.',
+      '公司和联系人上你自己加的字段。',
+    ],
+    defaults: [
+      'The time zone, currency and AI language the CRM works in.',
+      'CRM 使用的时区、币种和 AI 语言。',
+    ],
+    timeLimits: [
+      'How early to remind, how long without contact counts as stalled, and when to review again.',
+      '提前多久提醒，多久没联系算停滞，隔多久复查。',
     ],
     // The dedicated demo deployment's page (Demo Mode).
     demoEnvironment: [
@@ -3087,64 +3223,94 @@ const wording = {
     ],
   },
   admin: adminWording,
-  // System settings → Approval process (pages/settings/approval-flow/): the
-  // approvals' lifecycle, read only, and who may approve.
-  approvalFlow: {
-    title: ['Approval process', '审批流程'],
-    description: [
-      'Who may approve, and the states an approval goes through, from a draft to a decision. The states are set in the product; who may approve is yours to set.',
-      '谁可以审批，以及一个审批从草稿到决定要经过的状态。状态由产品内置，谁可以审批由你设置。',
+  // Settings → Custom fields (pages/settings/custom-fields.tsx) and a
+  // record's card of them (components/crm/custom-fields.tsx).
+  customFields: {
+    add: ['Add field', '添加字段'],
+    edit: ['Edit field', '编辑字段'],
+    label: ['Field name', '字段名称'],
+    type: ['Field type', '字段类型'],
+    options: ['Choices', '选项'],
+    optionsHint: ['One per line.', '每行一个。'],
+    required: ['Required', '必填'],
+    requiredHint: [
+      "The forms ask for it, and an edit cannot clear it. Records the CRM creates itself, such as a converted lead's company, may leave it empty.",
+      '表单要求填写，编辑时不能清空。CRM 自动创建的记录（比如线索转化出的公司）可以留空。',
     ],
-    approvers: {
-      title: ['Who may approve', '谁可以审批'],
-      // The diagram's button for the rule, on its submit step.
-      configure: ['Approvers', '审批人'],
-      hint: [
-        'An applicant chooses the approver from these roles and people; any one of them is enough. A change applies to approvals created after it; existing ones, drafts included, keep the rule they were created under.',
-        '申请人从这些角色和人员中选择审批人，满足其中一项即可。修改只影响之后新建的审批，已有的审批（包括草稿）仍按创建时的规则。',
-      ],
-      roles: ['Roles', '角色'],
-      people: ['People', '人员'],
-      now: [
-        'Approvers now: {{names}}. Each must be active and hold the Decide approvals permission.',
-        '当前可选审批人：{{names}}。审批人须为启用状态，并拥有审批权限。',
-      ],
-      nobody: [
-        'Nobody is an approver now: no one named is active and holds the Decide approvals permission.',
-        '当前没有可选审批人：所选的人中没有启用且拥有审批权限的。',
-      ],
-      changed: [
-        'Version {{revision}}, set by {{name}} at {{time}}.',
-        '第 {{revision}} 版，由{{name}}于 {{time}} 设置。',
-      ],
-      default: ['The default: sales managers.', '默认设置：销售经理。'],
-    },
-    diagram: ['Approval process diagram', '审批流程图'],
-    end: ['End', '结束'],
-    steps: ['Steps', '每一步'],
-    and: [' and ', '和'],
-    who: {
-      submit: [
-        'The applicant, once an approver is chosen from who may approve. A withdrawn request can be changed and submitted again.',
-        '申请人，从可审批的人中选好审批人后才能提交。撤回的申请可以修改后再次提交。',
-      ],
-      withdraw: [
-        'The applicant, while the request awaits a decision.',
-        '申请人，在审批人做决定之前。',
-      ],
-      approve: [
-        'The chosen approver, who is never the applicant.',
-        '指定的审批人，不能是申请人本人。',
-      ],
-      reject: [
-        'The chosen approver, who is never the applicant.',
-        '指定的审批人，不能是申请人本人。',
-      ],
-    },
-    final: [
-      '{{states}} end a request: to ask again, raise a new approval.',
-      '{{states}}之后申请就结束了，要再申请需新建一条审批。',
+    status: ['Status', '状态'],
+    on: ['On', '启用'],
+    off: ['Off', '停用'],
+    turnOn: ['Turn on', '启用'],
+    turnOff: ['Turn off', '停用'],
+    moveUp: ['Move up', '上移'],
+    moveDown: ['Move down', '下移'],
+    actions: ['Field actions', '字段操作'],
+    empty: ['No custom fields yet.', '还没有自定义字段。'],
+    typeLocked: [
+      "A field's type cannot change once it is added.",
+      '字段添加后不能再改类型。',
     ],
+    offHint: [
+      'A field turned off is hidden everywhere; its values are kept, and turning it on again brings them back.',
+      '停用的字段在各处都不再显示，已有的值会保留，重新启用后恢复。',
+    ],
+    drag: ['Drag to reorder', '拖动排序'],
+    delete: ['Delete', '删除'],
+    deleteTitle: ['Delete “{{name}}”?', '删除「{{name}}」？'],
+    deleteHint: [
+      '{{count}} records hold a value of this field. Deleting it clears those values too, and cannot be undone. The history keeps naming the field.',
+      '有 {{count}} 条记录填了这个字段的值，删除后这些值会一起清除，无法恢复。修改记录里仍会显示这个字段名。',
+    ],
+    deleteHintEmpty: [
+      'No record holds a value of this field. Deleting it cannot be undone; the history keeps naming the field.',
+      '还没有记录填写这个字段的值。删除后无法恢复，修改记录里仍会显示这个字段名。',
+    ],
+    types: {
+      text: ['Text', '单行文本'],
+      textarea: ['Long text', '多行文本'],
+      number: ['Number', '数字'],
+      date: ['Date', '日期'],
+      select: ['Single choice', '单选'],
+      multi: ['Multiple choice', '多选'],
+      url: ['Link', '链接'],
+    },
+    // The server's reasons for refusing a list (custom-fields.ts).
+    errors: {
+      builtInLabel: [
+        'One of the built-in fields already has this name. Choose another.',
+        '与系统内置字段同名，请换一个名称。',
+      ],
+      field: ['The field could not be saved.', '字段无法保存。'],
+      key: [
+        'The field could not be saved. Reload the page and try again.',
+        '字段无法保存，请刷新页面后重试。',
+      ],
+      label: [
+        'Enter a name of at most 255 characters.',
+        '请填写名称，最多 255 个字符。',
+      ],
+      type: ['Choose a type.', '请选择类型。'],
+      options: [
+        'Enter 1 to 100 choices, each at most 255 characters.',
+        '请填写 1 到 100 个选项，每个最多 255 个字符。',
+      ],
+      duplicateLabel: [
+        'Another field already has this name.',
+        '已有同名字段。',
+      ],
+      typeChanged: [
+        "A field's type cannot change once it is added.",
+        '字段添加后不能再改类型。',
+      ],
+      removed: [
+        'A field cannot be removed; turn it off instead.',
+        '字段不能删除，可以停用。',
+      ],
+      tooMany: [
+        'An object takes at most 30 custom fields.',
+        '每类记录最多 30 个自定义字段。',
+      ],
+    },
   },
   // A company's Signals tab and its timeline lines (company-signals.tsx).
   signals: {
@@ -3209,7 +3375,6 @@ const wording = {
     ],
   },
   entities: {
-    followUps: ['Follow-ups', '跟进记录'],
     leads: ['Leads', '线索'],
     companies: ['Companies', '公司'],
     contacts: ['Contacts', '联系人'],
@@ -3219,20 +3384,6 @@ const wording = {
   },
 
   fields: {
-    customerLevel: ['Customer level', '客户等级'],
-    mainCategory: ['Main procurement category', '主营采购品类'],
-    lastContactAt: ['Last contact', '最近联系时间'],
-    nextFollowUpAt: ['Next follow-up', '下次跟进时间'],
-    followUpCycle: ['Follow-up cadence (days)', '跟进节奏（天）'],
-    requirementNotes: ['Requirement notes', '需求备注'],
-    wechat: ['WeChat / social', '微信 / 社交账号'],
-    tradeTerm: ['Trade term', '贸易术语'],
-    paymentMethod: ['Payment method', '付款方式'],
-    followUpAt: ['Follow-up date', '跟进日期'],
-    method: ['Method', '跟进方式'],
-    content: ['Follow-up content', '跟进内容'],
-    feedback: ['Customer feedback & next plan', '客户反馈与下一步计划'],
-    nextPlan: ['Next plan', '下一步计划'],
     id: ['Record ID', '记录 ID'],
     name: ['Name', '名称'],
     leadName: ['Name', '姓名'],
@@ -3324,11 +3475,6 @@ const wording = {
     timeZone: ['Business timezone', '业务时区'],
     aiLanguage: ['AI working language', 'AI 工作语言'],
     businessGuidance: ['Business guidance', '业务指导'],
-    assistantDock: ['Ask box at the bottom of pages', '页面底部的 AI 对话框'],
-    assistantDockHint: [
-      'For everyone. Off, the AI is asked from the ✨ button at the top right.',
-      '对所有人生效。关闭后，从右上角的 ✨ 按钮使用 AI。',
-    ],
     decision: ['Decision', '处理'],
     comment: ['Comment', '意见'],
     taskReminderMinutes: [
@@ -3355,39 +3501,6 @@ const wording = {
     companyType: ['Company type', '公司类型'],
   },
   options: {
-    websiteInquiry: ['Website inquiry', '独立站询盘'],
-    alibaba: ['Alibaba.com', '阿里国际站'],
-    linkedin: ['LinkedIn', '领英'],
-    coldEmail: ['Cold email', '开发信'],
-    socialMedia: ['Social media', '社媒营销'],
-    customsData: ['Customs data', '海关数据'],
-    a: ['A', 'A'],
-    b: ['B', 'B'],
-    c: ['C', 'C'],
-    FOB: ['FOB', 'FOB'],
-    CIF: ['CIF', 'CIF'],
-    EXW: ['EXW', 'EXW'],
-    DDP: ['DDP', 'DDP'],
-    tt: ['T/T', '电汇 T/T'],
-    lc: ['L/C', '信用证 L/C'],
-    dp: ['D/P', '付款交单 D/P'],
-    da: ['D/A', '承兑交单 D/A'],
-    oa: ['O/A', '赊销 O/A'],
-    paypal: ['PayPal', 'PayPal'],
-    westernUnion: ['Western Union', '西联汇款'],
-    videoMeeting: ['Video meeting', '视频会议'],
-    customerVisit: ['Customer visit', '客户来访'],
-    sampleShipment: ['Sample shipment', '样品寄送'],
-    wechat: ['WeChat', '微信'],
-    '3': ['Every 3 days', '每 3 天'],
-    '7': ['Every 7 days', '每 7 天'],
-    '14': ['Every 14 days', '每 14 天'],
-    '30': ['Every 30 days', '每 30 天'],
-    lead: ['Lead', '线索'],
-    inquiry: ['Inquiry', '询盘'],
-    quotation: ['Quotation', '报价'],
-    sampling: ['Sampling', '打样'],
-    repurchase: ['Repeat order', '复购返单'],
     manufacturing: ['Manufacturing', '制造业'],
     technology: ['Technology / software', '科技 / 软件'],
     telecommunications: ['Telecommunications', '通信'],
@@ -3460,8 +3573,8 @@ const wording = {
     proposal: ['Proposal', '方案报价'],
     negotiation: ['Negotiation', '商务谈判'],
     contract: ['Contract', '合同签署'],
-    won: ['Won', '成交'],
-    lost: ['Lost', '战败流失'],
+    won: ['Won', '赢单'],
+    lost: ['Lost', '输单'],
     paused: ['Paused', '暂停'],
     newBusiness: ['New business', '新业务'],
     expansion: ['Expansion', '增购'],
@@ -3506,6 +3619,10 @@ const wording = {
     merged: ['Leads merged', '线索合并'],
   },
   errors: {
+    invalidCustomFields: [
+      'The custom fields could not be saved.',
+      '自定义字段无法保存。',
+    ],
     demoReadOnly: [
       'Demo mode is enabled. Data cannot be modified.',
       '当前处于 demo 模式，数据不可修改',
@@ -3592,6 +3709,10 @@ const wording = {
       'Converted leads are read-only.',
       '已转化线索为只读状态。',
     ],
+    approvalsClosed: [
+      'Approvals are not open yet. Ask an administrator to enable the flow in System settings › Approvals.',
+      '审批流程还没启用，请联系管理员在“系统设置 › 审批”中启用。',
+    ],
     approvalLocked: [
       'This approval cannot be changed in its current state.',
       '当前审批状态不允许此操作。',
@@ -3617,16 +3738,16 @@ const wording = {
       '结束时间不能早于任务时间。',
     ],
     selfApproval: [
-      'Someone else can approve, so you cannot choose yourself as the approver.',
-      '有其他人可以审批时，不能选自己为审批人。',
+      'Someone else has been asked, so you cannot decide your own request.',
+      '有其他审批人时，不能审批自己的申请。',
     ],
     approvalOpportunity: [
       'An approval can only be raised for an opportunity you may edit.',
       '只能为自己负责的商机发起审批。',
     ],
-    invalidApprover: [
-      'Choose an approver from who may approve, set under System settings → Approval process.',
-      '请从可审批的人中选择审批人（在系统设置 → 审批流程中配置）。',
+    noApprover: [
+      'No one holds the Sales manager role to approve this. Ask an administrator to assign it under System settings → Users.',
+      '目前没有销售经理，无法提交审批。请联系管理员在「系统设置 → 用户」中为成员分配销售经理角色。',
     ],
     signalsUnavailable: [
       'Checking a company on the web needs a model service, set up in System settings → AI → Model services.',
@@ -3635,10 +3756,6 @@ const wording = {
     signalsFailed: [
       'The web search failed. Try again later.',
       '联网搜索失败，请稍后再试。',
-    ],
-    noApprovers: [
-      'Nobody named here is active and holds the Decide approvals permission, so no request could be submitted.',
-      '所选的人中没有启用且拥有审批权限的，这样任何申请都无法提交。',
     ],
     conflict: [
       'This record changed. Refresh and try again.',
@@ -3723,15 +3840,30 @@ const wording = {
       'The demo accounts could not be created.',
       '无法创建演示账号。',
     ],
-  },
-  followUpReminders: ['Follow-up reminders', '跟进提醒'],
-  todayFollowUps: ['Due today', '今日待跟进'],
-  overdueFollowUps: ['Overdue', '逾期未跟进'],
-  noFollowUpsToday: ['Nothing due today.', '今日没有待跟进的客户。'],
-  noOverdueFollowUps: ['Nothing overdue.', '没有逾期未跟进的客户。'],
-  writeFollowUp: ['Log follow-up', '写跟进'],
-  followUpGroups: {
-    detail: ['Follow-up details', '跟进详情'],
+    // An email step's send (email-step.tsx): the draft not ready to go,
+    // a mailbox with no address it may send from, the provider refusing it.
+    emailNotReady: [
+      'Fill in a recipient, the subject and the message first.',
+      '请先填写收件人、主题和正文。',
+    ],
+    noSendIdentity: [
+      'This mailbox has no address it may send from.',
+      '这个邮箱没有可用于发送的地址。',
+    ],
+    mailNotSent: [
+      'The email could not be sent. Check the delivery result in your mailbox.',
+      '邮件没有发出，请到邮箱查看发送结果。',
+    ],
+    // A CSV file the import cannot take (import-export.tsx).
+    importTooLarge: ['The file exceeds 5 MB.', '文件超过 5 MB。'],
+    importColumns: [
+      'Each column header must be a field key, used once. Download the template to see them.',
+      '表头须为字段键且不能重复，可下载模板查看。',
+    ],
+    invalidCsv: [
+      "The file can't be read: each row needs as many cells as the header, and array fields need valid JSON.",
+      '文件无法读取：每行的单元格数须与表头一致，数组字段须为有效的 JSON。',
+    ],
   },
 } as const;
 type Translated<T> = T extends readonly [string, string]

@@ -335,6 +335,64 @@ describe('CRM API security and domain rules', () => {
 // around a fixed day: what was won, what is likely to close, why deals
 // were lost, how long they stay in each stage, and the team's work.
 describe('overview reports', () => {
+  it('groups activity at local Mondays across daylight saving and uses mail occurrence time', async () => {
+    const actorId = 'weekly-seller';
+    const rows = [
+      ['comment', '2026-03-02T04:59:59.999Z'],
+      ['comment', '2026-03-02T05:00:00.000Z'],
+      ['mail', '2026-03-09T03:59:59.999Z'],
+      ['mail', '2026-03-09T04:00:00.000Z'],
+      ['mail', '2026-03-16T04:00:00.000Z'],
+      ['comment', '2026-03-23T04:00:00.000Z'],
+    ].map(([action, at], i) => ({
+      id: 'weekly-' + i,
+      entity: 'leads',
+      recordId: 'weekly',
+      actorId,
+      action,
+      createdAt: action === 'mail' ? '2026-03-24T12:00:00.000Z' : at,
+      occurredAt: action === 'mail' ? at : null,
+    }));
+    await database.query().insertInto('crmHistory').values(rows).execute();
+    const read = async (timeZone: string) =>
+      (
+        await reports(service, actor('manager'), {
+          team: true,
+          timeZone,
+          deals: [],
+          tasks: [],
+          now: new Date('2026-03-25T12:00:00Z'),
+          sellers: [{ id: actorId }, { id: 'inactive' }],
+        })
+      ).activity;
+    expect(await read('America/New_York')).toMatchObject({
+      weeks: ['2026-03-02', '2026-03-09', '2026-03-16', '2026-03-23'],
+      rows: [
+        {
+          weeks: [
+            { comments: 1, mails: 1 },
+            { comments: 0, mails: 1 },
+            { comments: 0, mails: 1 },
+            { comments: 1, mails: 0 },
+          ],
+        },
+        { total: { comments: 0, mails: 0 } },
+      ],
+    });
+    expect(await read('Asia/Shanghai')).toMatchObject({
+      rows: [
+        {
+          weeks: [
+            { comments: 2, mails: 0 },
+            { comments: 0, mails: 2 },
+            { comments: 0, mails: 1 },
+            { comments: 1, mails: 0 },
+          ],
+        },
+        { total: { comments: 0, mails: 0 } },
+      ],
+    });
+  });
   it('reads won amounts, the forecast, loss reasons and stage stays', async () => {
     const now = new Date('2026-08-20T04:00:00.000Z');
     const deal = (values: Record<string, unknown>) =>
@@ -505,12 +563,59 @@ describe('overview reports', () => {
       .execute();
     await service.editComment(actor('rep'), toText(parent.id), 'Updated');
     const last = async () =>
-      (await lastExchanges(database.query(), 'leads')).get(lead.id);
+      (await lastExchanges(database, 'leads')).get(lead.id);
     expect(await comments()).toBe(before + 1);
     expect(await last()).toBeGreaterThan(Date.parse(earlier));
     await service.removeComment(actor('rep'), toText(parent.id));
     expect(await comments()).toBe(before);
     expect(await last()).toBe(Date.parse(earlier));
+  });
+
+  it('counts a deal as past its close date from the day after it', async () => {
+    const settings = await service.settings();
+    const deal = {
+      id: 'closing',
+      name: 'Closing',
+      stage: 'proposal',
+      createdAt: '2026-12-20T00:00:00.000Z',
+      expectedCloseAt: '2026-12-23T00:00:00.000Z',
+    } as unknown as CrmRecord;
+    const figures = async (now: string, timeZone: string) => {
+      const { metrics } = await statistics(
+        service,
+        actor('manager'),
+        'opportunities',
+        {},
+        {
+          records: [deal],
+          settings: { ...settings, timeZone, closeReminderDays: 7 },
+          now: new Date(now),
+          contactCompanies: new Set(),
+          opportunities: [],
+        },
+      );
+      const { closingSoon, overdueOpportunities } = metrics as Row;
+      return { closingSoon, overdueOpportunities };
+    };
+    const neither = { closingSoon: 0, overdueOpportunities: 0 };
+    const closing = { closingSoon: 1, overdueOpportunities: 0 };
+    const past = { closingSoon: 0, overdueOpportunities: 1 };
+    // Shanghai: from the 16th, a week ahead, to the end of the 23rd.
+    for (const [now, expected] of [
+      ['2026-12-15T15:59:00Z', neither],
+      ['2026-12-15T16:01:00Z', closing],
+      ['2026-12-23T01:00:00Z', closing],
+      ['2026-12-23T15:59:00Z', closing],
+      ['2026-12-23T16:01:00Z', past],
+    ] as const)
+      expect(await figures(now, 'Asia/Shanghai')).toEqual(expected);
+    // New York: the evening before, and the end of the 23rd there.
+    for (const [now, expected] of [
+      ['2026-12-23T00:30:00Z', closing],
+      ['2026-12-24T04:59:00Z', closing],
+      ['2026-12-24T05:01:00Z', past],
+    ] as const)
+      expect(await figures(now, 'America/New_York')).toEqual(expected);
   });
 
   it("counts each seller's completed tasks and comments by week, for the team", async () => {

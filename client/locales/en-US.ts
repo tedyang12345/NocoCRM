@@ -2,6 +2,7 @@ import fileUi from '../extensions/nocobase-file-component-ui/locales/en-US.js';
 import type { LocaleResource } from '@nocobase/i18n';
 
 import { crmEn } from './crm/index.js';
+import { withNotificationConditions } from './crm/notification-conditions.js';
 import systemEnUS from './system/en-US.js';
 
 const enUS = {
@@ -24,34 +25,23 @@ const enUS = {
   // spreading the system one first, `navigation: { ...systemEnUS.navigation, orders: 'Orders' }`, since a group
   // written here replaces the system group of the same name rather than merging with it.
   // The CRM's own copy, in its namespace (`crm`).
-  // Application change: the in-app notification plugin's inbox page names
-  // its views for what the CRM shows in them, its notifications and the AI's
-  // suggestions waiting on the reader (client/pages/inbox.tsx), as the copy
-  // of its block the CRM kept until template 2.0.0-beta.7 did.
+  // Application change: the Agents plugin's panel greets with the Chat Agent's name, a model's; the CRM's assistant has
+  // a name of its own (crm.agentPreset.agentName).
   overrides: {
-    '@nocobase/app-plugin-notification-in-app': {
-      inbox: { views: { all: 'Notifications', todo: 'AI suggestions' } },
+    '@nocobase/app-plugin-agents': {
+      chat: { emptyTitle: 'What can Sales Expert do for you?' },
     },
   },
-  crm: crmEn,
+  // Each notification's conditions as one sentence (./crm/notification-conditions.ts).
+  crm: withNotificationConditions(crmEn),
   'navigation.brandHome': 'NocoCRM home',
-  'navigation.brandApps': 'NocoBase applications',
   app: { ...systemEnUS.app, title: 'NocoCRM' },
   // The account menu's Appearance entry (appearance-menu.tsx); the template
   // renamed its own entry Theme in 1.0.0-beta.92.
   appearance: { ...systemEnUS.appearance, title: 'Appearance' },
   // The sign-in page's right side (client/pages/auth/activity-panel.tsx):
   // one customer's way from a lead to a closed deal. Sample content.
-  // The UI Library's flow diagram (client/components/flow-diagram.tsx), which
-  // the approval process page draws with.
-  flowDiagram: {
-    ...systemEnUS.flowDiagram,
-    empty: 'No states to display.',
-    loading: 'Laying out the diagram…',
-    failed: 'Unable to lay out this diagram.',
-    nodeHelp: 'Press Enter or Space to select a state.',
-    edgeHelp: 'Press Enter or Space to select a transition.',
-  },
+
   loginActivity: {
     heading: 'From the first lead to the signed deal.',
     description:
@@ -91,8 +81,8 @@ const enUS = {
     },
     leadStatuses: { new: 'New', working: 'Working', converted: 'Converted' },
     stages: {
-      inquiry: 'Qualification',
-      sampling: 'Proposal',
+      qualification: 'Qualification',
+      proposal: 'Proposal',
       negotiation: 'Negotiation',
       won: 'Won',
     },

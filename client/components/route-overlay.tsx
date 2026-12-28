@@ -48,7 +48,7 @@ export interface RouteOverlayProps {
   /** Runs before every close; resolving `false` keeps the overlay open, for example to guard unsaved changes. */
   readonly beforeClose?: () => boolean | Promise<boolean>;
   /**
-   * Unsaved changes the overlay cannot see by itself (guideline T3.9, mobile.md M7.4). Every route overlay asks
+   * Unsaved changes the overlay cannot see by itself (ui-rules.md T3.9). Every route overlay asks
    * "Discard changes?" before every way out — ×, Esc, the backdrop, Cancel through `close()`, browser back and
    * forward, the phone's back gesture and links — while a `FeedbackForm` inside has unsaved input, and reloading or
    * closing the tab then gets the browser's warning. A `FeedbackForm` given `values={form.getValues}` and
@@ -308,6 +308,7 @@ function RouteOverlayFrame({
           finds the enclosing panel without knowing where the outlet lives. */}
       <ParentPopupContext.Provider value={popupRef}>
         <Dialog
+          backDismiss={false}
           open
           onOpenChange={(open) => {
             // Esc, the backdrop and ×: the user's own ways out wait for a running save.
@@ -323,6 +324,7 @@ function RouteOverlayFrame({
           <DialogPortal ref={setPortal}>
             {/* Each nested panel needs its own backdrop above its parent panel. */}
             <DialogOverlay forceRender />
+            {/* ui-component-exception: the bottom inset comes from the device safe area and has no spacing scale equivalent */}
             <DialogPrimitive.Popup
               ref={popupRef}
               // The template's markers of which kind of overlay this is,
@@ -344,7 +346,7 @@ function RouteOverlayFrame({
                 'flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl',
                 // The viewport constraints are deliberate; all ordinary styling uses theme tokens.
                 drawer &&
-                  'top-0 right-0 left-auto h-dvh max-h-dvh w-full max-w-full translate-x-0 translate-y-0 rounded-none sm:max-w-xl data-open:slide-in-from-right data-open:zoom-in-100',
+                  'top-0 right-0 left-auto h-dvh max-h-dvh w-full max-w-full translate-x-0 translate-y-0 rounded-none max-md:pb-[env(safe-area-inset-bottom)] sm:max-w-xl data-open:slide-in-from-right data-open:zoom-in-100',
                 className,
               )}
             >
@@ -380,7 +382,7 @@ function RouteOverlayFrame({
                   <Button
                     variant='ghost'
                     size='icon-sm'
-                    className='absolute top-2 right-2'
+                    className='absolute top-2 end-2 max-sm:top-1 max-sm:end-1 max-sm:size-[44px]'
                   />
                 }
               >

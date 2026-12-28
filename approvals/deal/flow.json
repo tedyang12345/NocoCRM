@@ -1,0 +1,26 @@
+{
+  "start": {
+    "allUsers": true,
+    "draft": false
+  },
+  "settings": {
+    "withdraw": "beforeEnd"
+  },
+  "nodes": [
+    {
+      "key": "approver",
+      "type": "approve",
+      "name": "node.approver",
+      "assignee": {
+        "type": "role",
+        "params": {
+          "roles": ["crm-sales-manager"]
+        }
+      },
+      "actions": {
+        "rejectNeedsComment": true,
+        "return": false
+      }
+    }
+  ]
+}

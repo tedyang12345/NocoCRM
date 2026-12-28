@@ -3,6 +3,8 @@ import { usePageBreadcrumb, useApiClient } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { Link, Navigate, useLocation } from 'react-router';
+import { useSetting } from '@nocobase/app-plugin-agents/client/chat';
+import { AssistantModelSetup } from '../components/crm/assistant-model-setup.js';
 import {
   Ban,
   CircleCheck,
@@ -70,13 +72,11 @@ import {
   AgentsOverview,
   AssistantControls,
 } from '../components/crm/agents-overview.js';
-import { AssistantModelSetup } from '../components/crm/assistant-model-setup.js';
 import {
   useAssistantDescription,
-  useAssistantModelChoices,
+  useChatModelChoices,
   useAssistantName,
 } from '../components/crm/agent-chat/ask.js';
-import GuidancePage from './crm-guidance.js';
 
 // The CRM's AI on one page, Agents in the menu (Agent work until
 // 2026-12-02, Auto follow-up once). At /agents, a card each
@@ -119,21 +119,20 @@ export default function AgentsPage(): ReactElement {
   const { text } = useCrmText();
   const { data: meta } = useMetadata();
   const slug = /\/agents\/([^/]+)\/?$/u.exec(pathname)?.[1];
-  if (slug === 'signals') return <Navigate replace to='/agents/companies' />;
   if (!slug)
     return (
       <CrmFrame
         title={text('navigation.agentWork')}
         description={text('agents.overview.description')}
-        // The business guidance every agent works by, a page of its own
-        // and no agent, so a button of the page's rather than a card (a
-        // menu entry until 2026-12-02), for whoever manages the settings.
+        // The way to the business guidance every agent works by (System
+        // settings › AI), no agent, so a button of the page's rather than
+        // a card, for whoever manages the settings.
         actions={
           meta?.settingsAccess === true ? (
             <Button
               variant='outline'
               nativeButton={false}
-              render={<Link to='/agents/guidance' />}
+              render={<Link to='/settings/guidance' />}
             >
               <ScrollText data-icon='inline-start' />
               {text('navigation.guidance')}
@@ -144,9 +143,6 @@ export default function AgentsPage(): ReactElement {
         <AgentsOverview />
       </CrmFrame>
     );
-  // The business guidance every agent works by (/guidance until
-  // 2026-12-02, which leads here), for whoever manages the settings.
-  if (slug === 'guidance') return <Guidance />;
   // The form capture, which no trigger starts: its setup alone.
   if (slug === CAPTURE_SLUG) return <CapturePage />;
   // The assistant: its switch and the models its conversations offer.
@@ -156,24 +152,6 @@ export default function AgentsPage(): ReactElement {
   if (!agent) return <Navigate replace to='/agents' />;
   // A new agent starts from the top, its own filters.
   return <AgentPage key={agent} agent={agent} />;
-}
-
-// The business guidance under the Agents page, the trail back to its
-// cards; anyone else is led to them, as the card is theirs alone. The
-// settings it is saved with check the same access on the server.
-function Guidance(): ReactElement {
-  const { text } = useCrmText();
-  const { data: meta } = useMetadata();
-  const parent = text('navigation.agentWork');
-  const title = text('navigation.guidance');
-  const levels = useMemo(
-    () => [{ label: parent, to: '/agents' }, { label: title }],
-    [parent, title],
-  );
-  usePageBreadcrumb(levels);
-  if (meta && meta.settingsAccess !== true)
-    return <Navigate replace to='/agents' />;
-  return <GuidancePage />;
 }
 
 // An agent's own page: its name heading it, on or off and its runs under
@@ -304,7 +282,7 @@ function AgentView({ agent }: { agent: AgentName }): ReactElement {
   // (skill-drawer.tsx) for whoever may read the skill library, which
   // agentsGetSkill checks.
   const { can: canSkills } = useCan({
-    resource: { type: 'settings', id: 'agents.skills' },
+    resource: { type: 'resource', id: 'agents.skills' },
     action: 'read',
   });
   const [openSkill, setOpenSkill] = useState<string | null>(null);
@@ -314,7 +292,7 @@ function AgentView({ agent }: { agent: AgentName }): ReactElement {
   // settings item, which its API checks (since template 2.0.0-beta.7; the
   // page grant of the same id before).
   const { can: canSchedules } = useCan({
-    resource: { type: 'settings', id: 'scheduler.schedules' },
+    resource: { type: 'resource', id: 'scheduler.schedules' },
     action: 'manage',
   });
   const apiClient = useApiClient();
@@ -329,7 +307,7 @@ function AgentView({ agent }: { agent: AgentName }): ReactElement {
     enabled: Boolean(scheduleKey && canSchedules),
   });
   const schedule = canSchedules
-    ? schedules.data?.data.find((row) => row.key === scheduleKey)
+    ? schedules.data?.data.find((row) => row.jobName === scheduleKey)
     : undefined;
   const followSchedule = useFollowDailySchedule();
   const save = async (input: Data): Promise<void> => {
@@ -600,6 +578,7 @@ function AgentView({ agent }: { agent: AgentName }): ReactElement {
           {runs.length ? (
             <ul className='divide-y divide-border overflow-hidden rounded-xl border border-border bg-card shadow-xs'>
               {runs.map((run) => (
+                // ui-component-exception: a feed of the agent's recent runs, each a few lines
                 <li
                   key={toText(run.id)}
                   className='grid gap-1 px-4 py-3 text-sm @container md:grid-cols-[minmax(0,1fr)_auto] md:items-center md:gap-4'
@@ -723,9 +702,7 @@ function SetupSummary({
   const own = meta?.workAgentNames?.[agent];
   const model = own?.model;
   // Without its agent (no Agents plugin), the method skill the CRM ships.
-  const skills = own?.skills ?? [
-    { id: meta?.methodSkills?.[SKILLS[agent]] ?? '', name: SKILLS[agent] },
-  ];
+  const skills = own?.skills ?? [{ id: '', name: SKILLS[agent] }];
   return (
     <div className='space-y-1 text-xs text-muted-foreground'>
       {own ? (
@@ -788,7 +765,7 @@ function CapturePage(): ReactElement {
   );
   usePageBreadcrumb(levels);
   const { can: canSkills } = useCan({
-    resource: { type: 'settings', id: 'agents.skills' },
+    resource: { type: 'resource', id: 'agents.skills' },
     action: 'read',
   });
   const [openSkill, setOpenSkill] = useState<string | null>(null);
@@ -923,16 +900,16 @@ function CapturePage(): ReactElement {
 }
 
 // The assistant's page (/agents/assistant): its switch and tag, and the
-// models its conversations may answer with (assistant-model-setup.tsx),
-// which whoever manages the settings chooses; anyone else reads them, the
-// default first.
+// models its conversations may answer with, the Agents plugin's Chat Agents,
+// which whoever manages the agents picks (assistant-model-setup.tsx) and
+// everyone else reads.
 function AssistantPage(): ReactElement {
   const { text } = useCrmText();
   const { data: meta } = useMetadata();
-  const admin = meta?.settingsAccess === true;
+  const manages = useSetting('agents.agents', 'manage');
   const name = useAssistantName();
   const description = useAssistantDescription();
-  const models = useAssistantModelChoices();
+  const models = useChatModelChoices();
   const [error, setError] = useState<unknown>();
   const parent = text('navigation.agentWork');
   const levels = useMemo(
@@ -964,18 +941,15 @@ function AssistantPage(): ReactElement {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          {admin ? (
+          {manages ? (
             <AssistantModelSetup />
           ) : (
             <div className='space-y-2 text-sm'>
               <p className='font-medium'>{text('agents.setup.chatModels')}</p>
               <ul className='space-y-1 text-muted-foreground'>
-                {models.map((model, index) => (
+                {models.map((model) => (
                   <li key={`${model.modelService}/${model.model}`}>
-                    {model.serviceTitle} · {model.modelLabel}
-                    {index === 0
-                      ? ` (${toText(text('agents.setup.startModel'))})`
-                      : ''}
+                    {model.modelLabel}
                   </li>
                 ))}
               </ul>

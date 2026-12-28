@@ -1,4 +1,5 @@
 import { companySignalsToken } from './company-signals.js';
+import { customFieldLines } from './custom-fields.js';
 import {
   keptResearch,
   RESEARCH_FRESH_MS,
@@ -241,7 +242,7 @@ export abstract class AiWorker<V> {
       this.entity === 'approvals'
         ? await query
             .selectFrom('crmApprovals')
-            .select('approverId')
+            .select('id')
             .where('id', '=', recordId)
             .executeTakeFirst()
         : await query
@@ -255,7 +256,11 @@ export abstract class AiWorker<V> {
             .select('ownerId')
             .where('id', '=', recordId)
             .executeTakeFirst();
-    if (!record || (this.entity === 'approvals' && !record.approverId)) {
+    const approvers =
+      record && this.entity === 'approvals'
+        ? await this.service.approversOf(recordId)
+        : [];
+    if (!record || (this.entity === 'approvals' && !approvers.length)) {
       const ai =
         this.entity === 'leads' || this.entity === 'opportunities'
           ? readEntry<V>(row).ai
@@ -272,7 +277,8 @@ export abstract class AiWorker<V> {
     }
     const owner =
       this.entity === 'approvals'
-        ? record.approverId
+        ? // Whoever asked for it, when it is theirs to decide.
+          (approvers.find((id) => id === row.actorId) ?? approvers[0])
         : record.ownerId || row.actorId;
     await this.run(
       entryId,
@@ -311,6 +317,7 @@ export async function dealPeople(
   forMail = false,
 ) {
   const links: unknown[] = Array.isArray(deal.contacts) ? deal.contacts : [];
+  const custom = (await service.customFields()).contacts;
   const people = await Promise.all(
     links.map(async (value) => {
       const link = object(value);
@@ -322,6 +329,8 @@ export async function dealPeople(
         name: forMail ? (contact.name ?? null) : contact.name,
         jobTitle: contact.jobTitle ?? null,
         role: roles[toText(link.role)] ?? toText(link.role),
+        // The administrator's own fields, "Label: value" each.
+        customFields: customFieldLines(custom, contact.customFields),
         ...(forMail
           ? {
               primary: Boolean(link.primary),

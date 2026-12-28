@@ -1,9 +1,24 @@
-import type { CrmWording } from './index.js';
+import { crmEn, type CrmWording } from './index.js';
 
 // The CRM's copy in de-DE: the same keys as `wording` in ./index.ts,
 // a string each. A key added there is added here too, or the type check
 // fails.
 export const crmDeDE: CrmWording = {
+  // The foreign-trade desk (./index.ts). Its labels are the English copy
+  // until this language's own are written; what is written here is the page
+  // title, the four object names and the new-record heading.
+  trade: {
+    ...crmEn.trade,
+    title: 'Außenhandel',
+    objects: {
+      ...crmEn.trade.objects,
+      products: 'Produkte',
+      quotations: 'Angebote',
+      orders: 'Aufträge',
+      payments: 'Zahlungen',
+    },
+    newRecord: 'Neues {{object}}',
+  },
   conversionRate: 'Konvertierungsrate',
   uncontacted: 'Leads ohne Erstkontakt',
   uncontactedCard: 'Neue Leads',
@@ -35,6 +50,24 @@ export const crmDeDE: CrmWording = {
   opportunityName: 'Verkaufschance {{name}}',
   workspace: 'Vertriebsarbeitsbereich',
   dashboard: 'Übersicht',
+  gate: {
+    noPermission: 'Ihre Rolle erlaubt diese Aktion nicht.',
+    notOwn: {
+      leads: 'Nur bei Leads möglich, für die Sie verantwortlich sind.',
+      companies:
+        'Nur bei Unternehmen möglich, für die Sie verantwortlich sind.',
+      contacts: 'Nur bei Kontakten möglich, für die Sie verantwortlich sind.',
+      opportunities:
+        'Nur bei Verkaufschancen möglich, für die Sie verantwortlich sind.',
+      tasks: 'Nur bei Aufgaben möglich, für die Sie verantwortlich sind.',
+      approvals:
+        'Nur bei Genehmigungen möglich, die Sie selbst gestellt haben.',
+      record: 'Nur bei Datensätzen möglich, für die Sie verantwortlich sind.',
+    },
+  },
+  approvalCenter: {
+    openRequest: 'Antrag öffnen',
+  },
   greeting: {
     morning: 'Guten Morgen, {{name}}',
     afternoon: 'Guten Tag, {{name}}',
@@ -49,72 +82,14 @@ export const crmDeDE: CrmWording = {
   reportSections: 'Abschnitte der Berichte',
   reportsTitle: 'Berichte',
   keyFigures: 'Kennzahlen',
-  mailManageAccounts: 'E-Mail-Konten verwalten',
   dock: {
     placeholder: 'Fragen Sie etwas…',
     attach: 'Dateien anhängen',
     model: 'Modell',
-    placeholderFor: {
-      leads: 'Fragen Sie etwas zu diesem Lead…',
-      opportunities: 'Fragen Sie etwas zu dieser Verkaufschance…',
-      companies: 'Fragen Sie etwas zu diesem Unternehmen…',
-      contacts: 'Fragen Sie etwas zu diesem Kontakt…',
-      tasks: 'Fragen Sie etwas zu dieser Aufgabe…',
-      approvals: 'Fragen Sie etwas zu dieser Genehmigung…',
-    },
-    open: 'KI fragen',
     suggestions: 'Vorgeschlagene Fragen',
     q: {
       home: {
         analyze: 'Vertrieb analysieren und einen Bericht erstellen',
-      },
-      leads: {
-        first: 'Welche neuen Leads sollte ich zuerst kontaktieren?',
-        quiet: 'Welche Leads sind still geworden?',
-      },
-      opportunities: {
-        closing:
-          'Welche Verkaufschancen werden voraussichtlich diesen Monat abgeschlossen?',
-        risk: 'Welche Verkaufschancen sind gefährdet?',
-      },
-      companies: {
-        quiet: 'Welche Unternehmen wurden in letzter Zeit nicht kontaktiert?',
-      },
-      contacts: {
-        quiet: 'Mit wem hatte ich in letzter Zeit keinen Kontakt?',
-      },
-      tasks: {
-        overdue: 'Was ist überfällig?',
-        week: 'Was steht diese Woche bei mir an?',
-      },
-      approvals: {
-        waiting: 'Welche Genehmigungen warten auf mich?',
-      },
-      lead: {
-        next: 'Lohnt sich dieser Lead, und was ist der nächste Schritt?',
-        summary: 'Diesen Lead zusammenfassen',
-        email: 'Eine Nachfass-E-Mail entwerfen',
-      },
-      opportunity: {
-        missing: 'Was fehlt, um diese Verkaufschance voranzubringen?',
-        risk: 'Welche Risiken birgt diese Verkaufschance?',
-        progress: 'Jüngste Fortschritte zusammenfassen',
-      },
-      company: {
-        latest: 'Was gibt es Neues bei diesem Unternehmen?',
-        contacts: 'Wer sind die wichtigsten Kontakte?',
-        deals: 'Welche Verkaufschancen sind offen?',
-      },
-      contact: {
-        exchanges: 'Meinen Austausch mit dieser Person zusammenfassen',
-        deals: 'An welchen Verkaufschancen ist diese Person beteiligt?',
-        email: 'Eine Nachfass-E-Mail entwerfen',
-      },
-      task: {
-        prepare: 'Hilf mir, mich auf diese Aufgabe vorzubereiten',
-      },
-      approval: {
-        decide: 'Sollte diese Anfrage genehmigt werden?',
       },
     },
   },
@@ -131,6 +106,8 @@ export const crmDeDE: CrmWording = {
     retry: 'Erneut versuchen',
     showAllIn: 'Alle {{count}} in {{list}}',
     answering: 'Die KI antwortet…',
+    noAnswer:
+      'Die KI hat nicht geantwortet. Gehen Sie zurück zu den Ergebnissen und fragen Sie erneut.',
     backToResults: 'Zurück zu den Ergebnissen',
     continueAsking: 'Weiter fragen',
     askAbout: 'KI fragen: {{text}}',
@@ -176,8 +153,6 @@ export const crmDeDE: CrmWording = {
     partial: 'Der Anbieter hat diese Empfänger abgelehnt: {{recipients}}.',
     unknown:
       'Ob die E-Mail gesendet wurde, konnte nicht bestätigt werden. Prüfen Sie Ihr Postfach, bevor Sie erneut senden.',
-    failed:
-      'Die E-Mail konnte nicht gesendet werden. Prüfen Sie das Zustellergebnis in Ihrem Postfach.',
     logFailed:
       'Die E-Mail wurde gesendet, aber die nachfolgenden Schritte konnten nicht ausgeführt werden. Aktualisieren Sie die Seite und versuchen Sie es erneut.',
     noAccount:
@@ -362,12 +337,12 @@ export const crmDeDE: CrmWording = {
       title: 'Einstellungen',
       chatModels: 'Verfügbare Modelle',
       chatModelsHint:
-        'Unterhaltungen können mit diesen antworten. Ohne Auswahl werden alle Modelle der aktivierten Dienste angeboten, auch später hinzugefügte.',
-      allModels: 'Alle aktivierten Modelle',
+        'Unterhaltungen können mit diesen Modellen antworten. Zur Auswahl stehen die Chat-Modelle der aktivierten Modelldienste.',
+      chatModelsRequired: 'Wählen Sie mindestens ein Modell.',
       startModel: 'Standardmodell',
       startModelHint:
         'Eine neue Unterhaltung beginnt damit; in der Unterhaltung kann gewechselt werden.',
-      startModelAuto: 'Automatisch ({{model}})',
+      startModelAuto: 'Automatisch (das erste verfügbare)',
       noMatchingModels: 'Kein passendes Modell',
       modelsSummary: '{{count}} Modelle · Standard {{model}}',
       model: 'Modell',
@@ -387,7 +362,7 @@ export const crmDeDE: CrmWording = {
     manualNoteTasksAgent:
       'Verantwortliche oder Beteiligte einer Aufgabe können {{agent}} jederzeit für die Aufgabe ausführen, unabhängig davon, was ausgeschaltet ist.',
     decides:
-      'Macht nur Vorschläge: Der Verantwortliche entscheidet im Posteingang, ob er sie annimmt.',
+      'Macht nur Vorschläge: Der Verantwortliche entscheidet unter „Zu entscheiden“, ob er sie annimmt.',
     decidesTasks:
       'Ändert nichts: Verantwortlicher und Beteiligte der Aufgabe lesen das Ergebnis in der Aufgabe und können es in die Beschreibung übernehmen.',
     decidesSignals:
@@ -508,12 +483,8 @@ export const crmDeDE: CrmWording = {
     sent: 'E-Mail gesendet; der Vorschlag ist angenommen.',
     openComposer: 'Im E-Mail-Editor bearbeiten',
     addCc: 'Cc',
-    notReady:
-      'Füllen Sie zuerst einen Empfänger, den Betreff und die Nachricht aus.',
     noMailbox:
       'Verbinden Sie ein Postfach, um von hier aus zu senden; kopieren Sie den Entwurf vorerst.',
-    noIdentity:
-      'Dieses Postfach hat keine Adresse, von der aus es senden darf.',
   },
   approvalQuick: {
     titlePlaceholder: 'Wofür ist die Genehmigung',
@@ -523,7 +494,6 @@ export const crmDeDE: CrmWording = {
     searchDeals: 'Verkaufschancen suchen…',
     saveDraft: 'Entwurf speichern',
     submit: 'Einreichen',
-    approverFirst: 'Wählen Sie einen Genehmiger, um einzureichen',
   },
   companyGroups: {
     general: 'Allgemein',
@@ -547,9 +517,9 @@ export const crmDeDE: CrmWording = {
   regionSearch: 'Bundesland/Provinz oder Land suchen…',
   regionNoMatch: 'Kein Bundesland/keine Provinz und kein Land mit diesem Namen',
   loadMore: 'Mehr laden',
+  loadMoreFailed: 'Weitere Einträge konnten nicht geladen werden.',
   justNow: 'gerade eben',
   tabScope: {
-    followUps: 'Follow-ups of this {{entity}}',
     tasks: 'Mit diesem Datensatz ({{entity}}) verknüpfte Aufgaben',
     approvals: 'Genehmigungen für diesen Datensatz ({{entity}})',
     contacts: 'Kontakte bei diesem Datensatz ({{entity}})',
@@ -560,7 +530,11 @@ export const crmDeDE: CrmWording = {
   },
   detailsGroup: 'Details',
   requiredField: 'Dieses Feld ist erforderlich',
+  invalidEmail: 'Geben Sie eine gültige E-Mail-Adresse ein',
+  nonNegative: 'Geben Sie null oder eine positive Zahl ein',
+  invalidNumber: 'Geben Sie eine Zahl ein',
   openWebsite: 'Website in neuem Tab öffnen',
+  openLink: 'Link in neuem Tab öffnen',
   openLinkedin: 'LinkedIn in neuem Tab öffnen',
   noTasks: 'Noch keine Aufgaben',
   noTasksOnDay: 'Keine Aufgaben an diesem Tag',
@@ -648,6 +622,7 @@ export const crmDeDE: CrmWording = {
       accepted: 'Angenommen',
       dismissed: 'Ignoriert',
       superseded: 'Ersetzt',
+      lapsed: 'Hinfällig',
       failed: 'Fehlgeschlagen',
       done: 'Erledigt',
     },
@@ -864,7 +839,17 @@ export const crmDeDE: CrmWording = {
   mine: 'Meine',
   involved: 'Meine',
   listScope: 'Wessen Datensätze',
-  team: 'Team',
+  approvalTabs: {
+    all: 'Alle',
+    asked: 'Meine Anträge',
+    waiting: 'Zu entscheiden',
+    decided: 'Von mir entschieden',
+    empty: {
+      asked: 'Sie haben noch keine Genehmigung beantragt.',
+      waiting: 'Kein Antrag wartet auf Ihre Entscheidung.',
+      decided: 'Sie haben noch keinen Antrag entschieden.',
+    },
+  },
   search: 'Datensätze suchen…',
   filterList: 'Diese Liste filtern',
   filterIn: '{{list}} filtern…',
@@ -1008,7 +993,6 @@ export const crmDeDE: CrmWording = {
     title: 'KI-Prüfung',
     running: 'Die KI prüft den Antrag…',
     failed: 'Die KI konnte ihn nicht prüfen',
-    superseded: 'direkt in der Genehmigung entschieden',
     working: 'Wird geprüft',
     again: 'KI-Prüfung erneut ausführen',
     retired: {
@@ -1074,7 +1058,7 @@ export const crmDeDE: CrmWording = {
   },
   decisionHint: {
     submit:
-      'Der Antrag geht zur Entscheidung an {{approver}}. Nach dem Einreichen kann er nicht mehr bearbeitet, nur noch zurückgezogen werden.',
+      'Der Antrag geht an die Vertriebsleiter; einer von ihnen entscheidet. Nach dem Einreichen kann er nicht mehr bearbeitet, nur noch zurückgezogen werden.',
     withdraw:
       'Der Genehmiger bearbeitet ihn nicht mehr. Er kehrt in den Status „Zurückgezogen“ zurück, in dem Sie ihn bearbeiten und erneut einreichen können.',
     approve:
@@ -1099,10 +1083,19 @@ export const crmDeDE: CrmWording = {
   leadConversionRate: 'Lead-Konvertierungsrate',
   teamSection: 'Team',
   scopeMine: 'Meine',
-  scopeTeam: 'Team',
   newLeads: 'Neue Leads in diesem Monat',
   convertedLeads: 'In diesem Monat konvertiert',
   pooledLeads: 'Lead-Pool',
+  // Dragging a board's cards, for screen readers (board-drag.ts).
+  boardDrag: {
+    card: 'Karte',
+    instructions:
+      'Mit der Leertaste die Karte aufnehmen. Mit den Pfeiltasten links und rechts in eine andere Spalte bewegen, mit der Leertaste ablegen, mit Escape abbrechen.',
+    pickedUp: '{{name}} aus {{column}} aufgenommen',
+    movedOver: '{{name}} über {{column}}',
+    dropped: '{{name}} in {{column}} abgelegt',
+    cancelled: 'Verschieben von {{name}} abgebrochen',
+  },
   // The lead pool (lead-pool.tsx).
   pool: {
     tab: 'Pool',
@@ -1169,7 +1162,7 @@ export const crmDeDE: CrmWording = {
       shown: 'Vorschlag von {{agent}} zu „{{title}}“',
     },
     replaced:
-      'Dieser Vorschlag zu „{{title}}“ wurde durch einen neueren ersetzt – im Datensatz und im Posteingang.',
+      'Dieser Vorschlag zu „{{title}}“ wurde durch einen neueren ersetzt – im Datensatz und unter „Zu entscheiden“.',
   },
   agentWork: {
     names: {
@@ -1222,8 +1215,6 @@ export const crmDeDE: CrmWording = {
   agentConversationSource: 'CRM',
   agentSearchSource: 'CRM-Suche',
   authz: {
-    group: 'CRM',
-    capabilities: 'CRM-Funktionen',
     sales: 'Vertriebsfunktionen',
     roles: {
       salesManager: 'Vertriebsleiter',
@@ -1243,25 +1234,25 @@ export const crmDeDE: CrmWording = {
     pages: {
       home: 'Übersicht',
       record: 'Datensatzseiten',
-      decisions: 'KI-Vorschläge im Posteingang',
+      decisions: 'Zu entscheiden',
       agents: 'Agents',
       runnerAgents: 'Agents (von Runnern)',
       reports: 'Berichte',
-      agentChat: 'KI-Unterhaltungen',
       whatsapp: 'WhatsApp',
     },
   },
   inbox: {
-    suggestions: 'KI-Vorschläge',
-    showHandled: 'Bearbeitete Vorschläge anzeigen',
-    hideHandled: 'Ausblenden',
-    noHandled: 'Noch keine bearbeiteten Vorschläge.',
+    suggestions: 'Zu entscheiden',
   },
   decisions: {
-    empty: 'Nichts wartet auf Sie.',
+    waiting: 'Offen',
     handled: 'Bearbeitet',
+    handledWindow:
+      'Nur die letzten {{days}} Tage; ältere finden Sie im jeweiligen Datensatz.',
+    description:
+      'Was die Agents im Hintergrund erarbeitet haben – wartet auf Ihre Entscheidung.',
+    empty: 'Nichts wartet auf Sie.',
   },
-  settings: 'Allgemein',
   leadCapture: {
     aiTab: 'Mit KI aufbereiten',
     formTab: 'Formular ausfüllen',
@@ -1367,35 +1358,19 @@ export const crmDeDE: CrmWording = {
       'Der Text wurde geändert: Bereiten Sie ihn erneut auf, um die Verkaufschance zu ersetzen.',
     create: 'Verkaufschance erstellen',
   },
-  settingsDescription: 'Standardwerte und Erinnerungen.',
   business: 'Standardwerte',
-  reminders: 'Erinnerungen',
+  timeLimits: 'Zeitvorgaben',
   guidance: 'Geschäftsleitfaden',
   guidanceHint:
-    'Die Arbeitsgrundlage der KI in jeder Unterhaltung und bei jedem Nachfassen, jeder Prüfung und jeder Vorbereitung: wer Sie sind, Ihre Editionen und Preise, wann nachgefasst und wann eine Genehmigung eingeholt wird. Markdown.',
+    'Firmeninfos, Preise und Regeln, nach denen die Agents arbeiten.',
   guidanceShipped:
-    'Der Standardleitfaden: Er folgt den Tagen aus den Erinnerungen und der KI-Arbeitssprache.',
+    'Der Standardleitfaden: Er folgt den Tagen aus den Zeitvorgaben und der KI-Arbeitssprache.',
   guidanceCustom:
     'Ein gespeicherter Leitfaden ist in Gebrauch. Mit „Standard wiederherstellen“ kehren Sie zum Standard zurück.',
   guidanceRestore: 'Standard wiederherstellen',
   guidanceRestoreTitle: 'Standard-Geschäftsleitfaden wiederherstellen?',
   guidanceRestoreHint:
     'Der hier geschriebene Text wird durch die Standardvorlage ersetzt und sofort gespeichert. Das lässt sich nicht rückgängig machen.',
-  notifications: {
-    heading: 'In-App-Benachrichtigungen',
-    notifyApprovals: 'Genehmigungsbenachrichtigungen',
-    notifyApprovalsHint:
-      'An den Genehmiger, wenn ein Antrag eingereicht oder zurückgezogen wird, und an den Antragsteller, wenn er genehmigt oder abgelehnt wird.',
-    notifyRecordChanges: 'Benachrichtigungen zu Datensatzänderungen',
-    notifyRecordChangesHint:
-      'An den neuen Verantwortlichen, wenn ein Datensatz neu zugewiesen wird; an die Teilnehmer einer Aufgabe, wenn sie eingeladen oder entfernt werden oder die Aufgabe verschoben oder abgesagt wird; und an die Personen, die an ein Unternehmen verkaufen, wenn die KI Neuigkeiten darüber findet.',
-    notifyComments: 'Kommentarbenachrichtigungen',
-    notifyCommentsHint:
-      'An Kollegen, die in einem Kommentar per @ erwähnt werden, und an alle, die in einem Thread geschrieben haben, wenn jemand darauf antwortet.',
-    notifyTaskReminders: 'Aufgabenerinnerungen',
-    notifyTaskRemindersHint:
-      'An den Verantwortlichen und die Teilnehmer vor Beginn einer Aufgabe mit Uhrzeit; an Aufgaben nur mit Datum wird nicht erinnert.',
-  },
   settingsSaved: 'Einstellungen gespeichert',
   searchRecords: 'Zum Suchen tippen',
   noMatches: 'Keine passenden Datensätze',
@@ -1426,7 +1401,9 @@ export const crmDeDE: CrmWording = {
   cancelTaskDescription:
     'Sie wird als abgesagt markiert, und die beteiligten Kollegen werden informiert. Sie kann später wieder geöffnet werden.',
   completeTaskOf: 'Abschließen: {{name}}',
-  newApproval: 'Genehmigung beantragen',
+  newApproval: 'Neue Genehmigung',
+  newApprovalOwnerOnly:
+    'Nur die verantwortliche Person dieser Verkaufschance kann eine Genehmigung anlegen.',
   linkExisting: 'Vorhandene verknüpfen',
   opportunitySuffix: ' – Verkaufschance',
   conversionImpact:
@@ -1445,8 +1422,7 @@ export const crmDeDE: CrmWording = {
     noOpenOpportunity: 'Qualifiziert oder Kunde, keine offene Verkaufschance',
     staleLeads: 'Seit {{days}}+ Tagen kein Kontakt, nichts geplant',
     pooledLeads: 'Offene Leads ohne Verantwortlichen, für alle zum Übernehmen',
-    staleLeadsRecall:
-      'Seit {{days}}+ Tagen kein Kontakt, nichts geplant; täglich zurück in den Pool',
+    staleLeadsRecall: '{{days}}+ Tage ohne Kontakt; zurück in den Pool',
     staleCompanies: 'Seit {{days}}+ Tagen kein Kontakt',
     staleOpportunities: 'Seit {{days}}+ Tagen kein Kontakt, nichts geplant',
     newLeads: 'In diesem Monat erstellte Leads',
@@ -1479,6 +1455,8 @@ export const crmDeDE: CrmWording = {
   addToOpportunity: 'Hinzufügen',
   yourDecision: 'Wartet auf mich',
   youApprove: 'Sie sind der Genehmiger',
+  approversAnyOne: '{{names}} (eine Person genügt)',
+  approversShort: '{{name}}, insgesamt {{total}} (eine genügt)',
   joinOpportunityTitle: '{{name}} zu dieser Verkaufschance hinzufügen',
   joinOpportunityHint:
     'Wählen Sie die Rolle dieser Person in der Verkaufschance.',
@@ -1512,8 +1490,10 @@ export const crmDeDE: CrmWording = {
   editValue: 'Diesen Wert bearbeiten',
   copiedValue: 'Kopiert',
   refresh: 'Aktualisieren',
-  moreFields: 'Mehr: {{fields}}',
-  fewerFields: 'Weniger Felder',
+  moreGroups: {
+    company: { more: 'Weitere Firmendaten', fewer: 'Firmendaten ausblenden' },
+    contact: { more: 'Weitere Kontaktdaten', fewer: 'Kontaktdaten ausblenden' },
+  },
   showLess: 'Weniger anzeigen',
   prompts: {
     analyzeSales:
@@ -1530,14 +1510,6 @@ export const crmDeDE: CrmWording = {
       'Prüfen Sie diesen Genehmigungsantrag. Fassen Sie die Risiken und fehlenden Informationen zusammen, ohne die Entscheidung zu treffen.',
   },
   agentPanel: {
-    title: 'KI',
-    history: 'Unterhaltungen',
-    newConversation: 'Neue Unterhaltung',
-    openFullPage: 'Als ganze Seite öffnen',
-    close: 'Schließen',
-    attachHint:
-      'Dateien anhängen: Die KI sieht Bilder, bei anderen Dateien nur die Namen',
-    model: 'Modell',
     removePin: '{{label}} entfernen',
     notSetUp:
       'Der Assistent ist nicht verfügbar. Bitten Sie einen Administrator, unter Systemeinstellungen → AI → Modelle einen Modelldienst einzurichten.',
@@ -1548,44 +1520,13 @@ export const crmDeDE: CrmWording = {
     tooManyFiles: 'Eine Nachricht kann höchstens {{count}} Dateien enthalten.',
   },
   agentChat: {
-    // The conversations page while the assistant is switched off.
-    switchedOff:
-      'Eine Administratorin oder ein Administrator hat {{name}} ausgeschaltet.',
-    new: 'Neue Unterhaltung',
-    collapse: 'Einklappen',
-    collapseHint:
-      'Zurück zur vorherigen Seite, die Unterhaltung im Seitenbereich',
-    actions: 'Aktionen für die Unterhaltung',
-    lastYours: 'Sie: ',
-    lastFrom: '{{name}}: ',
     copy: 'Kopieren',
     copied: 'Kopiert',
-    list: 'Unterhaltungen',
-    startedFrom: 'Begonnen bei',
-    aiCard: 'KI-Vorschlag',
-    archivedList: 'Archivierte Unterhaltungen',
-    empty: 'Noch keine Unterhaltungen',
-    emptyDescription:
-      'Fragen Sie einen Agent zu Ihren Datensätzen; die vorgeschlagenen Änderungen werden ausgeführt, sobald Sie sie bestätigen.',
-    nothingOpen: 'Wählen Sie eine Unterhaltung aus oder beginnen Sie eine neue',
-    noAgent: 'Noch kein Agent',
-    noAgentDescription:
-      'Richten Sie unter Systemeinstellungen → AI → Modelle einen Modelldienst ein.',
     manageAgents: 'Modelle einrichten',
-    send: 'Senden',
-    sending: 'Wird gesendet…',
-    notSent: 'Nicht gesendet',
-    sendAgain: 'Erneut senden',
-    archive: 'Archivieren',
-    restore: 'Wiederherstellen',
-    showArchived: 'Archivierte anzeigen',
-    hideArchived: 'Archivierte ausblenden',
-    noArchived: 'Keine archivierten Unterhaltungen',
-    archivedNote: 'Diese Unterhaltung ist archiviert.',
     unread: 'Ungelesen',
-    jumpToLatest: 'Zur neuesten springen',
     untitled: 'Unbenannte Unterhaltung',
-    you: 'Sie',
+    lastYours: 'Sie: ',
+    lastFrom: '{{name}}: ',
     working: '{{agent}}: {{step}}',
     step: {
       thinking: 'denkt nach…',
@@ -1604,14 +1545,6 @@ export const crmDeDE: CrmWording = {
       working: 'arbeitet daran…',
       plan: 'fasst die Änderungen für Sie in einem Plan zusammen…',
     },
-    notFound: 'Diese Unterhaltung existiert nicht.',
-    backToList: 'Zurück zu den Unterhaltungen',
-    retry: 'Erneut versuchen',
-    outcome: {
-      failed: 'Die Antwort wurde nicht fertig.',
-      cancelled: 'Die Antwort wurde angehalten.',
-      interrupted: 'Die Antwort wurde unterbrochen.',
-    },
     offline: {
       agentMissing: 'Diesen Agent gibt es nicht mehr',
       agentArchived: 'Dieser Agent ist archiviert',
@@ -1623,6 +1556,7 @@ export const crmDeDE: CrmWording = {
   },
   plans: {
     agent: 'Agent',
+    ownMeta: 'Vorgeschlagene Änderungen · {{time}}',
     meta: 'Von {{agent}} vorgeschlagene Änderungen · {{time}}',
     status: {
       pending: 'Ausstehend',
@@ -1707,7 +1641,6 @@ export const crmDeDE: CrmWording = {
     },
   },
   entity: {
-    followUps: 'follow-up',
     leads: 'Lead',
     companies: 'Unternehmen',
     contacts: 'Kontakt',
@@ -1796,6 +1729,8 @@ export const crmDeDE: CrmWording = {
     },
     linkFailed:
       'Sie können diesen Datensatz nicht ändern, oder er existiert nicht mehr',
+    linkNotAllowed:
+      'Sie können diese Verknüpfung nicht ändern, da Sie den verknüpften Datensatz nicht bearbeiten dürfen.',
     updateFailed: 'Die Unterhaltung konnte nicht aktualisiert werden',
     gone: 'Diese Unterhaltung existiert nicht mehr',
     loadFailed: 'WhatsApp-Unterhaltungen konnten nicht geladen werden',
@@ -1875,6 +1810,8 @@ export const crmDeDE: CrmWording = {
     title: 'WhatsApp-Verbindung',
     description:
       'Verbinden Sie die WhatsApp-Nummern Ihres Unternehmens über die Cloud API von Meta.',
+    setup: 'Einrichtung',
+    actions: 'Nummernaktionen',
     app: 'Meta-App',
     appBody:
       'Die App, über die jede Nummer verbunden ist; ihr Geheimcode prüft jede Zustellung und bleibt auf dem Server.',
@@ -1984,12 +1921,11 @@ export const crmDeDE: CrmWording = {
     },
   },
   navigation: {
+    businessSettings: 'Geschäftseinstellungen',
+    customFields: 'Benutzerdefinierte Felder',
     reports: 'Berichte',
-    inbox: 'Posteingang',
-    conversations: 'Alle Unterhaltungen',
     records: 'Datensätze',
     communication: 'Kommunikation',
-    mailbox: 'Post',
     whatsapp: 'WhatsApp',
     settings: 'Einstellungen',
     users: 'Benutzer',
@@ -2000,18 +1936,17 @@ export const crmDeDE: CrmWording = {
     demoData: 'Demodaten',
     agentWork: 'Agents',
     guidance: 'Geschäftsrichtlinien',
-    general: 'Allgemein',
-    approvalFlow: 'Genehmigungsprozess',
     agentList: 'Agents',
     models: 'Modelle',
     skills: 'Skills',
     usage: 'Nutzung',
   },
   settingsCards: {
-    general:
-      'Zeitzone, Währung und KI-Sprache, mit denen das CRM arbeitet, und die Erinnerungen, die es sendet.',
-    approvalFlow:
-      'Wer genehmigen darf und welche Status eine Genehmigung durchläuft.',
+    businessSettings: 'Die Standardwerte und Zeitvorgaben des CRM.',
+    customFields: 'Ihre eigenen Felder für Unternehmen und Kontakte.',
+    defaults: 'Zeitzone, Währung und KI-Sprache, mit denen das CRM arbeitet.',
+    timeLimits:
+      'Wie früh erinnert wird, wie lange ohne Kontakt als stagnierend gilt und wann erneut geprüft wird.',
     demoEnvironment:
       'Erzeugen, löschen und setzen Sie die fiktiven Daten der Demo-Website zurück.',
     users: 'Konten, die Rollen jeder Person und Einladungen.',
@@ -2228,9 +2163,8 @@ export const crmDeDE: CrmWording = {
         administration: 'Verwaltung',
       },
       pages: {
-        'crm-agent-chat': 'Agent-Unterhaltungen',
         'crm-record': 'Datensatzseiten',
-        'crm-decisions': 'KI-Vorschläge',
+        'crm-decisions': 'Zu entscheiden',
         agents: 'Runner-Agents',
         scheduler: {
           schedules: 'Geplante Aufgaben',
@@ -2474,14 +2408,11 @@ export const crmDeDE: CrmWording = {
       },
       categories: {
         accounts: 'Konten',
-        records: 'Datensätze',
+        records: 'Zuweisungen',
         tasks: 'Aufgaben',
         comments: 'Kommentare',
         signals: 'Unternehmenssignale',
-        approvals: 'Genehmigungen',
       },
-      switchRule:
-        'Wird gesendet, solange „{{switch}}“ unter Einstellungen › Allgemein › Erinnerungen aktiviert ist (standardmäßig aktiviert).',
       always:
         'Wird nie an die Person gesendet, die die Änderung vorgenommen hat, nicht zu einem gelöschten Datensatz und nicht an ein deaktiviertes Konto, und nur, solange der Empfänger den Datensatz noch sehen kann.',
       crmLanguage:
@@ -2533,7 +2464,7 @@ export const crmDeDE: CrmWording = {
         taskStarting: {
           name: 'Aufgabe steht bevor',
           trigger:
-            'Eine Aufgabe mit Uhrzeit, nicht nur mit Datum, beginnt bald, innerhalb der Vorlaufzeit unter Einstellungen › Allgemein › Erinnerungen.',
+            'Eine Aufgabe mit Uhrzeit, nicht nur mit Datum, beginnt bald, innerhalb der Vorlaufzeit unter Einstellungen › Geschäftseinstellungen › Zeitvorgaben.',
           recipients: 'Der Verantwortliche der Aufgabe und ihre Teilnehmer.',
           rule: 'Einmal pro Aufgabe, Startzeit und Person.',
         },
@@ -2559,25 +2490,10 @@ export const crmDeDE: CrmWording = {
             'Der Verantwortliche des Unternehmens und die Verantwortlichen seiner offenen Verkaufschancen.',
           rule: 'Einmal pro Neuigkeit und Person; sie öffnet den Tab „Signale“ des Unternehmens.',
         },
-        approvalPending: {
-          name: 'Genehmigung angefordert',
-          trigger: 'Ein Genehmigungsantrag wird eingereicht.',
-          recipients: 'Der Genehmiger.',
-        },
         approvalWithdrawn: {
           name: 'Genehmigungsantrag zurückgezogen',
           trigger: 'Der Antragsteller zieht einen eingereichten Antrag zurück.',
           recipients: 'Der Genehmiger.',
-        },
-        approvalApproved: {
-          name: 'Genehmigungsantrag genehmigt',
-          trigger: 'Der Genehmiger genehmigt einen Antrag.',
-          recipients: 'Der Antragsteller.',
-        },
-        approvalRejected: {
-          name: 'Genehmigungsantrag abgelehnt',
-          trigger: 'Der Genehmiger lehnt einen Antrag ab.',
-          recipients: 'Der Antragsteller.',
         },
       },
       variableText: {
@@ -2589,36 +2505,61 @@ export const crmDeDE: CrmWording = {
       },
     },
   },
-  approvalFlow: {
-    title: 'Genehmigungsprozess',
-    description:
-      'Wer genehmigen darf und welche Status eine Genehmigung vom Entwurf bis zur Entscheidung durchläuft. Die Status sind im Produkt festgelegt; wer genehmigen darf, legen Sie fest.',
-    approvers: {
-      title: 'Wer genehmigen darf',
-      configure: 'Genehmiger',
-      hint: 'Der Antragsteller wählt den Genehmiger aus diesen Rollen und Personen; eine Person genügt. Eine Änderung gilt für danach erstellte Genehmigungen; bestehende, auch Entwürfe, behalten die Regel, unter der sie erstellt wurden.',
-      roles: 'Rollen',
-      people: 'Personen',
-      now: 'Aktuelle Genehmiger: {{names}}. Jeder muss aktiv sein und die Berechtigung „Genehmigungen entscheiden“ haben.',
-      nobody:
-        'Derzeit gibt es keinen Genehmiger: Niemand der Genannten ist aktiv und hat die Berechtigung „Genehmigungen entscheiden“.',
-      changed: 'Version {{revision}}, festgelegt von {{name}} am {{time}}.',
-      default: 'Standard: Vertriebsleiter.',
+  customFields: {
+    add: 'Feld hinzufügen',
+    edit: 'Feld bearbeiten',
+    label: 'Feldname',
+    type: 'Feldtyp',
+    options: 'Auswahlwerte',
+    optionsHint: 'Einer pro Zeile.',
+    required: 'Pflichtfeld',
+    requiredHint:
+      'Die Formulare verlangen es, und eine Bearbeitung kann es nicht leeren. Datensätze, die das CRM selbst anlegt, etwa das Unternehmen eines umgewandelten Leads, dürfen es leer lassen.',
+    status: 'Status',
+    on: 'Aktiv',
+    off: 'Inaktiv',
+    turnOn: 'Aktivieren',
+    turnOff: 'Deaktivieren',
+    moveUp: 'Nach oben',
+    moveDown: 'Nach unten',
+    actions: 'Feldaktionen',
+    empty: 'Noch keine benutzerdefinierten Felder.',
+    typeLocked:
+      'Der Typ eines Felds kann nach dem Hinzufügen nicht mehr geändert werden.',
+    offHint:
+      'Ein deaktiviertes Feld wird überall ausgeblendet; seine Werte bleiben erhalten und kehren zurück, wenn Sie es wieder aktivieren.',
+    drag: 'Zum Sortieren ziehen',
+    delete: 'Löschen',
+    deleteTitle: '„{{name}}“ löschen?',
+    deleteHint:
+      '{{count}} Datensätze haben einen Wert in diesem Feld. Beim Löschen werden diese Werte ebenfalls entfernt; das kann nicht rückgängig gemacht werden. Der Verlauf zeigt den Feldnamen weiterhin an.',
+    deleteHintEmpty:
+      'Kein Datensatz hat einen Wert in diesem Feld. Das Löschen kann nicht rückgängig gemacht werden; der Verlauf zeigt den Feldnamen weiterhin an.',
+    types: {
+      text: 'Text',
+      textarea: 'Langer Text',
+      number: 'Zahl',
+      date: 'Datum',
+      select: 'Einfachauswahl',
+      multi: 'Mehrfachauswahl',
+      url: 'Link',
     },
-    diagram: 'Diagramm des Genehmigungsprozesses',
-    end: 'Ende',
-    steps: 'Schritte',
-    and: ' und ',
-    who: {
-      submit:
-        'Der Antragsteller, sobald ein Genehmiger aus dem Kreis der Berechtigten gewählt ist. Ein zurückgezogener Antrag kann geändert und erneut eingereicht werden.',
-      withdraw:
-        'Der Antragsteller, solange der Antrag auf eine Entscheidung wartet.',
-      approve: 'Der gewählte Genehmiger, der nie der Antragsteller ist.',
-      reject: 'Der gewählte Genehmiger, der nie der Antragsteller ist.',
+    errors: {
+      builtInLabel:
+        'Ein Standardfeld hat bereits diesen Namen. Wählen Sie einen anderen.',
+      field: 'Das Feld konnte nicht gespeichert werden.',
+      key: 'Das Feld konnte nicht gespeichert werden. Laden Sie die Seite neu und versuchen Sie es erneut.',
+      label: 'Geben Sie einen Namen mit höchstens 255 Zeichen ein.',
+      type: 'Wählen Sie einen Typ.',
+      options:
+        'Geben Sie 1 bis 100 Auswahlwerte mit je höchstens 255 Zeichen ein.',
+      duplicateLabel: 'Ein anderes Feld hat bereits diesen Namen.',
+      typeChanged:
+        'Der Typ eines Felds kann nach dem Hinzufügen nicht mehr geändert werden.',
+      removed:
+        'Ein Feld kann nicht entfernt werden; deaktivieren Sie es stattdessen.',
+      tooMany: 'Ein Objekt hat höchstens 30 benutzerdefinierte Felder.',
     },
-    final:
-      '{{states}} beenden einen Antrag: Für eine erneute Anfrage legen Sie eine neue Genehmigung an.',
   },
   signals: {
     tab: 'Signale',
@@ -2663,7 +2604,6 @@ export const crmDeDE: CrmWording = {
       'Beobachtet: Seine Nachrichten werden jede Woche im Web geprüft. Klicken Sie, um die Beobachtung zu beenden.',
   },
   entities: {
-    followUps: 'Follow-ups',
     leads: 'Leads',
     companies: 'Unternehmen',
     contacts: 'Kontakte',
@@ -2672,20 +2612,6 @@ export const crmDeDE: CrmWording = {
     approvals: 'Genehmigungen',
   },
   fields: {
-    customerLevel: 'Customer level',
-    mainCategory: 'Main procurement category',
-    lastContactAt: 'Last contact',
-    nextFollowUpAt: 'Next follow-up',
-    followUpCycle: 'Follow-up cadence (days)',
-    requirementNotes: 'Requirement notes',
-    wechat: 'WeChat / social',
-    tradeTerm: 'Trade term',
-    paymentMethod: 'Payment method',
-    followUpAt: 'Follow-up date',
-    method: 'Method',
-    content: 'Follow-up content',
-    feedback: 'Customer feedback & next plan',
-    nextPlan: 'Next plan',
     id: 'Datensatz-ID',
     name: 'Name',
     leadName: 'Name',
@@ -2769,9 +2695,6 @@ export const crmDeDE: CrmWording = {
     timeZone: 'Geschäftszeitzone',
     aiLanguage: 'Arbeitssprache der KI',
     businessGuidance: 'Geschäftsleitfaden',
-    assistantDock: 'Eingabefeld unten auf den Seiten',
-    assistantDockHint:
-      'Für alle. Ist es aus, wird die KI über die Schaltfläche ✨ oben rechts gefragt.',
     decision: 'Entscheidung',
     comment: 'Kommentar',
     taskReminderMinutes: 'Aufgabenerinnerung (Minuten vorher)',
@@ -2784,39 +2707,6 @@ export const crmDeDE: CrmWording = {
     companyType: 'Unternehmenstyp',
   },
   options: {
-    websiteInquiry: 'Website inquiry',
-    alibaba: 'Alibaba.com',
-    linkedin: 'LinkedIn',
-    coldEmail: 'Cold email',
-    socialMedia: 'Social media',
-    customsData: 'Customs data',
-    a: 'A',
-    b: 'B',
-    c: 'C',
-    FOB: 'FOB',
-    CIF: 'CIF',
-    EXW: 'EXW',
-    DDP: 'DDP',
-    tt: 'T/T',
-    lc: 'L/C',
-    dp: 'D/P',
-    da: 'D/A',
-    oa: 'O/A',
-    paypal: 'PayPal',
-    westernUnion: 'Western Union',
-    videoMeeting: 'Video meeting',
-    customerVisit: 'Customer visit',
-    sampleShipment: 'Sample shipment',
-    wechat: 'WeChat',
-    '3': 'Every 3 days',
-    '7': 'Every 7 days',
-    '14': 'Every 14 days',
-    '30': 'Every 30 days',
-    lead: 'Lead',
-    inquiry: 'Inquiry',
-    quotation: 'Quotation',
-    sampling: 'Sampling',
-    repurchase: 'Repeat order',
     manufacturing: 'Fertigung',
     technology: 'Technologie / Software',
     telecommunications: 'Telekommunikation',
@@ -2935,6 +2825,8 @@ export const crmDeDE: CrmWording = {
     merged: 'Leads zusammengeführt',
   },
   errors: {
+    invalidCustomFields:
+      'Die benutzerdefinierten Felder konnten nicht gespeichert werden.',
     demoReadOnly:
       'Der Demomodus ist aktiviert. Daten können nicht geändert werden.',
     serverError: 'Etwas ist schiefgelaufen. Bitte versuchen Sie es erneut.',
@@ -2972,6 +2864,8 @@ export const crmDeDE: CrmWording = {
     invalidOwner:
       'Wählen Sie einen aktiven Vertriebsbenutzer als Verantwortlichen.',
     convertedReadOnly: 'Konvertierte Leads sind schreibgeschützt.',
+    approvalsClosed:
+      'Genehmigungen sind noch nicht freigegeben. Bitten Sie einen Administrator, den Ablauf unter Systemeinstellungen › Genehmigungen zu öffnen.',
     approvalLocked:
       'Diese Genehmigung kann in ihrem aktuellen Status nicht geändert werden.',
     relatedRecords:
@@ -2984,17 +2878,15 @@ export const crmDeDE: CrmWording = {
       'Diese Verkaufschance hat Aufgaben mit ihrem aktuellen Unternehmen und kann daher nicht zu einem anderen Unternehmen verschoben werden.',
     endBeforeStart: 'Die Endzeit muss nach der Zeit der Aufgabe liegen.',
     selfApproval:
-      'Andere können genehmigen, daher können Sie sich nicht selbst als Genehmiger wählen.',
+      'Andere wurden um eine Entscheidung gebeten, daher können Sie nicht über Ihren eigenen Antrag entscheiden.',
     approvalOpportunity:
       'Eine Genehmigung kann nur für eine Verkaufschance angefordert werden, die Sie bearbeiten dürfen.',
-    invalidApprover:
-      'Wählen Sie einen Genehmiger aus dem Kreis der Berechtigten, festgelegt unter Systemeinstellungen → Genehmigungsprozess.',
+    noApprover:
+      'Niemand hat die Rolle „Vertriebsleiter“, um dies zu genehmigen. Bitten Sie einen Administrator, sie unter Systemeinstellungen → Benutzer zuzuweisen.',
     signalsUnavailable:
       'Die Prüfung eines Unternehmens im Web erfordert einen Modelldienst, einzurichten unter Systemeinstellungen → AI → Modelle.',
     signalsFailed:
       'Die Websuche ist fehlgeschlagen. Versuchen Sie es später erneut.',
-    noApprovers:
-      'Niemand der hier Genannten ist aktiv und hat die Berechtigung „Genehmigungen entscheiden“, daher konnte kein Antrag eingereicht werden.',
     conflict:
       'Dieser Datensatz wurde geändert. Aktualisieren Sie und versuchen Sie es erneut.',
     aiBusy: 'Die vorherige Nachricht wartet noch auf ihre Antwort.',
@@ -3030,14 +2922,16 @@ export const crmDeDE: CrmWording = {
       'Das 24-Stunden-Antwortfenster ist geschlossen: WhatsApp akzeptiert jetzt nur genehmigte Vorlagen.',
     noRecipient: 'Dieser Kunde hat keine Nummer, an die WhatsApp senden kann.',
     demoAccounts: 'Die Demokonten konnten nicht erstellt werden.',
-  },
-  followUpReminders: 'Follow-up reminders',
-  todayFollowUps: 'Due today',
-  overdueFollowUps: 'Overdue',
-  noFollowUpsToday: 'Nothing due today.',
-  noOverdueFollowUps: 'Nothing overdue.',
-  writeFollowUp: 'Log follow-up',
-  followUpGroups: {
-    detail: 'Follow-up details',
+    emailNotReady:
+      'Füllen Sie zuerst einen Empfänger, den Betreff und die Nachricht aus.',
+    noSendIdentity:
+      'Dieses Postfach hat keine Adresse, von der aus es senden darf.',
+    mailNotSent:
+      'Die E-Mail konnte nicht gesendet werden. Prüfen Sie das Zustellergebnis in Ihrem Postfach.',
+    importTooLarge: 'Die Datei ist größer als 5 MB.',
+    importColumns:
+      'Jede Spaltenüberschrift muss ein Feldschlüssel sein und darf nur einmal vorkommen. Laden Sie die Vorlage herunter, um sie zu sehen.',
+    invalidCsv:
+      'Die Datei kann nicht gelesen werden: Jede Zeile braucht so viele Zellen wie die Kopfzeile, und Listenfelder brauchen gültiges JSON.',
   },
 };

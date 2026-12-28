@@ -1,9 +1,24 @@
-import type { CrmWording } from './index.js';
+import { crmEn, type CrmWording } from './index.js';
 
 // The CRM's copy in ko-KR: the same keys as `wording` in ./index.ts,
 // a string each. A key added there is added here too, or the type check
 // fails.
 export const crmKoKR: CrmWording = {
+  // The foreign-trade desk (./index.ts). Its labels are the English copy
+  // until this language's own are written; what is written here is the page
+  // title, the four object names and the new-record heading.
+  trade: {
+    ...crmEn.trade,
+    title: '해외 무역',
+    objects: {
+      ...crmEn.trade.objects,
+      products: '제품',
+      quotations: '견적서',
+      orders: '주문',
+      payments: '수금',
+    },
+    newRecord: '새 {{object}}',
+  },
   conversionRate: '전환율',
   uncontacted: '첫 연락 대기 중인 리드',
   uncontactedCard: '새 리드',
@@ -35,6 +50,21 @@ export const crmKoKR: CrmWording = {
   opportunityName: '{{name}} 영업 기회',
   workspace: '영업 워크스페이스',
   dashboard: '개요',
+  gate: {
+    noPermission: '내 역할로는 이 작업을 할 수 없습니다.',
+    notOwn: {
+      leads: '내가 담당하는 리드에서만 할 수 있습니다.',
+      companies: '내가 담당하는 회사에서만 할 수 있습니다.',
+      contacts: '내가 담당하는 연락처에서만 할 수 있습니다.',
+      opportunities: '내가 담당하는 영업 기회에서만 할 수 있습니다.',
+      tasks: '내가 담당하는 작업에서만 할 수 있습니다.',
+      approvals: '내가 신청한 승인에서만 할 수 있습니다.',
+      record: '내가 담당하는 레코드에서만 할 수 있습니다.',
+    },
+  },
+  approvalCenter: {
+    openRequest: '요청 열기',
+  },
   greeting: {
     morning: '좋은 아침입니다, {{name}}님',
     afternoon: '좋은 오후입니다, {{name}}님',
@@ -49,71 +79,14 @@ export const crmKoKR: CrmWording = {
   reportSections: '보고서 섹션',
   reportsTitle: '보고서',
   keyFigures: '핵심 지표',
-  mailManageAccounts: '메일 계정 관리',
   dock: {
     placeholder: '무엇이든 물어보세요…',
     attach: '파일 첨부',
     model: '모델',
-    placeholderFor: {
-      leads: '이 리드에 대해 무엇이든 물어보세요…',
-      opportunities: '이 영업 기회에 대해 무엇이든 물어보세요…',
-      companies: '이 회사에 대해 무엇이든 물어보세요…',
-      contacts: '이 연락처에 대해 무엇이든 물어보세요…',
-      tasks: '이 작업에 대해 무엇이든 물어보세요…',
-      approvals: '이 승인에 대해 무엇이든 물어보세요…',
-    },
-    open: 'AI에게 묻기',
     suggestions: '추천 질문',
     q: {
       home: {
         analyze: '매출을 분석하고 보고서 작성',
-      },
-      leads: {
-        first: '어떤 새 리드에 먼저 연락해야 하나요?',
-        quiet: '연락이 끊긴 리드는 어떤 것인가요?',
-      },
-      opportunities: {
-        closing: '이번 달에 성사될 것으로 예상되는 영업 기회는 무엇인가요?',
-        risk: '위험한 영업 기회는 무엇인가요?',
-      },
-      companies: {
-        quiet: '최근 연락하지 않은 회사는 어디인가요?',
-      },
-      contacts: {
-        quiet: '최근 연락하지 않은 사람은 누구인가요?',
-      },
-      tasks: {
-        overdue: '기한이 지난 것은 무엇인가요?',
-        week: '이번 주에 할 일은 무엇인가요?',
-      },
-      approvals: {
-        waiting: '내 결정을 기다리는 승인은 무엇인가요?',
-      },
-      lead: {
-        next: '이 리드는 추진할 가치가 있나요? 다음 단계는 무엇인가요?',
-        summary: '이 리드 요약',
-        email: '후속 조치 이메일 초안 작성',
-      },
-      opportunity: {
-        missing: '이 영업 기회를 진전시키려면 무엇이 부족한가요?',
-        risk: '이 영업 기회의 위험 요소는 무엇인가요?',
-        progress: '최근 진행 상황 요약',
-      },
-      company: {
-        latest: '이 회사의 최근 소식은 무엇인가요?',
-        contacts: '주요 연락처는 누구인가요?',
-        deals: '진행 중인 영업 기회는 무엇인가요?',
-      },
-      contact: {
-        exchanges: '이 사람과 주고받은 내용 요약',
-        deals: '이 사람이 관여한 영업 기회는 무엇인가요?',
-        email: '후속 조치 이메일 초안 작성',
-      },
-      task: {
-        prepare: '이 작업 준비 도와주기',
-      },
-      approval: {
-        decide: '이 요청을 승인해야 하나요?',
       },
     },
   },
@@ -129,6 +102,7 @@ export const crmKoKR: CrmWording = {
     retry: '다시 시도',
     showAllIn: '{{list}}에서 {{count}}건 모두 보기',
     answering: 'AI가 답변하는 중…',
+    noAnswer: 'AI가 답변하지 않았습니다. 검색 결과로 돌아가 다시 질문하세요.',
     backToResults: '결과로 돌아가기',
     continueAsking: '계속 질문하기',
     askAbout: 'AI에게 묻기: {{text}}',
@@ -174,7 +148,6 @@ export const crmKoKR: CrmWording = {
     partial: '메일 서비스가 다음 수신자를 거부했습니다: {{recipients}}.',
     unknown:
       '이메일 발송 여부를 확인할 수 없습니다. 다시 보내기 전에 메일함을 확인하세요.',
-    failed: '이메일을 보낼 수 없습니다. 메일함에서 발송 결과를 확인하세요.',
     logFailed:
       '이메일은 보냈지만 이후 처리를 완료할 수 없습니다. 새로고침한 후 다시 시도하세요.',
     noAccount:
@@ -350,12 +323,12 @@ export const crmKoKR: CrmWording = {
       title: '설정',
       chatModels: '사용 가능한 모델',
       chatModelsHint:
-        '대화는 이 모델들로 답합니다. 선택하지 않으면 활성화된 서비스의 모든 모델(나중에 추가된 모델 포함)이 제공됩니다.',
-      allModels: '활성화된 모든 모델',
+        '대화는 이 모델들로 답합니다. 활성화된 모델 서비스의 채팅 모델 중에서 선택합니다.',
+      chatModelsRequired: '모델을 하나 이상 선택하세요.',
       startModel: '기본 모델',
       startModelHint:
         '새 대화는 이 모델로 시작하며, 대화 중에 바꿀 수 있습니다.',
-      startModelAuto: '자동({{model}})',
+      startModelAuto: '자동(사용 가능한 첫 번째 모델)',
       noMatchingModels: '일치하는 모델이 없습니다',
       modelsSummary: '모델 {{count}}개 · 기본 {{model}}',
       model: '모델',
@@ -374,7 +347,8 @@ export const crmKoKR: CrmWording = {
       '무엇이 꺼져 있든 사람은 언제든지 레코드에서 {{agent}}을(를) 실행할 수 있습니다.',
     manualNoteTasksAgent:
       '무엇이 꺼져 있든 작업의 담당자나 참여자는 언제든지 작업에서 {{agent}}을(를) 실행할 수 있습니다.',
-    decides: '제안만 할 뿐이며, 수락 여부는 담당자가 수신함에서 결정합니다.',
+    decides:
+      '제안만 할 뿐이며, 수락 여부는 담당자가 ‘결정 대기’에서 결정합니다.',
     decidesTasks:
       '아무것도 변경하지 않으며, 작업의 담당자와 참여자가 작업에서 읽고 설명에 반영할 수 있습니다.',
     decidesSignals:
@@ -495,9 +469,7 @@ export const crmKoKR: CrmWording = {
     sent: '이메일을 보냈습니다. 제안이 수락되었습니다.',
     openComposer: '메일 작성기에서 편집',
     addCc: '참조',
-    notReady: '먼저 받는 사람, 제목, 메시지를 입력하세요.',
     noMailbox: '여기서 보내려면 메일함을 연결하세요. 지금은 초안을 복사하세요.',
-    noIdentity: '이 메일함에는 보낼 수 있는 주소가 없습니다.',
   },
   approvalQuick: {
     titlePlaceholder: '승인 요청 내용',
@@ -506,7 +478,6 @@ export const crmKoKR: CrmWording = {
     searchDeals: '영업 기회 검색…',
     saveDraft: '임시 저장',
     submit: '제출',
-    approverFirst: '제출하려면 승인자를 선택하세요',
   },
   companyGroups: {
     general: '일반',
@@ -530,9 +501,9 @@ export const crmKoKR: CrmWording = {
   regionSearch: '시/도 또는 국가 검색…',
   regionNoMatch: '해당 이름의 시/도 또는 국가가 없습니다',
   loadMore: '더 불러오기',
+  loadMoreFailed: '더 불러오지 못했습니다.',
   justNow: '방금',
   tabScope: {
-    followUps: 'Follow-ups of this {{entity}}',
     tasks: '이 {{entity}}에 연결된 작업',
     approvals: '이 {{entity}}에 대한 승인',
     contacts: '이 {{entity}}의 연락처',
@@ -542,7 +513,11 @@ export const crmKoKR: CrmWording = {
   },
   detailsGroup: '세부 정보',
   requiredField: '필수 항목입니다',
+  invalidEmail: '올바른 이메일 주소를 입력하세요',
+  nonNegative: '0 또는 양수를 입력하세요',
+  invalidNumber: '숫자를 입력하세요',
   openWebsite: '새 탭에서 웹사이트 열기',
+  openLink: '새 탭에서 링크 열기',
   openLinkedin: '새 탭에서 LinkedIn 열기',
   noTasks: '아직 작업이 없습니다',
   noTasksOnDay: '이 날에는 작업이 없습니다',
@@ -630,6 +605,7 @@ export const crmKoKR: CrmWording = {
       accepted: '수락됨',
       dismissed: '무시됨',
       superseded: '대체됨',
+      lapsed: '더 이상 적용되지 않음',
       failed: '실패',
       done: '처리됨',
     },
@@ -833,7 +809,17 @@ export const crmKoKR: CrmWording = {
   mine: '내 항목',
   involved: '내 항목',
   listScope: '레코드 범위',
-  team: '팀',
+  approvalTabs: {
+    all: '전체',
+    asked: '내 요청',
+    waiting: '내 승인 대기',
+    decided: '내가 처리함',
+    empty: {
+      asked: '아직 요청한 승인이 없습니다.',
+      waiting: '승인을 기다리는 요청이 없습니다.',
+      decided: '아직 처리한 요청이 없습니다.',
+    },
+  },
   search: '레코드 검색…',
   filterList: '이 목록 필터링',
   filterIn: '{{list}} 필터링…',
@@ -973,7 +959,6 @@ export const crmKoKR: CrmWording = {
     title: 'AI 검토',
     running: 'AI가 요청을 검토하는 중…',
     failed: 'AI가 검토하지 못했습니다',
-    superseded: '승인에서 직접 결정됨',
     working: '검토 중',
     again: 'AI 검토 다시 실행',
     retired: {
@@ -1039,7 +1024,7 @@ export const crmKoKR: CrmWording = {
   },
   decisionHint: {
     submit:
-      '{{approver}}님에게 결정을 요청합니다. 제출한 후에는 편집할 수 없고 철회만 할 수 있습니다.',
+      '영업 관리자에게 결정을 요청하며, 그중 한 명이 결정합니다. 제출한 후에는 편집할 수 없고 철회만 할 수 있습니다.',
     withdraw:
       '승인자는 더 이상 이 요청을 처리하지 않습니다. "철회됨" 상태로 돌아가며, 편집한 후 다시 제출할 수 있습니다.',
     approve:
@@ -1064,10 +1049,19 @@ export const crmKoKR: CrmWording = {
   leadConversionRate: '리드 전환율',
   teamSection: '팀',
   scopeMine: '내 항목',
-  scopeTeam: '팀',
   newLeads: '이번 달 새 리드',
   convertedLeads: '이번 달 전환',
   pooledLeads: '리드 풀',
+  // Dragging a board's cards, for screen readers (board-drag.ts).
+  boardDrag: {
+    card: '카드',
+    instructions:
+      '스페이스바를 눌러 카드를 집고, 왼쪽/오른쪽 화살표 키로 열을 옮긴 다음, 스페이스바로 놓으세요. Esc 키를 누르면 취소됩니다.',
+    pickedUp: '{{column}}에서 {{name}} 카드를 집었습니다',
+    movedOver: '{{name}} 카드가 {{column}} 위에 있습니다',
+    dropped: '{{name}} 카드를 {{column}}에 놓았습니다',
+    cancelled: '{{name}} 카드 이동을 취소했습니다',
+  },
   // The lead pool (lead-pool.tsx).
   pool: {
     tab: '풀',
@@ -1132,7 +1126,7 @@ export const crmKoKR: CrmWording = {
       shown: '“{{title}}”에 대한 {{agent}}의 제안',
     },
     replaced:
-      '“{{title}}”에 대한 이 제안은 레코드와 수신함에서 더 새로운 제안으로 대체되었습니다.',
+      '“{{title}}”에 대한 이 제안은 레코드와 ‘결정 대기’에서 더 새로운 제안으로 대체되었습니다.',
   },
   agentWork: {
     names: {
@@ -1184,8 +1178,6 @@ export const crmKoKR: CrmWording = {
   agentConversationSource: 'CRM',
   agentSearchSource: 'CRM 검색',
   authz: {
-    group: 'CRM',
-    capabilities: 'CRM 기능',
     sales: '영업 기능',
     roles: {
       salesManager: '영업 관리자',
@@ -1205,25 +1197,25 @@ export const crmKoKR: CrmWording = {
     pages: {
       home: '개요',
       record: '레코드 페이지',
-      decisions: '수신함의 AI 제안',
+      decisions: '결정 대기',
       agents: 'Agents',
       runnerAgents: 'Agent (러너 제공)',
       reports: '보고서',
-      agentChat: 'AI 대화',
       whatsapp: 'WhatsApp',
     },
   },
   inbox: {
-    suggestions: 'AI 제안',
-    showHandled: '처리된 제안 보기',
-    hideHandled: '숨기기',
-    noHandled: '아직 처리된 제안이 없습니다.',
+    suggestions: '결정 대기',
   },
   decisions: {
-    empty: '기다리고 있는 항목이 없습니다.',
+    waiting: '대기 중',
     handled: '처리됨',
+    handledWindow:
+      '최근 {{days}}일만 표시합니다. 이전 항목은 각 레코드에서 확인하세요.',
+    description:
+      '백그라운드에서 Agents가 작업한 결과로, 내 결정을 기다리고 있습니다.',
+    empty: '기다리고 있는 항목이 없습니다.',
   },
-  settings: '일반',
   leadCapture: {
     aiTab: 'AI로 정리',
     formTab: '양식 작성',
@@ -1323,34 +1315,18 @@ export const crmKoKR: CrmWording = {
       '텍스트가 변경되었습니다. 영업 기회를 대체하려면 다시 정리하세요.',
     create: '영업 기회 만들기',
   },
-  settingsDescription: '기본값과 알림 설정입니다.',
   business: '기본값',
-  reminders: '알림',
+  timeLimits: '기한 설정',
   guidance: '비즈니스 가이드',
-  guidanceHint:
-    '모든 대화와 모든 후속 조치, 검토, 준비에서 AI가 참고하는 내용입니다. 회사 소개, 에디션과 가격, 후속 조치 시점과 승인 요청 시점 등을 작성하세요. Markdown 형식입니다.',
-  guidanceShipped: '기본 가이드입니다. 알림 일수와 AI 작업 언어를 따릅니다.',
+  guidanceHint: 'Agent가 따르는 회사 정보, 가격, 후속 조치 규칙입니다.',
+  guidanceShipped:
+    '기본 가이드입니다. 기한 설정의 일수와 AI 작업 언어를 따릅니다.',
   guidanceCustom:
     '저장한 가이드를 사용 중입니다. "기본값으로 복원"을 누르면 기본 가이드로 돌아갑니다.',
   guidanceRestore: '기본값으로 복원',
   guidanceRestoreTitle: '비즈니스 가이드를 기본값으로 복원할까요?',
   guidanceRestoreHint:
     '여기에 작성한 내용이 기본 템플릿으로 바뀌고 즉시 저장됩니다. 되돌릴 수 없습니다.',
-  notifications: {
-    heading: '앱 내 알림',
-    notifyApprovals: '승인 알림',
-    notifyApprovalsHint:
-      '요청이 제출되거나 철회되면 승인자에게, 승인되거나 반려되면 신청자에게 알립니다.',
-    notifyRecordChanges: '레코드 변경 알림',
-    notifyRecordChangesHint:
-      '레코드의 담당자가 바뀌면 새 담당자에게, 작업에 초대되거나 제외되거나 작업 일정이 변경되거나 취소되면 작업 참여자에게, AI가 회사의 소식을 찾으면 해당 회사를 담당하는 영업 사원에게 알립니다.',
-    notifyComments: '댓글 알림',
-    notifyCommentsHint:
-      '댓글에서 @멘션된 동료에게, 그리고 누군가 스레드에 답글을 달면 해당 스레드에 글을 쓴 모든 사람에게 알립니다.',
-    notifyTaskReminders: '작업 알림',
-    notifyTaskRemindersHint:
-      '시간이 지정된 작업이 시작되기 전에 담당자와 참여자에게 알립니다. 날짜만 있는 작업은 알리지 않습니다.',
-  },
   settingsSaved: '설정을 저장했습니다',
   searchRecords: '입력하여 검색',
   noMatches: '일치하는 레코드가 없습니다',
@@ -1381,7 +1357,8 @@ export const crmKoKR: CrmWording = {
   cancelTaskDescription:
     '취소됨으로 표시되고 참여 중인 동료에게 알림이 전송됩니다. 나중에 다시 열 수 있습니다.',
   completeTaskOf: '완료: {{name}}',
-  newApproval: '승인 요청',
+  newApproval: '새 승인',
+  newApprovalOwnerOnly: '이 영업 기회의 담당자만 승인을 만들 수 있습니다.',
   linkExisting: '기존 항목 연결',
   opportunitySuffix: ' 영업 기회',
   conversionImpact:
@@ -1398,8 +1375,7 @@ export const crmKoKR: CrmWording = {
     noOpenOpportunity: '검증됨 또는 고객이지만 진행 중인 영업 기회 없음',
     staleLeads: '{{days}}일 이상 연락 없음, 예정된 일 없음',
     pooledLeads: '담당자가 없는 리드, 누구나 가져갈 수 있음',
-    staleLeadsRecall:
-      '{{days}}일 이상 연락 없음, 예정된 일 없음, 매일 풀로 회수',
+    staleLeadsRecall: '{{days}}일 이상 연락·일정 없음, 풀로 회수',
     staleCompanies: '{{days}}일 이상 연락 없음',
     staleOpportunities: '{{days}}일 이상 연락 없음, 예정된 일 없음',
     newLeads: '이번 달 생성된 리드',
@@ -1431,6 +1407,8 @@ export const crmKoKR: CrmWording = {
   addToOpportunity: '추가',
   yourDecision: '내 결정 대기',
   youApprove: '내가 승인자입니다',
+  approversAnyOne: '{{names}} (한 명만 결정하면 됨)',
+  approversShort: '{{name}} 포함 {{total}}명 (한 명만)',
   joinOpportunityTitle: '{{name}}님을 이 영업 기회에 추가',
   joinOpportunityHint: '이 사람이 영업 기회에서 맡는 역할을 선택하세요.',
   removeContactTitle: '{{name}}님을 이 영업 기회에서 제거할까요?',
@@ -1463,8 +1441,10 @@ export const crmKoKR: CrmWording = {
   editValue: '이 값 편집',
   copiedValue: '복사됨',
   refresh: '새로고침',
-  moreFields: '더 보기: {{fields}}',
-  fewerFields: '필드 줄이기',
+  moreGroups: {
+    company: { more: '회사 정보 더 보기', fewer: '회사 정보 접기' },
+    contact: { more: '연락처 정보 더 보기', fewer: '연락처 정보 접기' },
+  },
   showLess: '간단히 보기',
   prompts: {
     analyzeSales:
@@ -1479,14 +1459,6 @@ export const crmKoKR: CrmWording = {
       '이 승인 요청을 검토하세요. 결정은 내리지 말고 위험 요소와 누락된 정보를 요약하세요.',
   },
   agentPanel: {
-    title: 'AI',
-    history: '대화',
-    newConversation: '새 대화',
-    openFullPage: '전체 페이지로 열기',
-    close: '닫기',
-    attachHint:
-      '파일 첨부: AI는 이미지를 볼 수 있으며, 다른 파일은 이름만 볼 수 있습니다',
-    model: '모델',
     removePin: '{{label}} 제거',
     notSetUp:
       '어시스턴트를 사용할 수 없습니다. 관리자에게 시스템 설정 → AI → 모델에서 모델 서비스를 설정하도록 요청하세요.',
@@ -1497,41 +1469,13 @@ export const crmKoKR: CrmWording = {
     tooManyFiles: '메시지 하나에 최대 {{count}}개의 파일을 첨부할 수 있습니다.',
   },
   agentChat: {
-    // The conversations page while the assistant is switched off.
-    switchedOff: '관리자가 {{name}}을(를) 껐습니다.',
-    new: '새 대화',
-    collapse: '접기',
-    collapseHint: '이전 페이지로 돌아가고 대화는 사이드 패널에 표시합니다',
-    actions: '대화 작업',
-    lastYours: '나: ',
-    lastFrom: '{{name}}: ',
     copy: '복사',
     copied: '복사됨',
-    list: '대화',
-    startedFrom: '시작 위치',
-    aiCard: 'AI 제안',
-    archivedList: '보관된 대화',
-    empty: '아직 대화가 없습니다',
-    emptyDescription:
-      'Agent에게 레코드에 대해 물어보세요. Agent가 제안한 변경 사항은 확인한 후에 적용됩니다.',
-    nothingOpen: '대화를 선택하거나 새 대화를 시작하세요',
-    noAgent: '아직 Agent가 없습니다',
-    noAgentDescription: '시스템 설정 → AI → 모델에서 모델 서비스를 설정하세요.',
     manageAgents: '모델 설정',
-    send: '보내기',
-    sending: '보내는 중…',
-    notSent: '보내지 못함',
-    sendAgain: '다시 보내기',
-    archive: '보관',
-    restore: '복원',
-    showArchived: '보관된 항목 보기',
-    hideArchived: '보관된 항목 숨기기',
-    noArchived: '보관된 대화가 없습니다',
-    archivedNote: '보관된 대화입니다.',
     unread: '읽지 않음',
-    jumpToLatest: '최신 메시지로 이동',
     untitled: '제목 없는 대화',
-    you: '나',
+    lastYours: '나: ',
+    lastFrom: '{{name}}: ',
     working: '{{agent}}: {{step}}',
     step: {
       thinking: '생각하는 중…',
@@ -1550,14 +1494,6 @@ export const crmKoKR: CrmWording = {
       working: '작업하는 중…',
       plan: '변경 사항을 계획으로 정리하는 중…',
     },
-    notFound: '이 대화는 존재하지 않습니다.',
-    backToList: '대화 목록으로 돌아가기',
-    retry: '다시 시도',
-    outcome: {
-      failed: '답변이 완료되지 않았습니다.',
-      cancelled: '답변이 중지되었습니다.',
-      interrupted: '답변이 중단되었습니다.',
-    },
     offline: {
       agentMissing: '이 Agent는 더 이상 존재하지 않습니다',
       agentArchived: '이 Agent는 보관되었습니다',
@@ -1569,6 +1505,7 @@ export const crmKoKR: CrmWording = {
   },
   plans: {
     agent: 'Agent',
+    ownMeta: '제안된 변경 · {{time}}',
     meta: '{{agent}}이(가) 제안한 변경 사항 · {{time}}',
     status: {
       pending: '대기 중',
@@ -1653,7 +1590,6 @@ export const crmKoKR: CrmWording = {
     },
   },
   entity: {
-    followUps: 'follow-up',
     leads: '리드',
     companies: '회사',
     contacts: '연락처',
@@ -1739,6 +1675,8 @@ export const crmKoKR: CrmWording = {
     },
     linkFailed:
       '해당 레코드를 변경할 수 없거나 레코드가 더 이상 존재하지 않습니다',
+    linkNotAllowed:
+      '연결된 레코드를 편집할 권한이 없어 이 연결을 변경할 수 없습니다.',
     updateFailed: '대화를 업데이트할 수 없습니다',
     gone: '이 대화는 더 이상 존재하지 않습니다',
     loadFailed: 'WhatsApp 대화를 불러올 수 없습니다',
@@ -1816,6 +1754,8 @@ export const crmKoKR: CrmWording = {
   whatsappSettings: {
     title: 'WhatsApp 연결',
     description: 'Meta의 Cloud API를 통해 회사의 WhatsApp 번호를 연결합니다.',
+    setup: '연결 설정',
+    actions: '번호 작업',
     app: 'Meta 앱',
     appBody:
       '모든 번호가 연결되는 앱입니다. 앱 시크릿은 각 전송을 검증하며 서버에만 보관됩니다.',
@@ -1922,12 +1862,11 @@ export const crmKoKR: CrmWording = {
     },
   },
   navigation: {
+    businessSettings: '업무 설정',
+    customFields: '사용자 지정 필드',
     reports: '보고서',
-    inbox: '수신함',
-    conversations: '모든 대화',
     records: '레코드',
     communication: '커뮤니케이션',
-    mailbox: '메일',
     whatsapp: 'WhatsApp',
     settings: '설정',
     users: '사용자',
@@ -1938,16 +1877,17 @@ export const crmKoKR: CrmWording = {
     demoData: '데모 데이터',
     agentWork: 'Agents',
     guidance: '비즈니스 가이드',
-    general: '일반',
-    approvalFlow: '승인 프로세스',
     agentList: 'Agent',
     models: '모델',
     skills: '스킬',
     usage: '사용량',
   },
   settingsCards: {
-    general: 'CRM이 사용하는 시간대, 통화, AI 언어와 CRM이 보내는 알림입니다.',
-    approvalFlow: '누가 승인할 수 있는지, 그리고 승인이 거치는 상태입니다.',
+    businessSettings: 'CRM의 기본값과 기한 설정입니다.',
+    customFields: '회사와 연락처에 직접 추가한 필드입니다.',
+    defaults: 'CRM이 사용하는 시간대, 통화, AI 언어입니다.',
+    timeLimits:
+      '얼마나 미리 알릴지, 연락 없이 며칠이 지나면 정체로 볼지, 며칠 뒤 다시 검토할지 정합니다.',
     demoEnvironment: '데모 사이트의 가상 데이터를 생성, 삭제, 초기화합니다.',
     users: '계정, 각 사용자가 가진 역할, 초대입니다.',
     roles:
@@ -2154,9 +2094,8 @@ export const crmKoKR: CrmWording = {
         administration: '관리',
       },
       pages: {
-        'crm-agent-chat': 'Agent 대화',
         'crm-record': '레코드 페이지',
-        'crm-decisions': 'AI 제안',
+        'crm-decisions': '결정 대기',
         agents: '러너 Agent',
         scheduler: {
           schedules: '예약 작업',
@@ -2396,14 +2335,11 @@ export const crmKoKR: CrmWording = {
       },
       categories: {
         accounts: '계정',
-        records: '레코드',
+        records: '배정',
         tasks: '작업',
         comments: '댓글',
         signals: '회사 시그널',
-        approvals: '승인',
       },
-      switchRule:
-        '설정 › 일반 › 알림에서 "{{switch}}"이(가) 켜져 있을 때 보냅니다(기본값: 켜짐).',
       always:
         '변경한 본인, 삭제된 레코드, 비활성화된 계정에는 보내지 않으며, 받는 사람이 아직 해당 레코드를 볼 수 있을 때만 전달됩니다.',
       crmLanguage:
@@ -2452,7 +2388,7 @@ export const crmKoKR: CrmWording = {
         taskStarting: {
           name: '작업 시작 임박',
           trigger:
-            '날짜만이 아니라 시간이 지정된 작업이 곧 시작됩니다. 얼마나 미리 알릴지는 설정 › 일반 › 알림에서 정합니다.',
+            '날짜만이 아니라 시간이 지정된 작업이 곧 시작됩니다. 얼마나 미리 알릴지는 설정 › 업무 설정 › 기한 설정에서 정합니다.',
           recipients: '작업 담당자와 참여자.',
           rule: '같은 작업, 같은 시작 시간에 대해 한 사람당 한 번만 알립니다.',
         },
@@ -2477,25 +2413,10 @@ export const crmKoKR: CrmWording = {
           recipients: '회사 담당자와 그 회사의 진행 중인 영업 기회 담당자.',
           rule: '같은 소식에 대해 한 사람당 한 번만 알리며, 열면 회사의 시그널 탭으로 이동합니다.',
         },
-        approvalPending: {
-          name: '승인 요청',
-          trigger: '승인 요청이 제출됩니다.',
-          recipients: '승인자.',
-        },
         approvalWithdrawn: {
           name: '승인 요청 철회',
           trigger: '신청자가 제출한 요청을 철회합니다.',
           recipients: '승인자.',
-        },
-        approvalApproved: {
-          name: '승인 요청 승인됨',
-          trigger: '승인자가 요청을 승인합니다.',
-          recipients: '신청자.',
-        },
-        approvalRejected: {
-          name: '승인 요청 반려됨',
-          trigger: '승인자가 요청을 반려합니다.',
-          recipients: '신청자.',
         },
       },
       variableText: {
@@ -2507,35 +2428,56 @@ export const crmKoKR: CrmWording = {
       },
     },
   },
-  approvalFlow: {
-    title: '승인 프로세스',
-    description:
-      '누가 승인할 수 있는지, 그리고 승인이 초안부터 결정까지 거치는 상태입니다. 상태는 제품에서 정해져 있으며, 승인할 수 있는 사람은 직접 설정합니다.',
-    approvers: {
-      title: '승인할 수 있는 사람',
-      configure: '승인자',
-      hint: '신청자는 이 역할과 사람 중에서 승인자를 선택하며, 그중 한 명이면 충분합니다. 변경 사항은 이후에 만든 승인에만 적용되며, 기존 승인(초안 포함)은 만들 때의 규칙을 유지합니다.',
-      roles: '역할',
-      people: '사람',
-      now: '현재 승인자: {{names}}. 각 승인자는 활성 상태여야 하며 승인 결정 권한을 가져야 합니다.',
-      nobody:
-        '현재 승인자가 없습니다. 지정된 사람 중 활성 상태이면서 승인 결정 권한을 가진 사람이 없습니다.',
-      changed: '버전 {{revision}}, {{name}}님이 {{time}}에 설정했습니다.',
-      default: '기본값: 영업 관리자.',
+  customFields: {
+    add: '필드 추가',
+    edit: '필드 편집',
+    label: '필드 이름',
+    type: '필드 유형',
+    options: '선택지',
+    optionsHint: '한 줄에 하나씩 입력합니다.',
+    required: '필수',
+    requiredHint:
+      '양식에서 입력을 요구하며, 편집할 때 비울 수 없습니다. 리드 전환으로 만들어진 회사처럼 CRM이 직접 만드는 레코드는 비워 둘 수 있습니다.',
+    status: '상태',
+    on: '사용',
+    off: '사용 안 함',
+    turnOn: '사용',
+    turnOff: '사용 안 함',
+    moveUp: '위로 이동',
+    moveDown: '아래로 이동',
+    actions: '필드 작업',
+    empty: '아직 사용자 지정 필드가 없습니다.',
+    typeLocked: '필드 유형은 추가한 뒤에 바꿀 수 없습니다.',
+    offHint:
+      '사용하지 않는 필드는 어디에도 표시되지 않습니다. 값은 보관되며 다시 사용하면 돌아옵니다.',
+    drag: '끌어서 순서 변경',
+    delete: '삭제',
+    deleteTitle: '‘{{name}}’을(를) 삭제할까요?',
+    deleteHint:
+      '레코드 {{count}}개에 이 필드의 값이 있습니다. 삭제하면 해당 값도 함께 지워지며 되돌릴 수 없습니다. 변경 기록에는 필드 이름이 계속 표시됩니다.',
+    deleteHintEmpty:
+      '이 필드에 값이 있는 레코드가 없습니다. 삭제하면 되돌릴 수 없으며, 변경 기록에는 필드 이름이 계속 표시됩니다.',
+    types: {
+      text: '텍스트',
+      textarea: '긴 텍스트',
+      number: '숫자',
+      date: '날짜',
+      select: '단일 선택',
+      multi: '다중 선택',
+      url: '링크',
     },
-    diagram: '승인 프로세스 다이어그램',
-    end: '종료',
-    steps: '단계',
-    and: ' 및 ',
-    who: {
-      submit:
-        '신청자가 승인할 수 있는 사람 중에서 승인자를 선택한 후 제출합니다. 철회된 요청은 변경한 후 다시 제출할 수 있습니다.',
-      withdraw: '요청이 결정을 기다리는 동안 신청자가 철회할 수 있습니다.',
-      approve: '선택된 승인자이며, 신청자 본인은 승인자가 될 수 없습니다.',
-      reject: '선택된 승인자이며, 신청자 본인은 승인자가 될 수 없습니다.',
+    errors: {
+      builtInLabel: '기본 필드와 이름이 같습니다. 다른 이름을 입력하세요.',
+      field: '필드를 저장하지 못했습니다.',
+      key: '필드를 저장하지 못했습니다. 페이지를 새로 고친 뒤 다시 시도하세요.',
+      label: '255자 이내로 이름을 입력하세요.',
+      type: '유형을 선택하세요.',
+      options: '선택지를 1~100개, 각각 255자 이내로 입력하세요.',
+      duplicateLabel: '같은 이름의 필드가 이미 있습니다.',
+      typeChanged: '필드 유형은 추가한 뒤에 바꿀 수 없습니다.',
+      removed: '필드는 삭제할 수 없습니다. 대신 사용 안 함으로 바꾸세요.',
+      tooMany: '개체마다 사용자 지정 필드는 최대 30개입니다.',
     },
-    final:
-      '{{states}} 상태가 되면 요청이 종료됩니다. 다시 요청하려면 새 승인을 요청하세요.',
   },
   signals: {
     tab: '시그널',
@@ -2579,7 +2521,6 @@ export const crmKoKR: CrmWording = {
       '관심 등록됨: 매주 웹에서 소식을 확인합니다. 클릭하면 관심 등록을 해제합니다.',
   },
   entities: {
-    followUps: 'Follow-ups',
     leads: '리드',
     companies: '회사',
     contacts: '연락처',
@@ -2588,20 +2529,6 @@ export const crmKoKR: CrmWording = {
     approvals: '승인',
   },
   fields: {
-    customerLevel: 'Customer level',
-    mainCategory: 'Main procurement category',
-    lastContactAt: 'Last contact',
-    nextFollowUpAt: 'Next follow-up',
-    followUpCycle: 'Follow-up cadence (days)',
-    requirementNotes: 'Requirement notes',
-    wechat: 'WeChat / social',
-    tradeTerm: 'Trade term',
-    paymentMethod: 'Payment method',
-    followUpAt: 'Follow-up date',
-    method: 'Method',
-    content: 'Follow-up content',
-    feedback: 'Customer feedback & next plan',
-    nextPlan: 'Next plan',
     id: '레코드 ID',
     name: '이름',
     leadName: '이름',
@@ -2685,9 +2612,6 @@ export const crmKoKR: CrmWording = {
     timeZone: '비즈니스 시간대',
     aiLanguage: 'AI 작업 언어',
     businessGuidance: '비즈니스 가이드',
-    assistantDock: '페이지 하단의 질문 상자',
-    assistantDockHint:
-      '모든 사용자에게 적용됩니다. 끄면 오른쪽 위의 ✨ 버튼으로 AI에게 질문합니다.',
     decision: '결정',
     comment: '댓글',
     taskReminderMinutes: '작업 알림 (몇 분 전)',
@@ -2699,39 +2623,6 @@ export const crmKoKR: CrmWording = {
     companyType: '회사 유형',
   },
   options: {
-    websiteInquiry: 'Website inquiry',
-    alibaba: 'Alibaba.com',
-    linkedin: 'LinkedIn',
-    coldEmail: 'Cold email',
-    socialMedia: 'Social media',
-    customsData: 'Customs data',
-    a: 'A',
-    b: 'B',
-    c: 'C',
-    FOB: 'FOB',
-    CIF: 'CIF',
-    EXW: 'EXW',
-    DDP: 'DDP',
-    tt: 'T/T',
-    lc: 'L/C',
-    dp: 'D/P',
-    da: 'D/A',
-    oa: 'O/A',
-    paypal: 'PayPal',
-    westernUnion: 'Western Union',
-    videoMeeting: 'Video meeting',
-    customerVisit: 'Customer visit',
-    sampleShipment: 'Sample shipment',
-    wechat: 'WeChat',
-    '3': 'Every 3 days',
-    '7': 'Every 7 days',
-    '14': 'Every 14 days',
-    '30': 'Every 30 days',
-    lead: 'Lead',
-    inquiry: 'Inquiry',
-    quotation: 'Quotation',
-    sampling: 'Sampling',
-    repurchase: 'Repeat order',
     manufacturing: '제조',
     technology: '기술 / 소프트웨어',
     telecommunications: '통신',
@@ -2850,6 +2741,7 @@ export const crmKoKR: CrmWording = {
     merged: '리드 병합됨',
   },
   errors: {
+    invalidCustomFields: '사용자 지정 필드를 저장하지 못했습니다.',
     demoReadOnly: '데모 모드가 켜져 있습니다. 데이터를 수정할 수 없습니다.',
     serverError: '문제가 발생했습니다. 다시 시도하세요.',
     invalidInput: '값을 확인한 후 다시 시도하세요.',
@@ -2880,6 +2772,8 @@ export const crmKoKR: CrmWording = {
     notFound: '레코드를 사용할 수 없거나 접근 권한이 없습니다.',
     invalidOwner: '활성 상태인 영업 사용자를 담당자로 선택하세요.',
     convertedReadOnly: '전환된 리드는 읽기 전용입니다.',
+    approvalsClosed:
+      '승인 흐름이 아직 활성화되지 않았습니다. 관리자에게 시스템 설정 › 승인에서 활성화해 달라고 요청하세요.',
     approvalLocked: '현재 상태에서는 이 승인을 변경할 수 없습니다.',
     relatedRecords:
       '관련 레코드 때문에 변경할 수 없습니다. 먼저 연결을 해제하세요.',
@@ -2889,16 +2783,14 @@ export const crmKoKR: CrmWording = {
     opportunityHasTasks:
       '이 영업 기회에는 현재 회사와 관련된 작업이 있어 다른 회사로 옮길 수 없습니다.',
     endBeforeStart: '종료 시간은 작업 시간 이후여야 합니다.',
-    selfApproval: '다른 승인자가 있을 때는 자신을 승인자로 선택할 수 없습니다.',
+    selfApproval: '다른 승인자가 있으므로 자신의 요청은 결정할 수 없습니다.',
     approvalOpportunity:
       '승인은 편집할 수 있는 영업 기회에 대해서만 요청할 수 있습니다.',
-    invalidApprover:
-      '시스템 설정 → 승인 프로세스에서 지정한 승인할 수 있는 사람 중에서 승인자를 선택하세요.',
+    noApprover:
+      '영업 관리자 역할을 가진 사용자가 없어 제출할 수 없습니다. 관리자에게 시스템 설정 → 사용자에서 지정해 달라고 요청하세요.',
     signalsUnavailable:
       '웹에서 회사를 확인하려면 시스템 설정 → AI → 모델에서 모델 서비스를 설정해야 합니다.',
     signalsFailed: '웹 검색에 실패했습니다. 나중에 다시 시도하세요.',
-    noApprovers:
-      '여기에 지정된 사람 중 활성 상태이면서 승인 결정 권한을 가진 사람이 없어 요청을 제출할 수 없습니다.',
     conflict: '이 레코드가 변경되었습니다. 새로고침한 후 다시 시도하세요.',
     aiBusy: '이전 메시지가 아직 답변을 기다리고 있습니다.',
     aiDisabled: 'AI 어시스턴트가 시스템 설정에서 꺼져 있습니다.',
@@ -2930,14 +2822,14 @@ export const crmKoKR: CrmWording = {
       '24시간 답장 가능 시간이 지났습니다. 이제 WhatsApp은 승인된 템플릿만 허용합니다.',
     noRecipient: '이 고객에게는 WhatsApp으로 보낼 수 있는 번호가 없습니다.',
     demoAccounts: '데모 계정을 만들 수 없습니다.',
-  },
-  followUpReminders: 'Follow-up reminders',
-  todayFollowUps: 'Due today',
-  overdueFollowUps: 'Overdue',
-  noFollowUpsToday: 'Nothing due today.',
-  noOverdueFollowUps: 'Nothing overdue.',
-  writeFollowUp: 'Log follow-up',
-  followUpGroups: {
-    detail: 'Follow-up details',
+    emailNotReady: '먼저 받는 사람, 제목, 메시지를 입력하세요.',
+    noSendIdentity: '이 메일함에는 보낼 수 있는 주소가 없습니다.',
+    mailNotSent:
+      '이메일을 보낼 수 없습니다. 메일함에서 발송 결과를 확인하세요.',
+    importTooLarge: '파일이 5MB를 초과합니다.',
+    importColumns:
+      '열 머리글은 필드 키여야 하며 한 번만 사용할 수 있습니다. 템플릿을 내려받아 확인하세요.',
+    invalidCsv:
+      '파일을 읽을 수 없습니다. 각 행의 셀 수는 머리글과 같아야 하고, 배열 필드는 올바른 JSON이어야 합니다.',
   },
 };

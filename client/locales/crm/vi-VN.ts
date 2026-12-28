@@ -1,9 +1,24 @@
-import type { CrmWording } from './index.js';
+import { crmEn, type CrmWording } from './index.js';
 
 // The CRM's copy in vi-VN: the same keys as `wording` in ./index.ts,
 // a string each. A key added there is added here too, or the type check
 // fails.
 export const crmViVN: CrmWording = {
+  // The foreign-trade desk (./index.ts). Its labels are the English copy
+  // until this language's own are written; what is written here is the page
+  // title, the four object names and the new-record heading.
+  trade: {
+    ...crmEn.trade,
+    title: 'Ngoại thương',
+    objects: {
+      ...crmEn.trade.objects,
+      products: 'Sản phẩm',
+      quotations: 'Báo giá',
+      orders: 'Đơn hàng',
+      payments: 'Thanh toán',
+    },
+    newRecord: '{{object}} mới',
+  },
   conversionRate: 'Tỷ lệ chuyển đổi',
   uncontacted: 'Khách hàng tiềm năng chờ liên hệ lần đầu',
   uncontactedCard: 'Khách hàng tiềm năng mới',
@@ -35,6 +50,21 @@ export const crmViVN: CrmWording = {
   opportunityName: 'Cơ hội {{name}}',
   workspace: 'Không gian bán hàng',
   dashboard: 'Tổng quan',
+  gate: {
+    noPermission: 'Vai trò của bạn không cho phép thao tác này.',
+    notOwn: {
+      leads: 'Chỉ có thể thao tác trên khách hàng tiềm năng do bạn phụ trách.',
+      companies: 'Chỉ có thể thao tác trên công ty do bạn phụ trách.',
+      contacts: 'Chỉ có thể thao tác trên liên hệ do bạn phụ trách.',
+      opportunities: 'Chỉ có thể thao tác trên cơ hội do bạn phụ trách.',
+      tasks: 'Chỉ có thể thao tác trên công việc do bạn phụ trách.',
+      approvals: 'Chỉ có thể thao tác trên phê duyệt do bạn gửi.',
+      record: 'Chỉ có thể thao tác trên bản ghi do bạn phụ trách.',
+    },
+  },
+  approvalCenter: {
+    openRequest: 'Mở yêu cầu',
+  },
   greeting: {
     morning: 'Chào buổi sáng, {{name}}',
     afternoon: 'Chào buổi chiều, {{name}}',
@@ -49,71 +79,14 @@ export const crmViVN: CrmWording = {
   reportSections: 'Các mục của báo cáo',
   reportsTitle: 'Báo cáo',
   keyFigures: 'Số liệu chính',
-  mailManageAccounts: 'Quản lý tài khoản email',
   dock: {
     placeholder: 'Hỏi bất cứ điều gì…',
     attach: 'Đính kèm tệp',
     model: 'Mô hình',
-    placeholderFor: {
-      leads: 'Hỏi bất cứ điều gì về khách hàng tiềm năng này…',
-      opportunities: 'Hỏi bất cứ điều gì về cơ hội này…',
-      companies: 'Hỏi bất cứ điều gì về công ty này…',
-      contacts: 'Hỏi bất cứ điều gì về liên hệ này…',
-      tasks: 'Hỏi bất cứ điều gì về công việc này…',
-      approvals: 'Hỏi bất cứ điều gì về phê duyệt này…',
-    },
-    open: 'Hỏi AI',
     suggestions: 'Câu hỏi gợi ý',
     q: {
       home: {
         analyze: 'Phân tích tình hình bán hàng và lập báo cáo',
-      },
-      leads: {
-        first: 'Nên liên hệ khách hàng tiềm năng mới nào trước?',
-        quiet: 'Khách hàng tiềm năng nào đã im lặng lâu?',
-      },
-      opportunities: {
-        closing: 'Cơ hội nào dự kiến chốt trong tháng này?',
-        risk: 'Cơ hội nào đang có rủi ro?',
-      },
-      companies: {
-        quiet: 'Công ty nào gần đây chưa được liên hệ?',
-      },
-      contacts: {
-        quiet: 'Gần đây tôi chưa liên lạc với ai?',
-      },
-      tasks: {
-        overdue: 'Có gì đang quá hạn?',
-        week: 'Tuần này tôi có những việc gì?',
-      },
-      approvals: {
-        waiting: 'Phê duyệt nào đang chờ tôi?',
-      },
-      lead: {
-        next: 'Khách hàng tiềm năng này có đáng theo đuổi không, bước tiếp theo là gì?',
-        summary: 'Tóm tắt khách hàng tiềm năng này',
-        email: 'Soạn email theo dõi',
-      },
-      opportunity: {
-        missing: 'Cơ hội này còn thiếu gì để tiến triển?',
-        risk: 'Cơ hội này có những rủi ro gì?',
-        progress: 'Tóm tắt tiến triển gần đây',
-      },
-      company: {
-        latest: 'Công ty này gần đây có gì mới?',
-        contacts: 'Ai là những liên hệ chủ chốt?',
-        deals: 'Có những cơ hội nào đang mở?',
-      },
-      contact: {
-        exchanges: 'Tóm tắt các trao đổi của tôi với người này',
-        deals: 'Người này tham gia những cơ hội nào?',
-        email: 'Soạn email theo dõi',
-      },
-      task: {
-        prepare: 'Giúp tôi chuẩn bị cho công việc này',
-      },
-      approval: {
-        decide: 'Yêu cầu này có nên được phê duyệt không?',
       },
     },
   },
@@ -130,6 +103,7 @@ export const crmViVN: CrmWording = {
     retry: 'Thử lại',
     showAllIn: 'Tất cả {{count}} trong {{list}}',
     answering: 'AI đang trả lời…',
+    noAnswer: 'AI không đưa ra câu trả lời. Hãy quay lại kết quả và hỏi lại.',
     backToResults: 'Quay lại kết quả',
     continueAsking: 'Hỏi tiếp',
     askAbout: 'Hỏi AI: {{text}}',
@@ -175,8 +149,6 @@ export const crmViVN: CrmWording = {
     partial: 'Nhà cung cấp đã từ chối các người nhận sau: {{recipients}}.',
     unknown:
       'Không thể xác nhận email đã được gửi hay chưa. Hãy kiểm tra hộp thư trước khi gửi lại.',
-    failed:
-      'Không thể gửi email. Hãy kiểm tra kết quả gửi trong hộp thư của bạn.',
     logFailed:
       'Email đã được gửi, nhưng các bước tiếp theo chưa thực hiện được. Hãy làm mới và thử lại.',
     noAccount:
@@ -355,12 +327,12 @@ export const crmViVN: CrmWording = {
       title: 'Cài đặt',
       chatModels: 'Mô hình khả dụng',
       chatModelsHint:
-        'Cuộc trò chuyện có thể trả lời bằng các mô hình này. Nếu không chọn, mọi mô hình của các dịch vụ đã bật đều được cung cấp, kể cả mô hình thêm sau.',
-      allModels: 'Tất cả mô hình đã bật',
+        'Cuộc trò chuyện có thể trả lời bằng các mô hình này. Có thể chọn trong các mô hình trò chuyện của dịch vụ đã bật.',
+      chatModelsRequired: 'Chọn ít nhất một mô hình.',
       startModel: 'Mô hình mặc định',
       startModelHint:
         'Cuộc trò chuyện mới bắt đầu với mô hình này; có thể đổi trong cuộc trò chuyện.',
-      startModelAuto: 'Tự động ({{model}})',
+      startModelAuto: 'Tự động (mô hình khả dụng đầu tiên)',
       noMatchingModels: 'Không có mô hình phù hợp',
       modelsSummary: '{{count}} mô hình · mặc định {{model}}',
       model: 'Mô hình',
@@ -380,7 +352,7 @@ export const crmViVN: CrmWording = {
     manualNoteTasksAgent:
       'Người phụ trách hoặc người tham gia công việc luôn có thể chạy {{agent}} trên công việc, dù đã tắt mục nào.',
     decides:
-      'Chỉ đề xuất: người phụ trách quyết định trong hộp thư đến có chấp nhận hay không.',
+      'Chỉ đề xuất: người phụ trách quyết định trong “Chờ quyết định” có chấp nhận hay không.',
     decidesTasks:
       'Không thay đổi gì: người phụ trách và người tham gia công việc đọc kết quả trên công việc và có thể đưa vào phần mô tả.',
     decidesSignals:
@@ -501,10 +473,8 @@ export const crmViVN: CrmWording = {
     sent: 'Đã gửi email; đề xuất đã được chấp nhận.',
     openComposer: 'Sửa trong trình soạn email',
     addCc: 'Cc',
-    notReady: 'Hãy điền người nhận, tiêu đề và nội dung trước.',
     noMailbox:
       'Kết nối hộp thư để gửi ngay tại đây; trước mắt, hãy sao chép bản nháp.',
-    noIdentity: 'Hộp thư này không có địa chỉ nào được phép gửi.',
   },
   approvalQuick: {
     titlePlaceholder: 'Nội dung cần phê duyệt',
@@ -513,7 +483,6 @@ export const crmViVN: CrmWording = {
     searchDeals: 'Tìm cơ hội…',
     saveDraft: 'Lưu nháp',
     submit: 'Gửi',
-    approverFirst: 'Chọn người phê duyệt để gửi',
   },
   companyGroups: {
     general: 'Chung',
@@ -537,9 +506,9 @@ export const crmViVN: CrmWording = {
   regionSearch: 'Tìm tỉnh/thành hoặc quốc gia…',
   regionNoMatch: 'Không có tỉnh/thành hoặc quốc gia nào có tên này',
   loadMore: 'Tải thêm',
+  loadMoreFailed: 'Không thể tải thêm.',
   justNow: 'vừa xong',
   tabScope: {
-    followUps: 'Follow-ups of this {{entity}}',
     tasks: 'Công việc liên kết với {{entity}} này',
     approvals: 'Phê duyệt cho {{entity}} này',
     contacts: 'Liên hệ tại {{entity}} này',
@@ -550,7 +519,11 @@ export const crmViVN: CrmWording = {
   },
   detailsGroup: 'Chi tiết',
   requiredField: 'Trường này là bắt buộc',
+  invalidEmail: 'Nhập địa chỉ email hợp lệ',
+  nonNegative: 'Nhập số 0 hoặc số dương',
+  invalidNumber: 'Nhập một số',
   openWebsite: 'Mở website trong thẻ mới',
+  openLink: 'Mở liên kết trong thẻ mới',
   openLinkedin: 'Mở LinkedIn trong thẻ mới',
   noTasks: 'Chưa có công việc',
   noTasksOnDay: 'Không có công việc trong ngày này',
@@ -638,6 +611,7 @@ export const crmViVN: CrmWording = {
       accepted: 'Đã chấp nhận',
       dismissed: 'Đã bỏ qua',
       superseded: 'Đã thay thế',
+      lapsed: 'Hết hiệu lực',
       failed: 'Thất bại',
       done: 'Đã xử lý',
     },
@@ -841,7 +815,17 @@ export const crmViVN: CrmWording = {
   mine: 'Của tôi',
   involved: 'Của tôi',
   listScope: 'Bản ghi của ai',
-  team: 'Nhóm',
+  approvalTabs: {
+    all: 'Tất cả',
+    asked: 'Yêu cầu của tôi',
+    waiting: 'Chờ tôi duyệt',
+    decided: 'Tôi đã xử lý',
+    empty: {
+      asked: 'Bạn chưa gửi yêu cầu phê duyệt nào.',
+      waiting: 'Không có yêu cầu nào chờ bạn duyệt.',
+      decided: 'Bạn chưa xử lý yêu cầu nào.',
+    },
+  },
   search: 'Tìm bản ghi…',
   filterList: 'Lọc danh sách này',
   filterIn: 'Lọc {{list}}…',
@@ -984,7 +968,6 @@ export const crmViVN: CrmWording = {
     title: 'AI đánh giá',
     running: 'AI đang đánh giá yêu cầu…',
     failed: 'AI không thể đánh giá',
-    superseded: 'đã được quyết định trực tiếp trên phê duyệt',
     working: 'Đang đánh giá',
     again: 'Chạy lại AI đánh giá',
     retired: {
@@ -1050,7 +1033,7 @@ export const crmViVN: CrmWording = {
   },
   decisionHint: {
     submit:
-      'Yêu cầu sẽ được gửi đến {{approver}} để quyết định. Sau khi gửi sẽ không thể chỉnh sửa — chỉ có thể rút lại.',
+      'Yêu cầu sẽ được gửi đến các quản lý bán hàng; bất kỳ ai trong số họ đều có thể quyết định. Sau khi gửi sẽ không thể chỉnh sửa — chỉ có thể rút lại.',
     withdraw:
       'Người phê duyệt sẽ không xử lý yêu cầu nữa. Yêu cầu trở về trạng thái “đã rút lại”, tại đó bạn có thể chỉnh sửa và gửi lại.',
     approve:
@@ -1075,10 +1058,19 @@ export const crmViVN: CrmWording = {
   leadConversionRate: 'Tỷ lệ chuyển đổi khách hàng tiềm năng',
   teamSection: 'Nhóm',
   scopeMine: 'Của tôi',
-  scopeTeam: 'Nhóm',
   newLeads: 'Khách hàng tiềm năng mới tháng này',
   convertedLeads: 'Đã chuyển đổi tháng này',
   pooledLeads: 'Kho khách hàng chung',
+  // Dragging a board's cards, for screen readers (board-drag.ts).
+  boardDrag: {
+    card: 'Thẻ',
+    instructions:
+      'Nhấn phím cách để nhấc thẻ. Dùng phím mũi tên trái và phải để chuyển cột, phím cách để thả và Esc để hủy.',
+    pickedUp: 'Đã nhấc {{name}} từ {{column}}',
+    movedOver: '{{name}} đang ở trên {{column}}',
+    dropped: 'Đã thả {{name}} vào {{column}}',
+    cancelled: 'Đã hủy di chuyển {{name}}',
+  },
   // The lead pool (lead-pool.tsx).
   pool: {
     tab: 'Kho chung',
@@ -1144,7 +1136,7 @@ export const crmViVN: CrmWording = {
       shown: 'Đề xuất của {{agent}} cho “{{title}}”',
     },
     replaced:
-      'Đề xuất này cho “{{title}}” đã được thay bằng một đề xuất mới hơn, trên bản ghi và trong hộp thư đến.',
+      'Đề xuất này cho “{{title}}” đã được thay bằng một đề xuất mới hơn, trên bản ghi và trong “Chờ quyết định”.',
   },
   agentWork: {
     names: {
@@ -1196,8 +1188,6 @@ export const crmViVN: CrmWording = {
   agentConversationSource: 'CRM',
   agentSearchSource: 'Tìm kiếm CRM',
   authz: {
-    group: 'CRM',
-    capabilities: 'Chức năng CRM',
     sales: 'Chức năng bán hàng',
     roles: {
       salesManager: 'Quản lý bán hàng',
@@ -1217,25 +1207,25 @@ export const crmViVN: CrmWording = {
     pages: {
       home: 'Tổng quan',
       record: 'Trang bản ghi',
-      decisions: 'Đề xuất AI trong hộp thư đến',
+      decisions: 'Chờ quyết định',
       agents: 'Agents',
       runnerAgents: 'Agent (từ runner)',
       reports: 'Báo cáo',
-      agentChat: 'Hội thoại AI',
       whatsapp: 'WhatsApp',
     },
   },
   inbox: {
-    suggestions: 'Đề xuất AI',
-    showHandled: 'Hiện các đề xuất đã xử lý',
-    hideHandled: 'Ẩn',
-    noHandled: 'Chưa có đề xuất nào đã xử lý.',
+    suggestions: 'Chờ quyết định',
   },
   decisions: {
-    empty: 'Không có việc gì đang chờ bạn.',
+    waiting: 'Chờ xử lý',
     handled: 'Đã xử lý',
+    handledWindow:
+      'Chỉ hiển thị {{days}} ngày gần nhất; các mục cũ hơn xem trong từng bản ghi.',
+    description:
+      'Kết quả làm việc của các Agents trong nền, đang chờ bạn quyết định.',
+    empty: 'Không có việc gì đang chờ bạn.',
   },
-  settings: 'Chung',
   leadCapture: {
     aiTab: 'Sắp xếp bằng AI',
     formTab: 'Điền biểu mẫu',
@@ -1338,35 +1328,18 @@ export const crmViVN: CrmWording = {
     reorganiseHint: 'Văn bản đã thay đổi: hãy sắp xếp lại để thay thế cơ hội.',
     create: 'Tạo cơ hội',
   },
-  settingsDescription: 'Giá trị mặc định và nhắc nhở.',
   business: 'Giá trị mặc định',
-  reminders: 'Nhắc nhở',
+  timeLimits: 'Thời hạn',
   guidance: 'Hướng dẫn nghiệp vụ',
-  guidanceHint:
-    'Những gì AI dựa vào trong mọi hội thoại và mỗi lần theo dõi, đánh giá và chuẩn bị: bạn là ai, các phiên bản và giá của bạn, khi nào cần theo dõi và khi nào cần xin phê duyệt. Hỗ trợ Markdown.',
+  guidanceHint: 'Thông tin công ty, giá và quy tắc mà Agent tuân theo.',
   guidanceShipped:
-    'Hướng dẫn mặc định: theo số ngày trong phần nhắc nhở và ngôn ngữ làm việc của AI.',
+    'Hướng dẫn mặc định: theo số ngày trong phần thời hạn và ngôn ngữ làm việc của AI.',
   guidanceCustom:
     'Đang dùng hướng dẫn đã lưu. Nhấn "Khôi phục mặc định" để quay lại hướng dẫn mặc định.',
   guidanceRestore: 'Khôi phục mặc định',
   guidanceRestoreTitle: 'Khôi phục hướng dẫn nghiệp vụ mặc định?',
   guidanceRestoreHint:
     'Nội dung viết ở đây sẽ được thay bằng mẫu mặc định và lưu ngay. Không thể hoàn tác.',
-  notifications: {
-    heading: 'Thông báo trong ứng dụng',
-    notifyApprovals: 'Thông báo phê duyệt',
-    notifyApprovalsHint:
-      'Gửi cho người phê duyệt khi yêu cầu được gửi hoặc rút lại, và cho người yêu cầu khi yêu cầu được phê duyệt hoặc bị từ chối.',
-    notifyRecordChanges: 'Thông báo thay đổi bản ghi',
-    notifyRecordChangesHint:
-      'Gửi cho người phụ trách mới khi bản ghi đổi người phụ trách, cho người tham gia công việc khi họ được mời hoặc bị gỡ khỏi công việc hay khi công việc được dời lịch hoặc bị hủy, và cho những người đang bán hàng cho một công ty khi AI tìm thấy tin tức về công ty đó.',
-    notifyComments: 'Thông báo bình luận',
-    notifyCommentsHint:
-      'Gửi cho đồng nghiệp được @-nhắc đến trong bình luận, và cho mọi người đã viết trong một chuỗi thảo luận khi có người trả lời.',
-    notifyTaskReminders: 'Nhắc nhở công việc',
-    notifyTaskRemindersHint:
-      'Gửi cho người phụ trách và người tham gia trước khi công việc có giờ cụ thể bắt đầu; công việc chỉ có ngày sẽ không được nhắc.',
-  },
   settingsSaved: 'Đã lưu cài đặt',
   searchRecords: 'Nhập để tìm kiếm',
   noMatches: 'Không có bản ghi phù hợp',
@@ -1397,7 +1370,9 @@ export const crmViVN: CrmWording = {
   cancelTaskDescription:
     'Công việc được đánh dấu là đã hủy, và các đồng nghiệp tham gia sẽ được thông báo. Có thể mở lại sau.',
   completeTaskOf: 'Hoàn thành: {{name}}',
-  newApproval: 'Yêu cầu phê duyệt',
+  newApproval: 'Phê duyệt mới',
+  newApprovalOwnerOnly:
+    'Chỉ người phụ trách cơ hội này mới có thể tạo phê duyệt.',
   linkExisting: 'Liên kết bản ghi có sẵn',
   opportunitySuffix: ' – cơ hội',
   conversionImpact:
@@ -1417,8 +1392,7 @@ export const crmViVN: CrmWording = {
       'Đủ điều kiện hoặc là khách hàng, không có cơ hội đang mở',
     staleLeads: 'Không liên lạc từ {{days}} ngày trở lên, chưa có kế hoạch',
     pooledLeads: 'Chưa có người phụ trách, ai cũng có thể nhận',
-    staleLeadsRecall:
-      'Không liên lạc từ {{days}} ngày trở lên, chưa có kế hoạch; trả về kho chung hằng ngày',
+    staleLeadsRecall: '{{days}}+ ngày không liên lạc; trả về kho chung',
     staleCompanies: 'Không liên lạc từ {{days}} ngày trở lên',
     staleOpportunities:
       'Không liên lạc từ {{days}} ngày trở lên, chưa có kế hoạch',
@@ -1452,6 +1426,8 @@ export const crmViVN: CrmWording = {
   addToOpportunity: 'Thêm',
   yourDecision: 'Đang chờ tôi',
   youApprove: 'Bạn là người phê duyệt',
+  approversAnyOne: '{{names}} (chỉ cần một người quyết định)',
+  approversShort: '{{name}}, tổng {{total}} người (chỉ cần một)',
   joinOpportunityTitle: 'Thêm {{name}} vào cơ hội này',
   joinOpportunityHint: 'Chọn vai trò của người này trong cơ hội.',
   removeContactTitle: 'Gỡ {{name}} khỏi cơ hội này?',
@@ -1484,8 +1460,10 @@ export const crmViVN: CrmWording = {
   editValue: 'Sửa giá trị này',
   copiedValue: 'Đã sao chép',
   refresh: 'Làm mới',
-  moreFields: 'Thêm: {{fields}}',
-  fewerFields: 'Ít trường hơn',
+  moreGroups: {
+    company: { more: 'Thêm thông tin công ty', fewer: 'Ẩn thông tin công ty' },
+    contact: { more: 'Thêm thông tin liên hệ', fewer: 'Ẩn thông tin liên hệ' },
+  },
   showLess: 'Thu gọn',
   prompts: {
     analyzeSales:
@@ -1501,14 +1479,6 @@ export const crmViVN: CrmWording = {
       'Xem xét yêu cầu phê duyệt này. Tóm tắt các rủi ro và thông tin còn thiếu mà không đưa ra quyết định.',
   },
   agentPanel: {
-    title: 'AI',
-    history: 'Hội thoại',
-    newConversation: 'Hội thoại mới',
-    openFullPage: 'Mở toàn trang',
-    close: 'Đóng',
-    attachHint:
-      'Đính kèm tệp: AI xem được hình ảnh, còn với các tệp khác chỉ xem được tên',
-    model: 'Mô hình',
     removePin: 'Gỡ {{label}}',
     notSetUp:
       'Trợ lý chưa khả dụng. Hãy nhờ quản trị viên thiết lập dịch vụ mô hình trong Cài đặt hệ thống → AI → Mô hình.',
@@ -1519,42 +1489,13 @@ export const crmViVN: CrmWording = {
     tooManyFiles: 'Mỗi tin nhắn đính kèm tối đa {{count}} tệp.',
   },
   agentChat: {
-    // The conversations page while the assistant is switched off.
-    switchedOff: 'Quản trị viên đã tắt {{name}}.',
-    new: 'Hội thoại mới',
-    collapse: 'Thu gọn',
-    collapseHint: 'Quay lại trang trước đó, hội thoại tiếp tục ở bảng bên',
-    actions: 'Thao tác hội thoại',
-    lastYours: 'Bạn: ',
-    lastFrom: '{{name}}: ',
     copy: 'Sao chép',
     copied: 'Đã sao chép',
-    list: 'Hội thoại',
-    startedFrom: 'Bắt đầu từ',
-    aiCard: 'Đề xuất AI',
-    archivedList: 'Hội thoại đã lưu trữ',
-    empty: 'Chưa có hội thoại nào',
-    emptyDescription:
-      'Hỏi Agent về các bản ghi của bạn; những thay đổi nó đề xuất sẽ được thực hiện khi bạn xác nhận.',
-    nothingOpen: 'Chọn một hội thoại hoặc bắt đầu hội thoại mới',
-    noAgent: 'Chưa có Agent',
-    noAgentDescription:
-      'Hãy thiết lập dịch vụ mô hình tại Cài đặt hệ thống → AI → Mô hình.',
     manageAgents: 'Thiết lập mô hình',
-    send: 'Gửi',
-    sending: 'Đang gửi…',
-    notSent: 'Chưa gửi',
-    sendAgain: 'Gửi lại',
-    archive: 'Lưu trữ',
-    restore: 'Khôi phục',
-    showArchived: 'Hiện hội thoại đã lưu trữ',
-    hideArchived: 'Ẩn hội thoại đã lưu trữ',
-    noArchived: 'Không có hội thoại đã lưu trữ',
-    archivedNote: 'Hội thoại này đã được lưu trữ.',
     unread: 'Chưa đọc',
-    jumpToLatest: 'Đến tin mới nhất',
     untitled: 'Hội thoại chưa đặt tên',
-    you: 'Bạn',
+    lastYours: 'Bạn: ',
+    lastFrom: '{{name}}: ',
     working: '{{agent}}: {{step}}',
     step: {
       thinking: 'đang suy nghĩ…',
@@ -1573,14 +1514,6 @@ export const crmViVN: CrmWording = {
       working: 'đang xử lý…',
       plan: 'đang gom các thay đổi thành kế hoạch cho bạn…',
     },
-    notFound: 'Hội thoại này không tồn tại.',
-    backToList: 'Quay lại danh sách hội thoại',
-    retry: 'Thử lại',
-    outcome: {
-      failed: 'Câu trả lời chưa hoàn tất.',
-      cancelled: 'Câu trả lời đã bị dừng.',
-      interrupted: 'Câu trả lời bị gián đoạn.',
-    },
     offline: {
       agentMissing: 'Agent này không còn tồn tại',
       agentArchived: 'Agent này đã được lưu trữ',
@@ -1592,6 +1525,7 @@ export const crmViVN: CrmWording = {
   },
   plans: {
     agent: 'Agent',
+    ownMeta: 'Thay đổi được đề xuất · {{time}}',
     meta: 'Thay đổi do {{agent}} đề xuất · {{time}}',
     status: {
       pending: 'Đang chờ',
@@ -1676,7 +1610,6 @@ export const crmViVN: CrmWording = {
     },
   },
   entity: {
-    followUps: 'follow-up',
     leads: 'khách hàng tiềm năng',
     companies: 'công ty',
     contacts: 'liên hệ',
@@ -1764,6 +1697,8 @@ export const crmViVN: CrmWording = {
     },
     linkFailed:
       'Bạn không thể thay đổi bản ghi đó, hoặc bản ghi không còn tồn tại',
+    linkNotAllowed:
+      'Bạn không thể thay đổi liên kết này vì không có quyền chỉnh sửa bản ghi được liên kết.',
     updateFailed: 'Không thể cập nhật hội thoại',
     gone: 'Hội thoại này không còn tồn tại',
     loadFailed: 'Không thể tải các hội thoại WhatsApp',
@@ -1841,6 +1776,8 @@ export const crmViVN: CrmWording = {
   whatsappSettings: {
     title: 'Kết nối WhatsApp',
     description: 'Kết nối các số WhatsApp của công ty qua Cloud API của Meta.',
+    setup: 'Thiết lập',
+    actions: 'Thao tác với số',
     app: 'Ứng dụng Meta',
     appBody:
       'Ứng dụng mà mọi số được kết nối qua; khóa bí mật của nó dùng để xác minh từng lượt gửi đến và chỉ được lưu trên máy chủ.',
@@ -1948,12 +1885,11 @@ export const crmViVN: CrmWording = {
     },
   },
   navigation: {
+    businessSettings: 'Cài đặt nghiệp vụ',
+    customFields: 'Trường tùy chỉnh',
     reports: 'Báo cáo',
-    inbox: 'Hộp thư đến',
-    conversations: 'Tất cả hội thoại',
     records: 'Bản ghi',
     communication: 'Liên lạc',
-    mailbox: 'Thư',
     whatsapp: 'WhatsApp',
     settings: 'Cài đặt',
     users: 'Người dùng',
@@ -1964,18 +1900,17 @@ export const crmViVN: CrmWording = {
     demoData: 'Dữ liệu mẫu',
     agentWork: 'Agents',
     guidance: 'Hướng dẫn nghiệp vụ',
-    general: 'Chung',
-    approvalFlow: 'Quy trình phê duyệt',
     agentList: 'Agent',
     models: 'Mô hình',
     skills: 'Kỹ năng',
     usage: 'Mức sử dụng',
   },
   settingsCards: {
-    general:
-      'Múi giờ, tiền tệ và ngôn ngữ AI mà CRM sử dụng, cùng các lời nhắc CRM gửi đi.',
-    approvalFlow:
-      'Ai được phê duyệt, và các trạng thái mà một phê duyệt trải qua.',
+    businessSettings: 'Giá trị mặc định và thời hạn của CRM.',
+    customFields: 'Các trường riêng của bạn cho công ty và liên hệ.',
+    defaults: 'Múi giờ, tiền tệ và ngôn ngữ AI mà CRM sử dụng.',
+    timeLimits:
+      'Nhắc trước bao lâu, bao lâu không liên hệ thì coi là đình trệ và khi nào xem lại.',
     demoEnvironment: 'Tạo, xóa và đặt lại dữ liệu hư cấu của trang demo.',
     users: 'Tài khoản, vai trò của từng người và lời mời.',
     roles: 'Mỗi vai trò được mở trang nào, làm gì và thấy những bản ghi nào.',
@@ -2184,9 +2119,8 @@ export const crmViVN: CrmWording = {
         administration: 'Quản trị',
       },
       pages: {
-        'crm-agent-chat': 'Hội thoại với Agent',
         'crm-record': 'Trang bản ghi',
-        'crm-decisions': 'Đề xuất AI',
+        'crm-decisions': 'Chờ quyết định',
         agents: 'Agent của runner',
         scheduler: {
           schedules: 'Tác vụ định kỳ',
@@ -2426,14 +2360,11 @@ export const crmViVN: CrmWording = {
       },
       categories: {
         accounts: 'Tài khoản',
-        records: 'Bản ghi',
+        records: 'Phân công',
         tasks: 'Công việc',
         comments: 'Bình luận',
         signals: 'Tín hiệu công ty',
-        approvals: 'Phê duyệt',
       },
-      switchRule:
-        'Được gửi khi “{{switch}}” đang bật trong Cài đặt › Chung › Nhắc nhở (mặc định bật).',
       always:
         'Không bao giờ gửi cho người thực hiện thay đổi, về bản ghi đã bị xóa hoặc tới tài khoản đã bị vô hiệu hóa, và chỉ gửi khi người nhận vẫn còn xem được bản ghi.',
       crmLanguage:
@@ -2486,7 +2417,7 @@ export const crmViVN: CrmWording = {
         taskStarting: {
           name: 'Công việc sắp bắt đầu',
           trigger:
-            'Một công việc có giờ cụ thể, không chỉ có ngày, sắp bắt đầu, trong khoảng thời gian báo trước đặt tại Cài đặt › Chung › Nhắc nhở.',
+            'Một công việc có giờ cụ thể, không chỉ có ngày, sắp bắt đầu, trong khoảng thời gian báo trước đặt tại Cài đặt › Cài đặt nghiệp vụ › Thời hạn.',
           recipients: 'Người phụ trách công việc và những người tham gia.',
           rule: 'Mỗi người chỉ một lần cho mỗi công việc và giờ bắt đầu.',
         },
@@ -2512,25 +2443,10 @@ export const crmViVN: CrmWording = {
             'Người phụ trách công ty và người phụ trách các cơ hội đang mở của công ty.',
           rule: 'Mỗi người chỉ một lần cho mỗi tin; thông báo mở tab Tín hiệu của công ty.',
         },
-        approvalPending: {
-          name: 'Có yêu cầu phê duyệt',
-          trigger: 'Một yêu cầu phê duyệt được gửi.',
-          recipients: 'Người phê duyệt.',
-        },
         approvalWithdrawn: {
           name: 'Yêu cầu phê duyệt đã rút lại',
           trigger: 'Người yêu cầu rút lại yêu cầu đã gửi.',
           recipients: 'Người phê duyệt.',
-        },
-        approvalApproved: {
-          name: 'Yêu cầu phê duyệt đã được duyệt',
-          trigger: 'Người phê duyệt phê duyệt một yêu cầu.',
-          recipients: 'Người yêu cầu.',
-        },
-        approvalRejected: {
-          name: 'Yêu cầu phê duyệt bị từ chối',
-          trigger: 'Người phê duyệt từ chối một yêu cầu.',
-          recipients: 'Người yêu cầu.',
         },
       },
       variableText: {
@@ -2542,35 +2458,56 @@ export const crmViVN: CrmWording = {
       },
     },
   },
-  approvalFlow: {
-    title: 'Quy trình phê duyệt',
-    description:
-      'Ai được phê duyệt, và các trạng thái mà một phê duyệt trải qua, từ bản nháp đến quyết định. Các trạng thái do sản phẩm đặt sẵn; ai được phê duyệt do bạn thiết lập.',
-    approvers: {
-      title: 'Ai được phê duyệt',
-      configure: 'Người phê duyệt',
-      hint: 'Người đề nghị chọn người phê duyệt từ các vai trò và người dưới đây; chỉ cần một người là đủ. Thay đổi áp dụng cho các phê duyệt được tạo sau đó; các phê duyệt hiện có, kể cả bản nháp, giữ quy tắc lúc được tạo.',
-      roles: 'Vai trò',
-      people: 'Người dùng',
-      now: 'Người phê duyệt hiện tại: {{names}}. Mỗi người phải đang hoạt động và có quyền Quyết định phê duyệt.',
-      nobody:
-        'Hiện không có người phê duyệt: không ai trong danh sách đang hoạt động và có quyền Quyết định phê duyệt.',
-      changed: 'Phiên bản {{revision}}, do {{name}} thiết lập lúc {{time}}.',
-      default: 'Mặc định: quản lý bán hàng.',
+  customFields: {
+    add: 'Thêm trường',
+    edit: 'Sửa trường',
+    label: 'Tên trường',
+    type: 'Loại trường',
+    options: 'Lựa chọn',
+    optionsHint: 'Mỗi dòng một lựa chọn.',
+    required: 'Bắt buộc',
+    requiredHint:
+      'Biểu mẫu yêu cầu nhập, và khi sửa không thể để trống. Bản ghi do CRM tự tạo, như công ty từ Khách hàng tiềm năng đã chuyển đổi, có thể để trống.',
+    status: 'Trạng thái',
+    on: 'Bật',
+    off: 'Tắt',
+    turnOn: 'Bật',
+    turnOff: 'Tắt',
+    moveUp: 'Chuyển lên',
+    moveDown: 'Chuyển xuống',
+    actions: 'Thao tác với trường',
+    empty: 'Chưa có trường tùy chỉnh nào.',
+    typeLocked: 'Không thể đổi loại của trường sau khi đã thêm.',
+    offHint:
+      'Trường đã tắt sẽ bị ẩn ở mọi nơi; giá trị vẫn được giữ và trở lại khi bạn bật lại.',
+    drag: 'Kéo để sắp xếp',
+    delete: 'Xóa',
+    deleteTitle: 'Xóa “{{name}}”?',
+    deleteHint:
+      'Có {{count}} bản ghi đã điền giá trị cho trường này. Khi xóa, các giá trị đó cũng bị xóa và không thể khôi phục. Lịch sử thay đổi vẫn hiển thị tên trường.',
+    deleteHintEmpty:
+      'Chưa có bản ghi nào điền giá trị cho trường này. Không thể khôi phục sau khi xóa; lịch sử thay đổi vẫn hiển thị tên trường.',
+    types: {
+      text: 'Văn bản',
+      textarea: 'Văn bản dài',
+      number: 'Số',
+      date: 'Ngày',
+      select: 'Chọn một',
+      multi: 'Chọn nhiều',
+      url: 'Liên kết',
     },
-    diagram: 'Sơ đồ quy trình phê duyệt',
-    end: 'Kết thúc',
-    steps: 'Các bước',
-    and: ' và ',
-    who: {
-      submit:
-        'Người đề nghị, sau khi đã chọn người phê duyệt trong số những người được phê duyệt. Yêu cầu đã rút lại có thể được sửa và gửi lại.',
-      withdraw: 'Người đề nghị, khi yêu cầu đang chờ quyết định.',
-      approve: 'Người phê duyệt được chọn, không bao giờ là người đề nghị.',
-      reject: 'Người phê duyệt được chọn, không bao giờ là người đề nghị.',
+    errors: {
+      builtInLabel: 'Trùng tên với một trường có sẵn. Hãy chọn tên khác.',
+      field: 'Không thể lưu trường.',
+      key: 'Không thể lưu trường. Hãy tải lại trang rồi thử lại.',
+      label: 'Hãy nhập tên tối đa 255 ký tự.',
+      type: 'Hãy chọn loại.',
+      options: 'Hãy nhập từ 1 đến 100 lựa chọn, mỗi lựa chọn tối đa 255 ký tự.',
+      duplicateLabel: 'Đã có trường khác trùng tên.',
+      typeChanged: 'Không thể đổi loại của trường sau khi đã thêm.',
+      removed: 'Không thể xóa trường; hãy tắt trường đó.',
+      tooMany: 'Mỗi đối tượng có tối đa 30 trường tùy chỉnh.',
     },
-    final:
-      '{{states}} kết thúc một yêu cầu: muốn đề nghị lại, hãy tạo phê duyệt mới.',
   },
   signals: {
     tab: 'Tín hiệu',
@@ -2614,7 +2551,6 @@ export const crmViVN: CrmWording = {
       'Đang theo dõi: tin tức của công ty được kiểm tra trên web hằng tuần. Nhấp để ngừng theo dõi.',
   },
   entities: {
-    followUps: 'Follow-ups',
     leads: 'Khách hàng tiềm năng',
     companies: 'Công ty',
     contacts: 'Liên hệ',
@@ -2623,20 +2559,6 @@ export const crmViVN: CrmWording = {
     approvals: 'Phê duyệt',
   },
   fields: {
-    customerLevel: 'Customer level',
-    mainCategory: 'Main procurement category',
-    lastContactAt: 'Last contact',
-    nextFollowUpAt: 'Next follow-up',
-    followUpCycle: 'Follow-up cadence (days)',
-    requirementNotes: 'Requirement notes',
-    wechat: 'WeChat / social',
-    tradeTerm: 'Trade term',
-    paymentMethod: 'Payment method',
-    followUpAt: 'Follow-up date',
-    method: 'Method',
-    content: 'Follow-up content',
-    feedback: 'Customer feedback & next plan',
-    nextPlan: 'Next plan',
     id: 'ID bản ghi',
     name: 'Tên',
     leadName: 'Tên',
@@ -2720,9 +2642,6 @@ export const crmViVN: CrmWording = {
     timeZone: 'Múi giờ kinh doanh',
     aiLanguage: 'Ngôn ngữ làm việc của AI',
     businessGuidance: 'Hướng dẫn nghiệp vụ',
-    assistantDock: 'Ô hỏi ở cuối trang',
-    assistantDockHint:
-      'Áp dụng cho mọi người. Khi tắt, hỏi AI bằng nút ✨ ở góc trên bên phải.',
     decision: 'Quyết định',
     comment: 'Ý kiến',
     taskReminderMinutes: 'Nhắc công việc (số phút trước)',
@@ -2734,39 +2653,6 @@ export const crmViVN: CrmWording = {
     companyType: 'Loại công ty',
   },
   options: {
-    websiteInquiry: 'Website inquiry',
-    alibaba: 'Alibaba.com',
-    linkedin: 'LinkedIn',
-    coldEmail: 'Cold email',
-    socialMedia: 'Social media',
-    customsData: 'Customs data',
-    a: 'A',
-    b: 'B',
-    c: 'C',
-    FOB: 'FOB',
-    CIF: 'CIF',
-    EXW: 'EXW',
-    DDP: 'DDP',
-    tt: 'T/T',
-    lc: 'L/C',
-    dp: 'D/P',
-    da: 'D/A',
-    oa: 'O/A',
-    paypal: 'PayPal',
-    westernUnion: 'Western Union',
-    videoMeeting: 'Video meeting',
-    customerVisit: 'Customer visit',
-    sampleShipment: 'Sample shipment',
-    wechat: 'WeChat',
-    '3': 'Every 3 days',
-    '7': 'Every 7 days',
-    '14': 'Every 14 days',
-    '30': 'Every 30 days',
-    lead: 'Lead',
-    inquiry: 'Inquiry',
-    quotation: 'Quotation',
-    sampling: 'Sampling',
-    repurchase: 'Repeat order',
     manufacturing: 'Sản xuất',
     technology: 'Công nghệ / phần mềm',
     telecommunications: 'Viễn thông',
@@ -2885,6 +2771,7 @@ export const crmViVN: CrmWording = {
     merged: 'Đã gộp khách hàng tiềm năng',
   },
   errors: {
+    invalidCustomFields: 'Không thể lưu các trường tùy chỉnh.',
     demoReadOnly: 'Chế độ demo đang bật. Không thể sửa đổi dữ liệu.',
     serverError: 'Đã xảy ra lỗi. Vui lòng thử lại.',
     invalidInput: 'Hãy kiểm tra các giá trị và thử lại.',
@@ -2919,6 +2806,8 @@ export const crmViVN: CrmWording = {
     invalidOwner:
       'Hãy chọn một người dùng bán hàng đang hoạt động làm người phụ trách.',
     convertedReadOnly: 'Khách hàng tiềm năng đã chuyển đổi chỉ được xem.',
+    approvalsClosed:
+      'Quy trình phê duyệt chưa được bật. Hãy nhờ quản trị viên bật trong Cài đặt hệ thống › Phê duyệt.',
     approvalLocked: 'Không thể thay đổi phê duyệt này ở trạng thái hiện tại.',
     relatedRecords:
       'Các bản ghi liên quan ngăn thay đổi này. Hãy gỡ liên kết trước.',
@@ -2930,16 +2819,14 @@ export const crmViVN: CrmWording = {
       'Cơ hội này có công việc gắn với công ty hiện tại, nên không thể chuyển sang công ty khác.',
     endBeforeStart: 'Thời gian kết thúc phải sau thời gian của công việc.',
     selfApproval:
-      'Đã có người khác có thể phê duyệt, nên bạn không thể chọn chính mình làm người phê duyệt.',
+      'Đã có người khác được yêu cầu phê duyệt, nên bạn không thể tự quyết định yêu cầu của mình.',
     approvalOpportunity:
       'Chỉ có thể tạo phê duyệt cho cơ hội mà bạn được phép chỉnh sửa.',
-    invalidApprover:
-      'Hãy chọn người phê duyệt trong số những người được phê duyệt, thiết lập tại Cài đặt hệ thống → Quy trình phê duyệt.',
+    noApprover:
+      'Chưa có ai giữ vai trò Quản lý bán hàng để phê duyệt. Hãy nhờ quản trị viên gán vai trò này tại Cài đặt hệ thống → Người dùng.',
     signalsUnavailable:
       'Kiểm tra công ty trên web cần một dịch vụ mô hình, thiết lập tại Cài đặt hệ thống → AI → Mô hình.',
     signalsFailed: 'Tìm kiếm trên web thất bại. Hãy thử lại sau.',
-    noApprovers:
-      'Không ai trong danh sách đang hoạt động và có quyền Quyết định phê duyệt, nên sẽ không thể gửi yêu cầu nào.',
     conflict: 'Bản ghi này đã thay đổi. Hãy làm mới và thử lại.',
     aiBusy: 'Tin nhắn trước vẫn đang chờ phản hồi.',
     aiDisabled: 'Trợ lý AI đã bị tắt trong cài đặt hệ thống.',
@@ -2971,14 +2858,14 @@ export const crmViVN: CrmWording = {
       'Khung trả lời 24 giờ đã đóng: WhatsApp giờ chỉ chấp nhận mẫu tin đã duyệt.',
     noRecipient: 'Khách hàng này không có số để WhatsApp gửi tới.',
     demoAccounts: 'Không thể tạo các tài khoản mẫu.',
-  },
-  followUpReminders: 'Follow-up reminders',
-  todayFollowUps: 'Due today',
-  overdueFollowUps: 'Overdue',
-  noFollowUpsToday: 'Nothing due today.',
-  noOverdueFollowUps: 'Nothing overdue.',
-  writeFollowUp: 'Log follow-up',
-  followUpGroups: {
-    detail: 'Follow-up details',
+    emailNotReady: 'Hãy điền người nhận, tiêu đề và nội dung trước.',
+    noSendIdentity: 'Hộp thư này không có địa chỉ nào được phép gửi.',
+    mailNotSent:
+      'Không thể gửi email. Hãy kiểm tra kết quả gửi trong hộp thư của bạn.',
+    importTooLarge: 'Tệp vượt quá 5 MB.',
+    importColumns:
+      'Mỗi tiêu đề cột phải là một khóa trường và chỉ dùng một lần. Hãy tải mẫu xuống để xem.',
+    invalidCsv:
+      'Không đọc được tệp: mỗi hàng cần có số ô bằng hàng tiêu đề, và trường danh sách cần JSON hợp lệ.',
   },
 };

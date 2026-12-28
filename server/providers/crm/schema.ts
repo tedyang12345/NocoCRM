@@ -16,13 +16,7 @@ export function toText(value: unknown): string {
 }
 
 export type Entity =
-  | 'leads'
-  | 'companies'
-  | 'contacts'
-  | 'opportunities'
-  | 'tasks'
-  | 'approvals'
-  | 'followUps';
+  'leads' | 'companies' | 'contacts' | 'opportunities' | 'tasks' | 'approvals';
 export interface CrmRecord extends Row {
   id: string;
   name: string;
@@ -61,49 +55,18 @@ export interface EntityDefinition {
   statuses: string[];
   columns: string[];
 }
-// The foreign-trade CRM's twelve preset source channels. Existing values
-// from before the preset remain readable (they are stored as they were).
 export const sources: string[] = [
+  'website',
+  'marketing',
   'exhibition',
-  'websiteInquiry',
-  'alibaba',
-  'linkedin',
-  'coldEmail',
+  'search',
+  'ai',
   'customerReferral',
   'employeeReferral',
   'partner',
-  'search',
-  'socialMedia',
-  'customsData',
+  'outbound',
   'other',
 ];
-export const customerLevels: string[] = ['a', 'b', 'c'];
-export const tradeTerms: string[] = ['FOB', 'CIF', 'EXW', 'DDP', 'other'];
-export const paymentMethods: string[] = [
-  'tt',
-  'lc',
-  'dp',
-  'da',
-  'oa',
-  'paypal',
-  'westernUnion',
-  'other',
-];
-export const followUpMethods: string[] = [
-  'email',
-  'phone',
-  'whatsapp',
-  'videoMeeting',
-  'customerVisit',
-  'sampleShipment',
-  'wechat',
-  'linkedin',
-  'exhibition',
-  'other',
-];
-// Follow-up cadence in days: the next follow-up is planned this many days
-// after the follow-up that was saved, unless one is picked by hand.
-export const followUpCycles: string[] = ['3', '7', '14', '30'];
 export const industries: string[] = [
   'manufacturing',
   'technology',
@@ -166,28 +129,27 @@ export const currencies: string[] = [
   'AUD',
   'CAD',
 ];
-// Foreign-trade deal stages: lead -> inquiry -> quotation -> sampling ->
-// negotiation -> won -> repurchase, plus lost to close a customer. Every
-// stage but lost is included in the follow-up reminders.
 export const stages: string[] = [
-  'lead',
-  'inquiry',
-  'quotation',
-  'sampling',
+  'contact',
+  'qualification',
+  'validation',
+  'proposal',
   'negotiation',
+  'contract',
   'won',
-  'repurchase',
   'lost',
+  'paused',
 ];
 export const probabilities: Record<string, number> = {
-  lead: 0.1,
-  inquiry: 0.25,
-  quotation: 0.45,
-  sampling: 0.6,
+  contact: 0.1,
+  qualification: 0.25,
+  validation: 0.45,
+  proposal: 0.6,
   negotiation: 0.75,
+  contract: 0.9,
   won: 1,
-  repurchase: 1,
   lost: 0,
+  paused: 0,
 };
 const field = (
   key: string,
@@ -306,12 +268,11 @@ export const definitions: Record<Entity, EntityDefinition> = {
     columns: [
       'name',
       'status',
-      'stage',
-      'customerLevel',
-      'mainCategory',
+      'type',
+      'industry',
+      'employees',
       'country',
       'source',
-      'nextFollowUpAt',
       'ownerId',
       'updatedAt',
     ],
@@ -326,11 +287,6 @@ export const definitions: Record<Entity, EntityDefinition> = {
         'inactive',
         'churned',
       ]),
-      // The customer's current trade stage, updated automatically when a
-      // follow-up moves it (service.ts, save of followUps).
-      field('stage', 'select', false, stages),
-      field('customerLevel', 'select', false, customerLevels),
-      field('mainCategory'),
       field('churnReason', 'select', false, churnReasons),
       field('type', 'select', false, [
         'direct',
@@ -349,12 +305,6 @@ export const definitions: Record<Entity, EntityDefinition> = {
       field('website', 'url'),
       // Its LinkedIn page, as a person's profile.
       field('linkedin', 'url'),
-      // Follow-up settings: last contact, next follow-up and the cadence
-      // (3/7/14/30 days) that plans the next one from the last follow-up.
-      field('lastContactAt', 'datetime'),
-      field('nextFollowUpAt', 'datetime'),
-      field('followUpCycle', 'select', false, followUpCycles),
-      field('requirementNotes', 'textarea'),
       field('description', 'textarea'),
       attachments,
     ],
@@ -368,7 +318,6 @@ export const definitions: Record<Entity, EntityDefinition> = {
       'jobTitle',
       'email',
       'phone',
-      'wechat',
       'employed',
       'ownerId',
     ],
@@ -376,12 +325,13 @@ export const definitions: Record<Entity, EntityDefinition> = {
       field('name', 'text', true),
       company,
       ...person,
-      // WeChat or another social account.
-      field('wechat'),
       owner,
       { ...source, required: false },
       field('gender', 'select', true, ['male', 'female', 'unknown']),
-      field('employed', 'boolean'),
+      // Required, as its column holds no unknown: a new contact's form asks
+      // for it, and a record made without one (a conversion, an import) is
+      // employed.
+      field('employed', 'boolean', true),
       // The main person to reach at the company; false unless chosen.
       field('primary', 'boolean'),
     ],
@@ -407,10 +357,6 @@ export const definitions: Record<Entity, EntityDefinition> = {
       field('stage', 'select', true, stages),
       field('amount', 'number'),
       field('currency', 'select', true, currencies),
-      // Trade terms and payment method: the amount's basis and how it is
-      // paid.
-      field('tradeTerm', 'select', false, tradeTerms),
-      field('paymentMethod', 'select', false, paymentMethods),
       field('expectedCloseAt', 'date'),
       source,
       field('businessType', 'select', false, [
@@ -422,9 +368,6 @@ export const definitions: Record<Entity, EntityDefinition> = {
         'other',
       ]),
       field('contacts', 'contacts'),
-      // Updated automatically when a follow-up is saved.
-      field('lastContactAt', 'datetime'),
-      field('nextFollowUpAt', 'datetime'),
       field('description', 'textarea'),
       field('lostReason', 'select', false, lostReasons),
       field('pauseReason', 'select', false, pauseReasons),
@@ -480,40 +423,7 @@ export const definitions: Record<Entity, EntityDefinition> = {
         'commitment',
         'other',
       ]),
-      field('approverId', 'relation', false, undefined, 'users'),
       field('description', 'textarea'),
-      attachments,
-    ],
-  },
-  // A follow-up record: what was said, how, and what comes next. Saving one
-  // updates its customer (company) and deal: current stage, last contact
-  // and next follow-up (service.ts).
-  followUps: {
-    table: 'crmFollowUps',
-    statuses: [],
-    columns: [
-      'companyId',
-      'method',
-      'followUpAt',
-      'content',
-      'nextFollowUpAt',
-      'ownerId',
-    ],
-    fields: [
-      field('companyId', 'relation', true, undefined, 'companies'),
-      field('contactId', 'relation', false, undefined, 'contacts'),
-      field('opportunityId', 'relation', false, undefined, 'opportunities'),
-      owner,
-      // Required: when, how (one of ten methods) and what was said.
-      field('followUpAt', 'datetime', true),
-      field('method', 'select', true, followUpMethods),
-      field('content', 'textarea', true),
-      // Optional: the customer's feedback and the next plan, the stage to
-      // move to, and the next follow-up time.
-      field('feedback', 'textarea'),
-      field('nextPlan', 'textarea'),
-      field('stage', 'select', false, stages),
-      field('nextFollowUpAt', 'datetime'),
       attachments,
     ],
   },
@@ -535,10 +445,23 @@ export const extraFields: Partial<Record<Entity, string[]>> = {
     'convertedCompanyId',
     'convertedContactId',
     'convertedOpportunityId',
+    // Its contact's and company's custom values (custom-fields.ts).
+    'customFields',
   ],
+  // The values of the custom fields (custom-fields.ts).
+  companies: ['customFields'],
+  contacts: ['customFields'],
   opportunities: ['closedAt'],
   tasks: ['completedAt'],
-  approvals: ['status', 'decisionComment', 'submittedAt', 'decidedAt'],
+  // `approverId` names who decided it; whom it waits on, the Approvals
+  // plugin's tasks (approvers.ts).
+  approvals: [
+    'status',
+    'approverId',
+    'decisionComment',
+    'submittedAt',
+    'decidedAt',
+  ],
 };
 export function fieldsFor(entity: Entity): string[] {
   return [
@@ -575,19 +498,6 @@ export interface CrmSettings {
   // assistant's prompt: `zh-CN` or `en-US`. The skills are English either
   // way. The chat always answers in the language the user writes in.
   aiLanguage: string;
-  // Whether every page but the overview shows the assistant's ask box at
-  // its bottom (assistant-dock.tsx), for the whole company; off, the
-  // header's ✨ button opens the assistant.
-  assistantDock: boolean;
-  // Whether the CRM sends each kind of in-app message (service.ts,
-  // queueMessage): approvals submitted, withdrawn and decided; records
-  // changing hands and task participants told of a change; a colleague a
-  // comment mentions and the people of a thread a reply answers; and
-  // reminders before a task starts.
-  notifyApprovals: boolean;
-  notifyRecordChanges: boolean;
-  notifyComments: boolean;
-  notifyTaskReminders: boolean;
   // The deployment's business guidance as an administrator wrote it on the
   // settings page (Markdown); empty for the one shipped in guidance.ts, in
   // the AI language with the reminders' days. Every conversation and every
@@ -595,14 +505,6 @@ export interface CrmSettings {
   businessGuidance: string;
   options: Record<string, string[]>;
 }
-export type NotificationKind =
-  'approvals' | 'recordChanges' | 'comments' | 'taskReminders';
-export const notificationSwitches = {
-  approvals: 'notifyApprovals',
-  recordChanges: 'notifyRecordChanges',
-  comments: 'notifyComments',
-  taskReminders: 'notifyTaskReminders',
-} as const satisfies Record<NotificationKind, keyof CrmSettings>;
 // The languages the AI may work in (locales/crm-ai/languages.ts).
 export { aiLanguages } from '../../locales/crm-ai/languages.js';
 // The currency a company starts with, by the application's language
@@ -649,11 +551,6 @@ export const defaultSettings: CrmSettings = {
   staleDays: 14,
   nurtureReviewDays: 90,
   aiLanguage: 'en-US',
-  assistantDock: true,
-  notifyApprovals: true,
-  notifyRecordChanges: true,
-  notifyComments: true,
-  notifyTaskReminders: true,
   businessGuidance: '',
   options: {
     source: sources,
@@ -667,12 +564,6 @@ export const defaultSettings: CrmSettings = {
       'other',
     ],
     companyType: ['direct', 'partner', 'reseller', 'other'],
-    customerLevel: customerLevels,
-    tradeTerm: tradeTerms,
-    paymentMethod: paymentMethods,
-    followUpMethod: followUpMethods,
-    followUpCycle: followUpCycles,
-    stage: stages,
     churnReason: churnReasons,
     currency: currencies,
     lostReason: lostReasons,

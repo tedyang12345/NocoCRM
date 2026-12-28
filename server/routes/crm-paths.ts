@@ -4,8 +4,8 @@ import { entities } from '../providers/crm/schema.js';
 export const WORKSPACE_PATHS = [
   'workspace',
   'systemSettings',
-  'approvalLifecycle',
-  'approverRule',
+  'customFields',
+  'approvalDocuments',
   'geography',
   'search',
   'dashboard',
@@ -22,6 +22,8 @@ export const WORKSPACE_PATHS = [
 // Shared by route authorization and the plugin's external-effects guard.
 export const CRM_PATHS = [
   ...entities,
+  // The foreign-trade module's own API (routes/trade.ts).
+  'trade',
   'comments',
   'plans',
   'signals',

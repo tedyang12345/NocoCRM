@@ -123,6 +123,28 @@ describe('demo dataset', () => {
     const status = await readDemoManifest();
     expect(status.language).toBe('zh-CN');
     expect(status.records.length).toBeGreaterThan(100);
+    // Its close and resume dates are plain days, stored as a form's are.
+    const dates = (
+      await database
+        .query()
+        .selectFrom('crmOpportunities')
+        .select(['expectedCloseAt', 'resumeAt'])
+        .where(
+          'id',
+          'in',
+          status.records
+            .filter((record) => record.entity === 'opportunities')
+            .map((record) => record.id),
+        )
+        .execute()
+    )
+      .flatMap((row) => [row.expectedCloseAt, row.resumeAt])
+      .filter(Boolean)
+      .map((value) => new Date(value as string).toISOString());
+    expect(dates.length).toBeGreaterThan(0);
+    expect(dates.filter((date) => !date.endsWith('T00:00:00.000Z'))).toEqual(
+      [],
+    );
     expect(status.settings).toEqual([
       'timeZone',
       'aiLanguage',
@@ -223,7 +245,7 @@ describe('demo dataset', () => {
       await service.list(actor('admin'), 'leads', { pageSize: 500 })
     ).data.filter((lead) => ['沈雅琪', '程立伟'].includes(toText(lead.name)));
     expect(quietLeads.map((lead) => lead.ownerId)).toContain('admin');
-    const last = await lastExchanges(database.query(), 'leads');
+    const last = await lastExchanges(database, 'leads');
     const upcoming = await upcomingTasks(database.query(), 'leads');
     const staleDays = (await service.settings()).leadStaleDays;
     for (const lead of quietLeads) {
@@ -263,8 +285,11 @@ describe('demo dataset', () => {
         'opportunities:dismissed',
         'opportunities:pending',
         'tasks:pending',
-        ...Array<string>(4).fill('leads:accepted'),
-        ...Array<string>(4).fill('opportunities:accepted'),
+        // The team's runs on the importer's records, two of them dismissed.
+        ...Array<string>(3).fill('leads:accepted'),
+        'leads:dismissed',
+        ...Array<string>(3).fill('opportunities:accepted'),
+        'opportunities:dismissed',
       ].sort(),
     );
     // Every demo company and lead carries its whole region: the province
@@ -444,9 +469,9 @@ describe('demo dataset', () => {
         .execute(),
     ).toHaveLength(demoSignals.length);
     // The company's WhatsApp numbers, the demo's own (demo-whatsapp.ts),
-    // with their conversations: twenty-seven with demo records, which carry
+    // with their conversations: fifty-five with demo records, which carry
     // their lines (H World's two people both on its company and deal), a
-    // person at every other company and the followed-up leads, three
+    // person at every other company and the leads followed up, three
     // with people nobody linked, one of them set aside. They
     // are never the connection's, and the records offer their WhatsApp tab.
     const waNumbers = await database
@@ -466,7 +491,34 @@ describe('demo dataset', () => {
       '+1 555 010 0199',
       '+44 7700 900123',
     ]);
-    expect(view.demoNumbers.map((n) => n.conversations)).toEqual([28, 2]);
+    expect(view.demoNumbers.map((n) => n.conversations)).toEqual([56, 2]);
+    // Every lead being worked or nurtured and every deal still open shows
+    // the channel, by its line on their timelines.
+    const onWhatsApp = new Set(
+      (
+        await database
+          .query()
+          .selectFrom('crmHistory')
+          .select('recordId')
+          .where('action', '=', 'whatsapp')
+          .execute()
+      ).map((row) => toText(row.recordId)),
+    );
+    for (const [table, column, closed] of [
+      ['crmLeads', 'status', ['new', 'invalid', 'converted']],
+      ['crmOpportunities', 'stage', ['won', 'lost']],
+    ] as const) {
+      const open = await database
+        .query()
+        .selectFrom(table)
+        .select(['id', 'name'])
+        .where(column, 'not in', [...closed])
+        .execute();
+      expect(open.length).toBeGreaterThan(10);
+      expect(
+        open.filter((r) => !onWhatsApp.has(toText(r.id))).map((r) => r.name),
+      ).toEqual([]);
+    }
     await expect(
       whatsapp.updateNumber(view.demoNumbers[0].id, {}),
     ).rejects.toMatchObject({ code: 'notFound' });
@@ -544,7 +596,7 @@ describe('demo dataset', () => {
       .execute();
     expect(waConversations.map((row) => toText(row.state)).sort()).toEqual([
       'dismissed',
-      ...Array<string>(27).fill('linked'),
+      ...Array<string>(55).fill('linked'),
       'unlinked',
       'unlinked',
     ]);

@@ -5,10 +5,14 @@ import {
   probabilities,
   toText,
   type CrmRecord,
+  type CrmSettings,
   type Entity,
 } from './schema.js';
+import { aggregateIso } from './aggregate-time.js';
 import { lastExchanges, upcomingTasks } from './exchanges.js';
 import type { CrmService, ListOptions } from './service.js';
+import { array } from './record-fields.js';
+import { calendarDay, dayIn } from './zone-time.js';
 
 export async function allRecords(
   service: CrmService,
@@ -63,23 +67,31 @@ export async function statistics(
   actor: Actor,
   entity: Entity,
   options: ListOptions,
-): Promise<Row> {
-  const records = await allRecords(service, actor, entity, {
-    ...options,
-    from: undefined,
-    to: undefined,
+  snapshot?: {
+    records: CrmRecord[];
+    settings: CrmSettings;
+    now: Date;
+    contactCompanies: Set<unknown>;
+    opportunities: CrmRecord[];
+  },
+) {
+  const records =
+    snapshot?.records ??
+    (await allRecords(service, actor, entity, {
+      ...options,
+      from: undefined,
+      to: undefined,
+    }));
+  const settings = snapshot?.settings ?? (await service.settings());
+  const now = snapshot?.now ?? new Date();
+  const formatter = new Intl.DateTimeFormat('en-CA', {
+    timeZone: settings.timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
   });
-  const settings = await service.settings();
-  const now = new Date();
   const date = (value: unknown): string =>
-    value
-      ? new Intl.DateTimeFormat('en-CA', {
-          timeZone: settings.timeZone,
-          year: 'numeric',
-          month: '2-digit',
-          day: '2-digit',
-        }).format(new Date(toText(value)))
-      : '';
+    value ? formatter.format(new Date(toText(value))) : '';
   const today = date(now);
   const total: Row = { total: records.length };
   let members: Record<string, string[]> | undefined;
@@ -95,7 +107,7 @@ export async function statistics(
     // here and the risks there agree. "Contacted" means an exchange: a task
     // completed, a note, mail (exchanges.ts).
     const query = service.database.query();
-    const last = await lastExchanges(query, 'leads');
+    const last = await lastExchanges(service.database, 'leads');
     const upcoming = await upcomingTasks(query, 'leads', now);
     // A lead in the lead pool waits for someone to claim it, which its own
     // count says; it is no one's to contact or to have let go quiet.
@@ -149,7 +161,7 @@ export async function statistics(
   // (exchanges.ts), from its creation when it has had none.
   const exchanges =
     entity === 'companies' || entity === 'opportunities'
-      ? await lastExchanges(service.database.query(), entity)
+      ? await lastExchanges(service.database, entity)
       : new Map<string, number>();
   const month = today.slice(0, 7);
   const inMonth = (value: unknown): boolean =>
@@ -158,14 +170,21 @@ export async function statistics(
     Math.max(exchanges.get(r.id) ?? 0, +new Date(r.createdAt));
 
   if (entity === 'companies') {
-    const contacts = await allRecords(service, actor, 'contacts');
-    const opportunities = await allRecords(service, actor, 'opportunities');
+    const contactCompanies =
+      snapshot?.contactCompanies ??
+      new Set(
+        (await allRecords(service, actor, 'contacts')).map((c) => c.companyId),
+      );
+    const opportunities =
+      snapshot?.opportunities ??
+      (await allRecords(service, actor, 'opportunities'));
     const openStages = new Set([
-      'lead',
-      'inquiry',
-      'quotation',
-      'sampling',
+      'contact',
+      'qualification',
+      'validation',
+      'proposal',
       'negotiation',
+      'contract',
     ]);
     // The dashboard's staleCompany rule, so the card and the reminder agree.
     // A scheduled task does not clear it: the company has still not been
@@ -175,15 +194,16 @@ export async function statistics(
         r.status !== 'churned' &&
         +now - lastExchangeAt(r) > settings.staleDays * 86400000,
     );
-    const noContacts = records.filter(
-      (r) => !contacts.some((c) => c.companyId === r.id),
+    const noContacts = records.filter((r) => !contactCompanies.has(r.id));
+    const openCompanies = new Set(
+      opportunities
+        .filter((o) => openStages.has(toText(o.stage)))
+        .map((o) => o.companyId),
     );
     const noOpenOpportunity = records.filter(
       (r) =>
         ['qualified', 'customer'].includes(toText(r.status)) &&
-        !opportunities.some(
-          (o) => o.companyId === r.id && openStages.has(toText(o.stage)),
-        ),
+        !openCompanies.has(r.id),
     );
     const newThisMonth = records.filter((r) => inMonth(r.createdAt));
     const customers = records.filter((r) => r.status === 'customer');
@@ -191,28 +211,27 @@ export async function statistics(
     // month. The move is read from history, since the record keeps no date
     // for it; only the churned companies are looked up.
     const churned = records.filter((r) => r.status === 'churned');
-    const churnedThisMonth: CrmRecord[] = [];
-    for (let offset = 0; offset < churned.length; offset += 400) {
-      const slice = churned.slice(offset, offset + 400);
-      const moves = await service.database
-        .query()
-        .selectFrom('crmHistory')
-        .select(['recordId', 'createdAt'])
-        .where('entity', '=', 'companies')
-        .where('action', '=', 'status')
-        .where('toValue', '=', 'churned')
-        .where(
-          'recordId',
-          'in',
-          slice.map((r) => r.id),
+    const moves = churned.length
+      ? await service.database
+          .query()
+          .selectFrom('crmHistory')
+          .select((eb) => ['recordId', eb.fn.max('createdAt').as('lastMove')])
+          .where('entity', '=', 'companies')
+          .where('action', '=', 'status')
+          .where('toValue', '=', 'churned')
+          .groupBy('recordId')
+          .execute()
+      : [];
+    const recent = new Set(
+      moves
+        .filter((m) =>
+          inMonth(
+            aggregateIso(service.database.connection().dialect, m.lastMove),
+          ),
         )
-        .orderBy('createdAt', 'desc')
-        .execute();
-      for (const r of slice) {
-        const latest = moves.find((m) => m.recordId === r.id);
-        if (latest && inMonth(latest.createdAt)) churnedThisMonth.push(r);
-      }
-    }
+        .map((m) => m.recordId),
+    );
+    const churnedThisMonth = churned.filter((r) => recent.has(r.id));
     // Card order: how big the book is, what needs doing, which way it moves.
     // newThisMonth is not a card; the churn card quotes it in its note.
     Object.assign(total, {
@@ -274,11 +293,10 @@ export async function statistics(
   }
   if (entity === 'opportunities') {
     const open = records.filter(
-      (r) =>
-        !['won', 'lost', 'repurchase'].includes(toText(r.stage)),
+      (r) => !['won', 'lost', 'paused'].includes(toText(r.stage)),
     );
     const decided = records.filter((r) =>
-      ['won', 'lost', 'repurchase'].includes(toText(r.stage)),
+      ['won', 'lost'].includes(toText(r.stage)),
     );
     const amounts = (values: CrmRecord[], weighted = false): Row =>
       values.reduce<Row>(
@@ -291,19 +309,21 @@ export async function statistics(
         }),
         {},
       );
-    const soon = +now + settings.closeReminderDays * 86400000;
-    // The dashboard's closing-soon rule.
+    // A close date is a day, compared with the business day it is now: a deal
+    // is closing soon through its close date, and past it from the next day.
+    // The daily deal check compares the same way (deal-signals.ts).
+    const closeDay = (r: CrmRecord): string =>
+      calendarDay(r.expectedCloseAt, settings.timeZone);
+    const soon = dayIn(
+      new Date(+now + settings.closeReminderDays * 86400000),
+      settings.timeZone,
+    );
     const closingSoon = open.filter(
-      (r) =>
-        r.expectedCloseAt &&
-        +new Date(toText(r.expectedCloseAt)) >= +now &&
-        +new Date(toText(r.expectedCloseAt)) <= soon,
+      (r) => closeDay(r) >= today && closeDay(r) <= soon,
     );
-    const overdue = open.filter(
-      (r) => r.expectedCloseAt && +new Date(toText(r.expectedCloseAt)) < +now,
-    );
+    const overdue = open.filter((r) => closeDay(r) && closeDay(r) < today);
     const wonThisMonth = records.filter(
-      (r) => ['won', 'repurchase'].includes(toText(r.stage)) && inMonth(r.closedAt),
+      (r) => r.stage === 'won' && inMonth(r.closedAt),
     );
     // Stalled, as a lead is: open, no exchange for the leads' stale days
     // and nothing planned ahead (the daily deal check's "silent" signal).
@@ -327,8 +347,7 @@ export async function statistics(
       wonThisMonth: amounts(wonThisMonth),
       // All time, like the lead conversion rate: decided deals only.
       winRate: decided.length
-        ? decided.filter((r) => ['won', 'repurchase'].includes(toText(r.stage)))
-            .length / decided.length
+        ? decided.filter((r) => r.stage === 'won').length / decided.length
         : null,
     });
     members = {
@@ -343,7 +362,9 @@ export async function statistics(
     // What the reader has to decide, what they are waiting on, what they
     // still have to send, and how this month's decisions went.
     const pending = records.filter((r) => r.status === 'pending');
-    const myDecisions = pending.filter((r) => r.approverId === actor.id);
+    const myDecisions = pending.filter((r) =>
+      array(r.approverIds).includes(actor.id),
+    );
     const waitingLong = myDecisions.filter(
       (r) =>
         r.submittedAt && +now - +new Date(toText(r.submittedAt)) > 3 * 86400000,

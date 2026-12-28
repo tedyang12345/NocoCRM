@@ -2,19 +2,17 @@ import {
   defineAppRoutes,
   type AppClientRouteContribution,
 } from '@nocobase/app-client/plugins';
-import type { AppClientRoutePageDefinition } from '@nocobase/app-client/plugins';
 import {
   Bot,
   Building2,
   ChartLine,
+  ClipboardList,
   UserRound,
   Handshake,
   LayoutDashboard,
-  Inbox,
-  ListChecks,
-  Mail,
-  NotebookPen,
   Radar,
+  Ship,
+  Sparkles,
   SquareCheckBig,
 } from 'lucide-react';
 
@@ -23,7 +21,12 @@ import databaseExplorerRoutes from './pages/settings/database-explorer/routes.js
 import settingsRoutes from './pages/settings/routes.js';
 import settingsShellRoutes from './pages/settings/shell-routes.js';
 import personalSettingsRoutes from './pages/me/routes.js';
-import { RECORD_ENTITIES } from '#components/crm/record-route';
+import {
+  useAgentsBadge,
+  useDecisionsBadge,
+  useTasksDueBadge,
+} from '#components/crm/menu-badges';
+import { RECORD_ENTITIES, recordPath } from '#components/crm/record-route';
 
 // Navigation is read from these declarations, and the sidebar follows their
 // order: the workspace and what to do first, then the AI team, the records
@@ -41,20 +44,6 @@ const page = (name: string) =>
     action: 'access',
   }) as const;
 
-// The /crm addresses' segments below /crm, each a level of its own.
-const LEGACY_DEPTH = 5;
-function legacySegments(level: number): AppClientRoutePageDefinition[] {
-  if (level > LEGACY_DEPTH) return [];
-  return [
-    {
-      name: `crm-legacy-redirect-${String(level)}`,
-      path: `:segment${String(level)}`,
-      componentLoader: () => import('./pages/crm-legacy-redirect.js'),
-      children: legacySegments(level + 1),
-    },
-  ];
-}
-
 const appRoutes: AppClientRouteContribution = defineAppRoutes([
   {
     auth: 'required',
@@ -64,63 +53,69 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
     navigation: { title: 'navigation.home', icon: LayoutDashboard },
     path: '/',
   },
-  // What to do, right under the overview: the AI's suggestions waiting on
-  // the reader, the tasks and the approvals. Application change: the
-  // template reaches the inbox from a header button and declares it without
-  // navigation; here it leads the menu instead, with the AI's suggestions in
-  // its To do view (client/components/crm/inbox-decisions.tsx). The plugin's
-  // API answers each person's own messages only, and the suggestions are
-  // gated by the crm-decisions page grant, so the page needs no check of its
-  // own.
+  // What waits on the reader from the AI. Notifications are the header's inbox, which is not in the menu.
   {
-    authz: 'skip',
+    name: 'crm-decisions',
+    path: '/decisions',
     auth: 'required',
-    componentLoader: () => import('./pages/inbox.js'),
-    name: 'inbox',
-    path: '/inbox',
-    navigation: { title: 'crm.navigation.inbox', icon: Inbox },
-  },
-  ...[
-    ['tasks', SquareCheckBig],
-    ['approvals', ListChecks],
-  ].map(([entity, icon]) => ({
-    name: `crm-${String(entity)}`,
-    path: `/${String(entity)}`,
-    auth: 'required' as const,
-    authz: page(`crm-${String(entity)}`),
+    authz: page('crm-decisions'),
+    layout: 'fullWidth',
     navigation: {
-      title: `crm.entities.${String(entity)}`,
-      icon: icon as typeof Radar,
+      title: 'crm.inbox.suggestions',
+      icon: Sparkles,
+      badge: useDecisionsBadge,
+    },
+    componentLoader: () => import('./pages/crm-decisions.js'),
+  },
+  // What to do: the tasks. The approvals below them, the Approvals plugin's own page, take their place in the menu by
+  // client/config/app-menu.ts.
+  {
+    name: 'crm-tasks',
+    path: recordPath('tasks'),
+    auth: 'required',
+    authz: page('crm-tasks'),
+    navigation: {
+      title: 'crm.entities.tasks',
+      icon: SquareCheckBig,
+      badge: useTasksDueBadge,
     },
     componentLoader: () => import('./pages/crm-list.js'),
-  })),
+  },
+  // The deals' approval requests as the CRM keeps them, every one the reader may see: the one list of the
+  // Approvals plugin's center (/approvals/all), whose own lists are left out (client/runtime.ts). The reports, the overview and
+  // the search open it.
+  {
+    name: 'crm-approvals',
+    parent: '@nocobase/app-plugin-approvals:approvals-tasks',
+    path: 'all',
+    authz: page('crm-approvals'),
+    navigation: {
+      title: 'crm.entities.approvals',
+      icon: ClipboardList,
+      order: 50,
+    },
+    componentLoader: () => import('./pages/crm-list.js'),
+  },
   // The records: leads and deals, then the companies and their people.
   {
     name: 'crm-records',
     navigation: { title: 'crm.navigation.records' },
     children: [
       ...[
-        ['leads', Radar, 'leads'],
-        ['opportunities', Handshake, 'opportunities'],
-        ['companies', Building2, 'companies'],
-        ['contacts', UserRound, 'contacts'],
-        // The follow-up records, a list of their own (the generic list
-        // page takes them: their table, filters and form come from the
-        // object's definition).
-        ['followUps', NotebookPen, 'follow-ups'],
-      ].map(([entity, icon, path]) => ({
+        ['leads', Radar],
+        ['opportunities', Handshake],
+        ['companies', Building2],
+        ['contacts', UserRound],
+      ].map(([entity, icon]) => ({
         name: `crm-${String(entity)}`,
-        path: `/${String(path)}`,
+        path: `/${String(entity)}`,
         auth: 'required' as const,
         authz: page(`crm-${String(entity)}`),
         navigation: {
           title: `crm.entities.${String(entity)}`,
           icon: icon as typeof Radar,
         },
-        componentLoader: () =>
-          entity === 'followUps'
-            ? import('./pages/crm-follow-ups.js')
-            : import('./pages/crm-list.js'),
+        componentLoader: () => import('./pages/crm-list.js'),
       })),
       // How the business is going, read from the records above: the
       // analyses taken out of the overview, which keeps today's work.
@@ -134,33 +129,24 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
       },
     ],
   },
-  // Communication: the channels the team talks to customers through, the
-  // mailbox and WhatsApp (Integrations until 2026-12-03). The Mail plugin's workspace, and the page that connects
-  // mailboxes, reached from its header with no entry of its own. Both check
-  // the plugin's own page grant, `mail.workspace`, which its API checks too,
-  // so the menu shows them to exactly those whose mail requests the server
-  // answers.
+  // The foreign-trade desk (pages/crm-trade.tsx, server/routes/trade.ts): the
+  // product library, the quotations offered to a buyer, the orders that follow
+  // an accepted one and the payments received against them, one page with a
+  // tab each, at /trade. Its page grant is the one the API checks.
+  {
+    name: 'crm-trade',
+    path: '/trade',
+    auth: 'required',
+    authz: page('crm-trade'),
+    navigation: { title: 'crm.trade.title', icon: Ship },
+    componentLoader: () => import('./pages/crm-trade.js'),
+  },
+  // Communication: the channels the team talks to customers through. The Mail plugin puts its own entry here
+  // (`mail()` in client/plugins.ts), above WhatsApp.
   {
     name: 'crm-communication',
     navigation: { title: 'crm.navigation.communication' },
     children: [
-      {
-        name: 'crm-mail',
-        path: '/mail',
-        auth: 'required',
-        authz: page('mail.workspace'),
-        navigation: { title: 'crm.navigation.mailbox', icon: Mail },
-        componentLoader: () => import('./pages/crm-mail/index.js'),
-      },
-      // Reached from the Mailbox page's header, with no entry of its own;
-      // the menu keeps Mailbox marked while it is shown.
-      {
-        name: 'crm-mail-accounts',
-        path: '/mail/accounts',
-        auth: 'required',
-        authz: page('mail.workspace'),
-        componentLoader: () => import('./pages/crm-mail/accounts.js'),
-      },
       // The company's WhatsApp number (pages/crm-whatsapp/): its
       // conversations, one open beside the list at its own address, which
       // its link and new-lead dialogs stack on. The page grant is the one
@@ -194,65 +180,16 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
           },
         ],
       },
-      // The numbers' connection, webhook and status, reached from the
-      // WhatsApp page's header as the mail accounts are from the mailbox's,
-      // with no entry of its own (the menu keeps WhatsApp marked); the CRM
-      // settings' administrators', as its API checks.
-      {
-        name: 'crm-whatsapp-connection',
-        path: '/whatsapp/connection',
-        auth: 'required',
-        authz: {
-          resource: { type: 'settings', id: 'crm' },
-          action: 'manage',
-        },
-        componentLoader: () => import('./pages/crm-whatsapp/connection.js'),
-        // A number added or changed in a dialog over the page.
-        children: [
-          {
-            name: 'crm-whatsapp-number-new',
-            path: 'numbers/new',
-            componentLoader: () => import('./pages/crm-whatsapp/number.js'),
-          },
-          {
-            name: 'crm-whatsapp-number',
-            path: 'numbers/:numberId',
-            componentLoader: () => import('./pages/crm-whatsapp/number.js'),
-          },
-        ],
-      },
     ],
   },
   // AI (the Agent team until 2026-12-02), after Integrations: the person's
-  // conversations and the agents (Agents, the business guidance among them
-  // since 2026-12-02). The
-  // Agents plugin's own pages are System settings › AI.
-  // Conversations leads them: the person's own talks with the CRM's agent,
-  // the assistant panel's full-page view, in place of the list the sidebar
-  // once kept under the menu. The open conversation, or "new", is the
-  // child's segment; the page draws it, as a record page draws its tab
-  // (pages/crm-record-tab.tsx renders nothing).
+  // conversations and the agents. The Agents plugin's own pages and the
+  // business guidance are System settings › AI.
+  // The conversations are that plugin's /chat.
   {
     name: 'crm-agent-group',
     navigation: { title: 'crm.navigation.agentsGroup' },
     children: [
-      {
-        name: 'crm-agent-chat',
-        path: '/agent-chat',
-        auth: 'required',
-        authz: page('crm-agent-chat'),
-        // No menu entry: the overview lists the latest conversations and
-        // leads here through View all; the header still names the page.
-        breadcrumb: { title: 'crm.navigation.conversations' },
-        componentLoader: () => import('./pages/crm-agent-chat/index.js'),
-        children: [
-          {
-            name: 'crm-agent-chat-conversation',
-            path: ':conversationId',
-            componentLoader: () => import('./pages/crm-record-tab.js'),
-          },
-        ],
-      },
       // Agents: the work agents on one page, a tab each, their switches and
       // their runs, /agents/<agent> naming the tab (the page draws it, as a
       // record page draws its own; pages/crm-record-tab.tsx renders
@@ -265,7 +202,11 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
         path: '/agents',
         auth: 'required',
         authz: page('crm-agents'),
-        navigation: { title: 'crm.navigation.agentWork', icon: Bot },
+        navigation: {
+          title: 'crm.navigation.agentWork',
+          icon: Bot,
+          badge: useAgentsBadge,
+        },
         componentLoader: () => import('./pages/crm-agents.js'),
         children: [
           {
@@ -274,22 +215,6 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
             componentLoader: () => import('./pages/crm-record-tab.js'),
           },
         ],
-      },
-      // The business guidance the AI works from (pages/crm-guidance.tsx),
-      // which the settings page once kept as a tab, then this menu entry
-      // until 2026-12-02; the Agents page draws it now, at
-      // /agents/guidance, and its card leads there. Its former address
-      // leads there too, still checking what the settings it is saved with
-      // check.
-      {
-        name: 'crm-guidance',
-        path: '/guidance',
-        auth: 'required',
-        authz: {
-          resource: { type: 'settings', id: 'crm' },
-          action: 'manage',
-        },
-        componentLoader: () => import('./pages/crm-guidance-moved.js'),
       },
     ],
   },
@@ -300,7 +225,7 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
   // from the address.
   ...RECORD_ENTITIES.map((entity) => ({
     name: `crm-record-${entity}`,
-    path: `/${entity === 'followUps' ? 'follow-ups' : entity}/:id`,
+    path: recordPath(entity, ':id'),
     auth: 'required' as const,
     authz: page('crm-record'),
     componentLoader: () => import('./pages/crm-detail.js'),
@@ -312,28 +237,6 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
       },
     ],
   })),
-  // The pages' addresses from when they sat under /crm, and older names
-  // (accounts, Auto follow-up), lead to theirs now: /crm and a segment a
-  // level below it, as deep as the deepest page (/crm/whatsapp/connection/
-  // numbers/<id>), the routes taking no wildcard.
-  {
-    name: 'crm-legacy-redirect',
-    path: '/crm',
-    auth: 'required',
-    authz: 'skip',
-    componentLoader: () => import('./pages/crm-legacy-redirect.js'),
-    children: legacySegments(1),
-  },
-  // Waiting on me became the inbox's AI suggestions: its old address, from
-  // links and bookmarks, opens them there. The route keeps the page grant
-  // that shows them.
-  {
-    name: 'crm-decisions',
-    path: '/crm/decisions',
-    auth: 'required',
-    authz: page('crm-decisions'),
-    componentLoader: () => import('./pages/crm-decisions.js'),
-  },
   {
     auth: 'guest',
     authz: 'skip',

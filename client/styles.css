@@ -86,7 +86,7 @@
   }
 
   body {
-    @apply min-h-svh bg-background font-sans text-base text-foreground antialiased;
+    @apply min-h-dvh bg-background font-sans text-base text-foreground antialiased;
     margin: 0;
   }
 
@@ -153,21 +153,22 @@
   }
 }
 
-/* Application change: the assistant's panel (28rem, client/components/crm/
-   agent-chat/panel.tsx) sits beside the page only where both fit, from
-   1280px; the page makes room for exactly its width. Narrower screens show
-   the panel over the page. */
-@media (min-width: 1280px) {
-  body.crm-agent-panel-open .crm-page-main {
-    margin-right: 28rem;
-    transition: margin-right 200ms ease-in-out;
-  }
-  /* The record drawer (crm-detail.tsx's RecordDrawer), also from the right,
-     moves left of the panel rather than lying under it. */
-  body.crm-agent-panel-open .crm-record-drawer {
-    right: 28rem;
-    transition: right 200ms ease-in-out;
-  }
+/* A count at the right of a select's option, such as the unread count beside
+   each notification category in the inbox's type filter (the in-app
+   notification plugin's, whose list is outside the page and so out of reach
+   of the page's own classes): it stands at the option's right edge, where
+   the chosen option's check mark would be, rather than a check mark's width
+   short of it, and in proportional figures, so a 1 ends where a 3 does. The
+   chosen option keeps the room for its check mark. To be proposed to the
+   plugin with client/components/crm/inbox-header-button.tsx's changes. */
+[data-slot='select-item']:not([data-selected]):has(
+    > div > span > span.tabular-nums[aria-label]
+  )
+  > div {
+  margin-right: calc(var(--spacing) * -6);
+}
+[data-slot='select-item'] > div > span > span.tabular-nums[aria-label] {
+  font-variant-numeric: proportional-nums;
 }
 
 /* What a jump lands on (flash in client/components/crm/flash.ts): a
@@ -237,6 +238,18 @@
         transparent
       )
       transparent;
+  }
+}
+
+/* A scroller without a bar, which takes no room: the AI suggestions list,
+   whose group headings and rules run across the whole column to the
+   detail pane's edge, level with its toolbar's rule, where even an unseen
+   bar's 6px gutter would cut them short. It still scrolls by wheel, touch
+   and keys. */
+@utility scrollbar-none {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
   }
 }
 
@@ -427,6 +440,23 @@ label:has(> .sr-only:focus-visible),
   background-repeat: no-repeat;
 }
 
+/* Application change: System settings › Appearance draws the watermark and the
+   brand in NocoBase's fixed blue (`#002ad1`, `#8ca9ff` on dark), in its
+   thumbnails and preview; the shell draws them in the theme's primary colour,
+   so these do too. */
+[class~='text-[#002ad1]'] {
+  color: var(--primary);
+}
+[class~='bg-[#002ad1]'] {
+  background-color: var(--primary);
+}
+[class~='text-[#8ca9ff]'] {
+  color: color-mix(in oklch, var(--primary) 60%, white);
+}
+[class~='bg-[#8ca9ff]'] {
+  background-color: color-mix(in oklch, var(--primary) 60%, white);
+}
+
 /* Application change: a table's rows on the cards' white rather than the
    page's grey, as the CRM's cards and boards are, every table alike (the
    plugins' pages included). The template leaves them on the page. */
@@ -504,13 +534,8 @@ label:has(> .sr-only:focus-visible),
    wins over the primitive's utilities. A row whose tabs keep off its edges
    sets --tabs-inset; its rule still runs edge to edge. Every line tab takes
    it: a settings module's views, the permission editor's categories and the
-   Agents plugin's pages (an agent's General, Capabilities, History).
-   Application change: a row laid out by its own head opts out with
-   `data-tabs-layout='own'` (a WhatsApp conversation's people,
-   whatsapp/record-tab.tsx). */
-[data-slot='tabs-list'][data-variant='line'][data-orientation='horizontal']:not(
-    [data-tabs-layout='own']
-  ) {
+   Agents plugin's pages (an agent's General, Capabilities, History). */
+[data-slot='tabs-list'][data-variant='line'][data-orientation='horizontal'] {
   width: 100%;
   height: auto;
   justify-content: flex-start;
@@ -518,9 +543,7 @@ label:has(> .sr-only:focus-visible),
   padding: 0 var(--tabs-inset, 0px);
   border-bottom: 1px solid var(--border);
 }
-[data-slot='tabs-list'][data-variant='line'][data-orientation='horizontal']:not(
-    [data-tabs-layout='own']
-  )
+[data-slot='tabs-list'][data-variant='line'][data-orientation='horizontal']
   > [data-slot='tabs-trigger'] {
   flex: none;
   height: calc(var(--spacing) * 10);
@@ -528,18 +551,32 @@ label:has(> .sr-only:focus-visible),
   border-inline-width: 0;
   color: var(--muted-foreground);
 }
-[data-slot='tabs-list'][data-variant='line'][data-orientation='horizontal']:not(
-    [data-tabs-layout='own']
-  )
+[data-slot='tabs-list'][data-variant='line'][data-orientation='horizontal']
   > [data-slot='tabs-trigger']:is(:hover, [data-active]) {
   color: var(--foreground);
 }
-[data-slot='tabs-list'][data-variant='line'][data-orientation='horizontal']:not(
-    [data-tabs-layout='own']
-  )
+[data-slot='tabs-list'][data-variant='line'][data-orientation='horizontal']
   > [data-slot='tabs-trigger']::after {
   bottom: -1px;
   height: 2px;
+}
+/* Nothing is underlined for being under the pointer, in the CRM's pages or a
+   plugin's: the CRM's own code has no such class, and this takes it off the
+   primitives and the plugins' pages. A link underlined at all times (in
+   Markdown) and one that has the keyboard's focus keep theirs, struck text
+   its line. Unlayered, so it wins over the utilities. */
+[class~='hover:underline']:hover:not(.underline, .line-through, :focus-visible),
+.group:hover:not(:focus-within)
+  [class~='group-hover:underline']:not(.underline, .line-through) {
+  text-decoration-line: none;
+}
+/* The plugins' names that are links, in bold and the text's own colour, take
+   the primary colour under the pointer instead, as the CRM's record names do
+   (RecordLink in client/components/crm/common.tsx). */
+[class~='hover:underline']:is(.font-medium, .font-semibold):not(
+    .text-destructive
+  ):hover {
+  color: var(--primary);
 }
 /* The usage chart's first series in the primary colour, as the reports
    page's bars are, rather than the palette's orange. */
@@ -589,39 +626,76 @@ label:has(> .sr-only:focus-visible),
   font-weight: 600;
   line-height: 1.4;
 }
+/* A drawer composes the same dialog title, but reads like a sheet: a side panel's title is smaller than a centered
+   dialog's. */
+[data-slot='route-overlay-content'][data-presentation='drawer']
+  > [data-slot='route-overlay-header']
+  [data-slot='dialog-title'] {
+  font-size: var(--text-base);
+  font-weight: 500;
+}
 :is([data-slot='dialog-description'], [data-slot='alert-dialog-description']) {
   line-height: 1.65;
 }
 /* Size semantic actions equally, including Button render={<Link />} and the
    AlertDialog wrappers, which replace Button's slot. Footer sizing takes
-   precedence over primitive size utilities; long labels may grow and wrap. */
+   precedence over primitive size utilities; long labels may grow and wrap.
+   Inside a layout element of the footer, only actions at Button's default
+   (h-8) and lg (h-9) sizes match, so its sm, xs and icon buttons keep theirs.
+   Application change: as tall as a button anywhere else (Button's default
+   size, h-8 and px-2.5), where the template draws them taller (min-height
+   10, padding 2 and 4), which stood out beside the page's buttons. */
 :is([data-slot='dialog-footer'], [data-slot='alert-dialog-footer'])
   > :is(
     [data-slot='button'],
     [data-slot='dialog-close'],
     [data-slot='alert-dialog-action'],
     [data-slot='alert-dialog-cancel']
-  ) {
+  ),
+:is([data-slot='dialog-footer'], [data-slot='alert-dialog-footer'])
+  :is(
+    [data-slot='button'],
+    [data-slot='dialog-close'],
+    [data-slot='alert-dialog-action'],
+    [data-slot='alert-dialog-cancel']
+  ):is(.h-8, .h-9) {
   height: auto;
-  min-height: calc(var(--spacing) * 10);
+  min-height: calc(var(--spacing) * 8);
   min-width: 0;
   align-self: stretch;
   flex-shrink: 1;
-  padding-block: calc(var(--spacing) * 2);
-  padding-inline: calc(var(--spacing) * 4);
+  padding-block: calc(var(--spacing) * 1);
+  padding-inline: calc(var(--spacing) * 2.5);
   white-space: normal;
   overflow-wrap: anywhere;
   text-align: center;
 }
-[data-slot='dialog-content'] > [data-slot='dialog-close'] {
+/* Beside a taller hint, the element grouping the actions keeps their height
+   instead of stretching to the hint's. */
+:is([data-slot='dialog-footer'], [data-slot='alert-dialog-footer'])
+  > :has([data-slot]:is(.h-8, .h-9)) {
+  margin-block: auto;
+}
+/* A hint gives way first, so it wraps before the action labels do. The factor
+   is this large because a fraction of a pixel is enough to wrap a label. Its
+   minimum keeps text without spaces from narrowing to one character a line. */
+:is([data-slot='dialog-footer'], [data-slot='alert-dialog-footer'])
+  > :is(p, span, div):not(:empty, [data-slot], :has([data-slot])) {
+  flex-shrink: 1000000;
+  min-width: calc(var(--spacing) * 24);
+}
+/* Route overlays compose the dialog primitives, so their close button sits where a dialog's does: at the end of
+   the first line, on the left in a right-to-left language, with the header keeping clear of it on the same side. */
+:is([data-slot='dialog-content'], [data-slot='route-overlay-content'])
+  > [data-slot='dialog-close'] {
   top: calc(var(--spacing) * 4);
-  right: calc(var(--spacing) * 4);
+  inset-inline-end: calc(var(--spacing) * 4);
 }
 /* Room for the close button, only where there is one: a dialog without
    it keeps its header's end (a capture's agent) level with its body's. */
 [data-slot='dialog-content']:has(> [data-slot='dialog-close'])
   [data-slot='dialog-header'] {
-  padding-right: calc(var(--spacing) * 8);
+  padding-inline-end: calc(var(--spacing) * 8);
 }
 [data-slot='alert-dialog-media'] {
   border-radius: var(--radius-lg);
@@ -724,4 +798,288 @@ label:has(> .sr-only:focus-visible),
 }
 [data-slot='alert']:has([data-slot='alert-action']) {
   padding-right: calc(var(--spacing) * 24);
+}
+
+/* The header's height (layouts/components/layout-header.tsx), in spacing units so it follows the density preset.
+   Pages that fill the content area use `h-full` rather than subtracting it from the viewport; the variable is for
+   what has to line up with the header, such as the sidebar's brand row. */
+:root {
+  --app-header-height: calc(var(--spacing) * 16);
+}
+
+/* The sidebar navigation rows (application, system settings, and personal
+   settings alike) are roomier than the sidebar primitive's: 8.5 units high
+   (application change: the template's are 10) with half a unit between them,
+   nested rows 8.5 high too, in a sidebar 64 units wide
+   (layouts/components/app-sidebar.tsx). The primitive's important icon-mode
+   sizes still control the collapsed rail. */
+.app-navigation [data-slot='sidebar-menu'] {
+  gap: calc(var(--spacing) * 0.5);
+}
+/* Top-level groups only: a section nested in a menu sits flush. */
+.app-navigation > nav > [data-slot='sidebar-group'] {
+  padding: calc(var(--spacing) * 2);
+}
+/* A section's heading reads as a heading over its entries, not as one of
+   them: half the menu's foreground, mixed toward its ground, so both colour
+   schemes follow. */
+.app-navigation [data-sidebar='group-label'] {
+  height: calc(var(--spacing) * 8);
+  padding-inline: calc(var(--spacing) * 3.5);
+  color: color-mix(in oklch, var(--sidebar-foreground) 50%, var(--sidebar));
+}
+.app-navigation [data-slot='sidebar-menu-button'] {
+  height: calc(var(--spacing) * 8.5);
+  gap: calc(var(--spacing) * 2);
+  padding: calc(var(--spacing) * 1.5) calc(var(--spacing) * 3.5);
+}
+/* The primitive places a row's count and its expand button for 8-unit rows;
+   both are 5 units high, so this centres them on the taller rows. A
+   collapsible row keeps `data-sidebar` but not the item's `data-slot`. */
+.app-navigation
+  [data-sidebar='menu-item']
+  > :is([data-slot='sidebar-menu-badge'], [data-slot='sidebar-menu-action']) {
+  top: calc(var(--spacing) * 1.75);
+}
+.app-navigation
+  [data-sidebar='menu-sub-item']
+  > [data-slot='sidebar-menu-action'] {
+  top: calc(var(--spacing) * 1.75);
+}
+.app-navigation [data-slot='sidebar-menu-button'] > svg {
+  width: calc(var(--spacing) * 4);
+  height: calc(var(--spacing) * 4);
+}
+/* A page entry with a sub-menu leaves room for its expand button at the
+   row's end, which the primitive's own padding would otherwise lose to the
+   row padding above. */
+.app-navigation
+  [data-sidebar='menu-item']:has(> [data-slot='sidebar-menu-action'])
+  > [data-slot='sidebar-menu-button'] {
+  padding-right: calc(var(--spacing) * 9);
+}
+/* An entry with a count (navigation-menu.tsx) leaves room for it at the
+   row's end, so a long label truncates before reaching it. */
+.app-navigation
+  [data-slot='sidebar-menu-item']:has(> [data-slot='sidebar-menu-badge'])
+  > [data-slot='sidebar-menu-button'] {
+  padding-right: calc(var(--spacing) * 10);
+}
+/* A page entry with a sub-menu has its expand button at the row's end, so
+   its count sits left of that button (right-8) and the label stops before
+   both: 8 units for the button, up to 8 for a 99+ count, and a unit apart. */
+.app-navigation
+  [data-sidebar='menu-item']:has(> [data-slot='sidebar-menu-badge']):has(
+    > [data-slot='sidebar-menu-action']
+  )
+  > [data-slot='sidebar-menu-button'] {
+  padding-right: calc(var(--spacing) * 17);
+}
+.app-navigation [data-slot='sidebar-menu-sub'] {
+  gap: calc(var(--spacing) * 0.5);
+  padding-block: calc(var(--spacing) * 1);
+}
+.app-navigation [data-slot='sidebar-menu-sub-button'] {
+  height: calc(var(--spacing) * 8.5);
+  gap: calc(var(--spacing) * 2);
+  padding-inline: calc(var(--spacing) * 2.5);
+}
+.app-navigation [data-slot='sidebar-menu-sub-button'] > svg {
+  width: calc(var(--spacing) * 4);
+  height: calc(var(--spacing) * 4);
+}
+/* In the sidebar and in the icon mode's popover (navigation-menu.tsx) alike, a
+   sub-menu indents on the left only, so the rows of every level end where the
+   top-level rows end. The primitive's one-pixel translations, which add up
+   level by level, become part of the margin and padding. */
+:is(.app-navigation, .app-navigation-popover) [data-slot='sidebar-menu-sub'] {
+  translate: none;
+  margin-inline: calc(var(--spacing) * 3.5 + 1px) 0;
+  padding-inline: calc(var(--spacing) * 2.5 - 1px) 0;
+}
+:is(.app-navigation, .app-navigation-popover)
+  [data-slot='sidebar-menu-sub-button'] {
+  translate: none;
+  /* A row that only opens a sub-menu is a button, which would otherwise shrink
+     to its name and centre it. */
+  width: 100%;
+  text-align: start;
+}
+/* Counts and arrows form one column each across levels. A nested row's count
+   is inside its link: it ends a unit from the row's end, like a top-level
+   count (right-1). An arrow drawn inside its row ends 1.5 units from it, where
+   the arrow centred in an expand button (5 units wide, right-1) ends. */
+:is(.app-navigation, .app-navigation-popover)
+  [data-slot='sidebar-menu-sub-button']:has(
+    > [data-slot='navigation-sub-badge']
+  ) {
+  padding-right: calc(var(--spacing) * 1);
+}
+:is(.app-navigation, .app-navigation-popover)
+  :is(
+    [data-sidebar='menu-button'],
+    [data-sidebar='menu-sub-button'],
+    [data-sidebar='group-label']
+  ):has(> span + svg:last-child) {
+  padding-right: calc(var(--spacing) * 1.5);
+}
+
+/* The preset pictures on Preferences (pages/me/appearance.tsx) draw a page in
+   the preset's own tokens. Their lengths follow the preset's --spacing ten
+   times as steeply as the page does, so the step from Compact (0.225rem) to
+   Spacious (0.25rem) reads at thumbnail size: rows of 13 and 18 pixels. */
+.theme-preview {
+  --preview-pad: calc(var(--spacing) * 7.5 - 1.3125rem);
+  --preview-gap: calc(var(--spacing) * 7.5 - 1.4375rem);
+  --preview-row: calc(var(--spacing) * 12.5 - 2rem);
+}
+
+/* Brand tint belongs to the application shell, independent of each page's content. */
+.app-brand-surface {
+  background-image: radial-gradient(
+    ellipse at 100% 0%,
+    color-mix(in srgb, var(--primary) 6%, transparent),
+    transparent 70%
+  );
+  background-size: 100% 18rem;
+  background-repeat: no-repeat;
+}
+
+/* Shared table hierarchy stays neutral so semantic status colors remain distinct. */
+[data-slot='table-header'] {
+  background: var(--hover);
+}
+[data-slot='table-header'] [data-slot='table-row']:hover {
+  background: transparent;
+}
+/* A row under the pointer takes the --hover grey, as every hovered row and
+   list item does, rather than the primitive's half of --muted. Matched by
+   that class, so a row given another hover keeps it, and a selected row
+   keeps its own ground. */
+[data-slot='table-row'][class~='hover:bg-muted/50']:hover:not(
+    [data-state='selected']
+  ) {
+  background: var(--hover);
+}
+[data-slot='table-head'] {
+  height: calc(var(--spacing) * 12);
+  padding-inline: calc(var(--spacing) * 3);
+  color: color-mix(in srgb, var(--foreground) 80%, var(--muted-foreground));
+  font-weight: 600;
+}
+[data-slot='table-cell'] {
+  padding-inline: calc(var(--spacing) * 3);
+}
+[data-slot='table-head'][aria-sort]:not([aria-sort='none']) {
+  color: var(--primary);
+}
+[data-slot='table-head'] button {
+  font-weight: inherit;
+}
+[data-slot='table-head'] button:hover {
+  color: var(--primary);
+}
+
+/* A card's frame in the general border, as every other line: the card
+   primitive and the plugins' copies draw their ring at a tenth of the
+   foreground. Matched by that class, so a card given another ring colour
+   keeps it; unlayered, so it wins over the utility. */
+[data-slot='card'][class~='ring-foreground/10'] {
+  --tw-ring-color: var(--border);
+}
+
+/* Every scrollbar, across and down: a thin rounded bar in a faint grey on no
+   track, drawn only while its element scrolls or the mouse is near the edge
+   it runs along (revealScrollbarsWhileScrolling
+   in client/lib/scrollbar.ts marks it `data-scrolling` until it has been
+   still for a moment) and transparent otherwise, so showing it moves nothing;
+   a little firmer under the pointer. Chromium and Safari draw it through the
+   -webkit- pseudo-elements, which allow a thinner bar than
+   `scrollbar-width: thin`; they ignore those wherever the standard properties
+   are set (scrollbar-color is inherited), so the standard ones are given only
+   to a browser without them (Firefox). */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  border-radius: 9999px;
+  background-color: transparent;
+}
+[data-scrolling]::-webkit-scrollbar-thumb {
+  background-color: color-mix(
+    in oklab,
+    var(--muted-foreground) 20%,
+    transparent
+  );
+}
+[data-scrolling]::-webkit-scrollbar-thumb:hover {
+  background-color: color-mix(
+    in oklab,
+    var(--muted-foreground) 30%,
+    transparent
+  );
+}
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+  }
+  [data-scrolling] {
+    scrollbar-color: color-mix(
+        in oklab,
+        var(--muted-foreground) 20%,
+        transparent
+      )
+      transparent;
+  }
+}
+
+/* A scroller whose bar always shows, thicker, to be dragged: one wider than
+   the page, such as a board, which a mouse without a sideways wheel moves
+   only by its bar. Plain rules beside the ones above rather than a utility,
+   which their unlayered rules would outrank. */
+.scroll-shown::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+.scroll-shown::-webkit-scrollbar-thumb {
+  background-color: color-mix(
+    in oklab,
+    var(--muted-foreground) 25%,
+    transparent
+  );
+}
+.scroll-shown::-webkit-scrollbar-thumb:hover {
+  background-color: color-mix(
+    in oklab,
+    var(--muted-foreground) 40%,
+    transparent
+  );
+}
+@supports not selector(::-webkit-scrollbar) {
+  .scroll-shown {
+    scrollbar-color: color-mix(
+        in oklab,
+        var(--muted-foreground) 25%,
+        transparent
+      )
+      transparent;
+  }
+}
+
+/* A plan's card follows the reply that proposed it closely. The Agents plugin
+   keeps a row under a finished reply for its time and actions, transparent
+   until hovered; with the messages' gap after it the card stood 50px below the
+   text. A reply still being written has no such row, and on a touch screen the
+   row is always shown, so both keep the gap. */
+@media not (pointer: coarse) {
+  [data-chat-message='assistant']:has(> [data-chat-hover-row]:last-child)
+    + li[data-chat-item^='plan-'] {
+    margin-top: -14px;
+  }
 }

@@ -7,11 +7,12 @@ import { Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { Metadata } from '../../client/components/crm/api.js';
+import { crmInboxSource } from '../../client/components/crm/inbox-notices.js';
 import { renderCrm } from '../helpers/crm-client.js';
 
-// The AI's suggestions waiting on the reader are a category of the inbox's
-// To do view: listed there, counted on To do, chosen into the address and
-// decided in the detail pane; the old Waiting on me address leads there.
+// The AI's suggestions waiting on the reader have a page of their own, chosen
+// into the address and decided in the detail pane; the inbox is notifications
+// alone.
 
 // The cards stand in for the verdict and review panels and the record's
 // pane (tested on their own: record-pages, plan-card, approval-review-card),
@@ -31,7 +32,7 @@ vi.mock('../../client/components/crm/approval-review.js', () => ({
   ),
 }));
 const { default: InboxPage } = await import('../../client/pages/inbox.js');
-const { default: DecisionsRedirect } =
+const { default: DecisionsPage } =
   await import('../../client/pages/crm-decisions.js');
 
 function Where(): ReactElement {
@@ -59,10 +60,6 @@ const entry = (id: string, name: string, status = 'pending') => ({
 // The suggestions waiting, as the decisions API counts them.
 let decisions: unknown = {};
 let plans: unknown[] = [];
-// Whether the reader holds the suggestions' page grant.
-let can = true;
-// Whether the screen is wide enough to open a suggestion beside the list.
-let wide = true;
 // Whether there is a model to ask (the workspace's `assistant`).
 let assistant = true;
 // The in-app notification plugin's own items none, what the CRM knows of
@@ -73,17 +70,37 @@ const api = vi.fn((call: ApiCall): unknown => {
   if (path === 'notificationInApp/unreadCount') return { data: { count: 0 } };
   if (path === 'notificationInApp/messages') return { data: [], meta: {} };
   if (path === 'notices') return { data: [] };
-  if (path === 'decisions') return decisions;
+  if (path === 'decisions') return answerDecisions(call);
   if (path === 'plans') return { data: plans, meta: { total: plans.length } };
   return undefined;
 });
+// The read the page makes: those waiting whole, or the handled ones
+// (`state=handled`) a page at a time.
+function answerDecisions(call: ApiCall): unknown {
+  const { data, meta } = decisions as {
+    data: { status: string }[];
+    meta: Record<string, unknown>;
+  };
+  if (call.query?.state !== 'handled')
+    return {
+      data: data.filter((item) => ['pending', 'running'].includes(item.status)),
+      meta,
+    };
+  const handled = data.filter(
+    (item) => !['pending', 'running'].includes(item.status),
+  );
+  const page = Number(call.query.page ?? 1);
+  const size = Number(call.query.pageSize ?? 20);
+  return {
+    data: handled.slice((page - 1) * size, page * size),
+    meta: { ...meta, total: handled.length },
+  };
+}
 const asked = (path: string) =>
   api.mock.calls.filter(([call]) => call.path === path);
 
 const matchMedia = Object.getOwnPropertyDescriptor(window, 'matchMedia');
 beforeEach(() => {
-  can = true;
-  wide = true;
   assistant = true;
   api.mockClear();
   decisions = {
@@ -95,7 +112,7 @@ beforeEach(() => {
     configurable: true,
     writable: true,
     value: (query: string) => ({
-      matches: wide,
+      matches: true,
       media: query,
       addEventListener: () => undefined,
       removeEventListener: () => undefined,
@@ -107,22 +124,21 @@ afterEach(() => {
   else Reflect.deleteProperty(window, 'matchMedia');
 });
 
-// The in-app notification plugin's inbox page in a started application
-// (since template 2.0.0-beta.7), in Chinese, for 赵敏, who may update their
+// The two pages in a started application, in Chinese, for 赵敏, who may update their
 // own leads.
 async function renderAt(path: string): Promise<void> {
   await renderCrm(
     <Routes>
+      <Route path='/inbox' element={<InboxPage />} />
       <Route
-        path='/inbox'
+        path='/decisions'
         element={
           <>
-            <InboxPage />
+            <DecisionsPage />
             <Where />
           </>
         }
       />
-      <Route path='/crm/decisions' element={<DecisionsRedirect />} />
     </Routes>,
     {
       plugins: [notificationInApp({ inboxRoute: false, headerButton: false })],
@@ -148,229 +164,119 @@ async function renderAt(path: string): Promise<void> {
           leads: { update: { fields: '*', all: false } },
         } as unknown as Metadata['permissions'],
       },
-      grants: can
-        ? [
-            {
-              resource: { type: 'page', id: 'crm-decisions' },
-              actions: ['access'],
-            },
-          ]
-        : [],
-    },
-  );
-}
-
-describe("The inbox's AI suggestions", () => {
-  it('loads the suggestion list and opens a record only after selection', async () => {
-    await renderAt('/inbox?view=todo');
-    const item = await screen.findByText('周晓');
-    expect(screen.queryByText('panel e1')).toBeNull();
-    await userEvent.click(item);
-    expect(await screen.findByText('panel e1')).toBeTruthy();
-    // The CRM's tab over the list, named as the plugin's view (the CRM's
-    // locale overrides), open, first, with the one waiting counted.
-    const tabs = screen.getAllByRole('tab');
-    expect(tabs.map((tab) => tab.textContent)).toEqual(['AI 建议1', '通知']);
-    expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
-    // The handled ones under those waiting, without asking; no type filter
-    // to pick, no mine/team switch, no keyboard hints.
-    expect(await screen.findByText('林悦')).toBeTruthy();
-    // Each says its kind by its menu icon, named on hover and to screen
-    // readers, not by a tag.
-    const kind = screen.getAllByTitle('线索')[0]!;
-    expect(kind.querySelector('svg')).toBeTruthy();
-    expect(kind.textContent).toBe('线索');
-    expect(kind.querySelector('.sr-only')).toBeTruthy();
-    expect(screen.queryByText('查看已处理的建议')).toBeNull();
-    expect(screen.queryByRole('button', { name: '团队' })).toBeNull();
-    expect(screen.getByTestId('where').textContent).toContain('decision=e1');
-  });
-
-  it('opens a handled one from the list and puts the pick in the address', async () => {
-    await renderAt('/inbox?view=todo');
-    await userEvent.click(await screen.findByText('林悦'));
-    await waitFor(() =>
-      expect(screen.getByTestId('where').textContent).toContain('decision=e2'),
-    );
-    expect(screen.getByText('panel e2')).toBeTruthy();
-  });
-
-  // The two tabs stand for the plugin's views: Notifications is All, named
-  // in the address, with nothing picked; AI suggestions is To do.
-  // A handled one steps back by its name alone; fading the whole card took
-  // its time and tags below a readable contrast.
-  it('dims only the name of a handled one', async () => {
-    await renderAt('/inbox?view=todo');
-    const handled = await screen.findByText('林悦');
-    expect(handled.className).toContain('text-muted-foreground');
-    expect(handled.closest('button')!.className).not.toContain('opacity');
-    const waiting = await screen.findByText('周晓');
-    expect(waiting.className).not.toContain('text-muted-foreground');
-  });
-
-  it('switches between its tabs by the address', async () => {
-    await renderAt('/inbox?view=todo');
-    const item = await screen.findByText('周晓');
-    expect(screen.queryByText('panel e1')).toBeNull();
-    await userEvent.click(item);
-    expect(await screen.findByText('panel e1')).toBeTruthy();
-    await userEvent.click(screen.getByRole('tab', { name: /通知/u }));
-    await waitFor(() =>
-      expect(screen.getByTestId('where').textContent).toBe('/inbox?view=all'),
-    );
-    expect(screen.getByRole('tab', { name: /通知/u })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
-    await userEvent.click(screen.getByRole('tab', { name: /AI 建议/u }));
-    await waitFor(() =>
-      expect(screen.getByTestId('where').textContent).toContain('view=todo'),
-    );
-  });
-
-  it('opens on the AI suggestions without a view', async () => {
-    await renderAt('/inbox');
-    await waitFor(() =>
-      expect(screen.getByTestId('where').textContent).toContain('view=todo'),
-    );
-    expect(screen.getByRole('tab', { name: /AI 建议/u })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
-  });
-
-  it('stays on a notification an address picks', async () => {
-    await renderAt('/inbox?item=n1');
-    expect(await screen.findByRole('tab', { name: /通知/u })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
-    expect(screen.getByTestId('where').textContent).toBe('/inbox?item=n1');
-  });
-
-  it('opens nothing by itself on a narrow screen', async () => {
-    wide = false;
-    await renderAt('/inbox?view=todo');
-    expect(await screen.findByText('周晓')).toBeTruthy();
-    expect(screen.getByTestId('where').textContent).toBe('/inbox?view=todo');
-  });
-
-  // An approval's review handled says what became of it, as a lead's does:
-  // here the applicant withdrew the approval, which voided the review.
-  it("says an approval's review was withdrawn", async () => {
-    decisions = {
-      data: [
-        entry('e1', '周晓'),
-        {
-          id: 'r1',
-          entity: 'approvals',
-          status: 'superseded',
-          createdAt: '2026-10-03T05:00:00.000Z',
-          approval: {
-            id: 'ap-1',
-            name: '源码交付条款',
-            topic: 'contractTerms',
-            status: 'withdrawn',
-            ownerId: 'rep',
-            opportunityId: 'opp-1',
-            opportunity: '老板电器',
-          },
-          ai: {
-            approvalOutcome: 'withdrawn',
-            retiredById: 'rep',
-            retiredAt: '2026-10-03T06:00:00.000Z',
-            result: { recommendation: 'conditional', summary: '改为源码托管' },
-          },
-        },
-      ],
-      meta: { page: 1, pageSize: 100, total: 2, pending: 1 },
-    };
-    await renderAt('/inbox?view=todo&kind=crm-decisions');
-    const item = (await screen.findByText('源码交付条款')).closest('button')!;
-    expect(item.textContent).toContain('已撤回');
-    expect(within(item).getByText(/建议有条件批准/u)).toBeTruthy();
-  });
-
-  it('shows what the AI suggested without a model to ask, as an external demo does', async () => {
-    assistant = false;
-    await renderAt('/inbox?view=todo');
-    const item = await screen.findByText('周晓');
-    expect(screen.queryByText('panel e1')).toBeNull();
-    await userEvent.click(item);
-    expect(await screen.findByText('panel e1')).toBeTruthy();
-    expect(screen.getByRole('button', { name: /AI 建议/u })).toHaveAttribute(
-      'aria-current',
-      'true',
-    );
-    expect(await screen.findByText('林悦')).toBeTruthy();
-  });
-
-  it('is notifications alone without the page grant', async () => {
-    can = false;
-    await renderAt('/inbox?view=todo');
-    expect(
-      await screen.findByRole('button', { name: /全部标为已读/u }),
-    ).toBeTruthy();
-    expect(screen.queryByText('周晓')).toBeNull();
-    // Notifications alone, so no tabs.
-    expect(screen.queryByRole('tab')).toBeNull();
-    // The suggestions are never asked for.
-    expect(asked('decisions')).toEqual([]);
-  });
-
-  it('opens on the notifications without the page grant', async () => {
-    can = false;
-    await renderAt('/inbox');
-    expect(
-      await screen.findByRole('button', { name: /全部标为已读/u }),
-    ).toBeTruthy();
-    expect(screen.getByTestId('where').textContent).toBe('/inbox');
-  });
-
-  it("opens Waiting on me's old address in the inbox", async () => {
-    await renderAt('/crm/decisions?entry=e2');
-    await waitFor(() =>
-      expect(screen.getByTestId('where').textContent).toBe(
-        '/inbox?view=todo&kind=crm-decisions&decision=e2',
-      ),
-    );
-    expect(await screen.findByText('panel e2')).toBeTruthy();
-  });
-
-  it("groups the notifications as the plugin does, today's then the earlier ones, after the suggestions", async () => {
-    const { useCrmInboxRegistry } =
-      await import('../../client/components/crm/inbox-decisions.js');
-    function Categories(): ReactElement {
-      const { registry } = useCrmInboxRegistry();
-      return (
-        <output aria-label='Categories'>
-          {registry.categories.map((c) => c.id).join(' ')}
-        </output>
-      );
-    }
-    await renderCrm(<Categories />, {
-      api,
-      locale: 'zh-CN',
       grants: [
         {
           resource: { type: 'page', id: 'crm-decisions' },
           actions: ['access'],
         },
       ],
-    });
-    await waitFor(() =>
-      expect(screen.getByLabelText('Categories').textContent).toContain(
-        'crm-decisions',
+    },
+  );
+}
+
+describe("The AI suggestions' page", () => {
+  it('lists those waiting, the first one open, and opens the one chosen', async () => {
+    decisions = {
+      data: [
+        entry('e1', '周晓'),
+        entry('e3', '陈立'),
+        entry('e2', '林悦', 'accepted'),
+      ],
+      meta: { page: 1, pageSize: 100, total: 3, pending: 2 },
+    };
+    await renderAt('/decisions');
+    expect(
+      await screen.findByRole('heading', { name: '待决定' }),
+    ).toBeInTheDocument();
+    expect(await screen.findByText('panel e1')).toBeInTheDocument();
+    // Those waiting under their heading, the handled one after them under
+    // its own.
+    expect(
+      within(screen.getByRole('region', { name: /^未处理\s*\d+$/ })).getByText(
+        '周晓',
       ),
+    ).toBeInTheDocument();
+    const handled = screen.getByRole('region', { name: /^已处理/ });
+    expect(within(handled).getByText('林悦')).toBeInTheDocument();
+    // Each says its kind beside its time.
+    expect(
+      [...document.querySelectorAll('[data-decision-item]')].map(
+        (card) => card.textContent?.includes('线索 ·') ?? false,
+      ),
+    ).toEqual([true, true, true]);
+    await userEvent.click(screen.getByText('陈立'));
+    expect(await screen.findByText('panel e3')).toBeInTheDocument();
+    expect(screen.getByTestId('where').textContent).toBe('/decisions?entry=e3');
+  });
+
+  it('says so when nothing waits', async () => {
+    decisions = {
+      data: [entry('e2', '林悦', 'accepted')],
+      meta: { page: 1, pageSize: 100, total: 1, pending: 0 },
+    };
+    await renderAt('/decisions');
+    expect(await screen.findByText('没有等你处理的事。')).toBeInTheDocument();
+    // The handled one is still listed, but opens only when chosen.
+    expect(screen.getByRole('region', { name: /^已处理/ })).toBeInTheDocument();
+    expect(screen.queryByText('panel e2')).toBeNull();
+  });
+
+  it('lists the handled ones a batch at a time, the next on asking', async () => {
+    decisions = {
+      data: [
+        entry('e1', '周晓'),
+        ...Array.from({ length: 25 }, (_, i) =>
+          entry(`h${i}`, `已办${i}`, 'accepted'),
+        ),
+      ],
+      meta: { page: 1, pageSize: 100, total: 26, pending: 1 },
+    };
+    await renderAt('/decisions');
+    const handled = await screen.findByRole('region', { name: /^已处理/ });
+    expect(await within(handled).findByText('已办19')).toBeInTheDocument();
+    expect(within(handled).queryByText('已办20')).toBeNull();
+    await userEvent.click(
+      within(handled).getByRole('button', { name: '加载更多' }),
     );
-    expect(screen.getByLabelText('Categories').textContent).toBe(
-      'crm-decisions today info',
+    expect(await within(handled).findByText('已办24')).toBeInTheDocument();
+    // All read, nothing more to ask for: how far back they go instead.
+    await waitFor(() =>
+      expect(
+        within(handled).queryByRole('button', { name: '加载更多' }),
+      ).toBeNull(),
     );
+    expect(
+      within(handled).getByText(
+        '只显示最近 90 天的，更早的请在各条记录里查看。',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('shows what the AI suggested without a model to ask, as an external demo does', async () => {
+    assistant = false;
+    await renderAt('/decisions');
+    expect(
+      await screen.findByRole('heading', { name: '周晓' }),
+    ).toBeInTheDocument();
   });
 });
 
-// A plan an agent proposed is a category of To do beside the suggestions,
-// for the reader who has any; its card is decided in the detail pane.
+describe('The inbox', () => {
+  it('is notifications alone: no suggestion is listed, counted or asked for', async () => {
+    await renderAt('/inbox');
+    expect(
+      await screen.findByRole('tab', { name: /全部/u }),
+    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(asked('notificationInApp/messages')).not.toEqual([]),
+    );
+    expect(screen.queryByText('周晓')).toBeNull();
+    expect(asked('decisions')).toEqual([]);
+    expect(crmInboxSource.pending).toBeUndefined();
+  });
+});
+
+// A plan an agent proposed.
 const plan = (status = 'pending') => ({
   id: 'p1',
   title: '新增展会线索周晓',
@@ -408,14 +314,11 @@ const plan = (status = 'pending') => ({
 });
 
 // The changes agents suggest in conversations are decided in their
-// conversation and on the records they change, never in the inbox.
-describe('The inbox and the changes suggested in conversations', () => {
+// conversation and on the records they change, never here.
+describe('The AI suggestions and the changes suggested in conversations', () => {
   it('lists none of them, waiting or not', async () => {
     plans = [plan(), { ...plan('executed'), id: 'p2' }];
-    await renderAt('/inbox?view=todo');
-    const item = await screen.findByText('周晓');
-    expect(screen.queryByText('panel e1')).toBeNull();
-    await userEvent.click(item);
+    await renderAt('/decisions');
     expect(await screen.findByText('panel e1')).toBeTruthy();
     expect(screen.queryByText('新增展会线索周晓')).toBeNull();
     // Nor are they asked for.

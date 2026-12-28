@@ -1,4 +1,10 @@
+import { agentsQueryClient } from '@nocobase/app-plugin-agents/client/chat';
+import {
+  newChatAgent,
+  type Agent,
+} from '@nocobase/app-plugin-agents/shared/agents';
 import { useState, type ReactElement } from 'react';
+import { Link } from 'react-router';
 import { Button } from '#components/ui/button';
 import {
   Combobox,
@@ -12,8 +18,12 @@ import {
   ComboboxValue,
   useComboboxAnchor,
 } from '#components/ui/combobox';
-import { Field, FieldDescription, FieldLabel } from '#components/ui/field';
-import { Switch } from '#components/ui/switch';
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldLabel,
+} from '#components/ui/field';
 import {
   Select,
   SelectContent,
@@ -26,116 +36,145 @@ import {
   useCrmApi,
   useCrmQuery,
   useCrmText,
-  useMetadata,
   useRefresh,
 } from './api.js';
 import { ErrorNotice, Loading } from './common.js';
-import { modelKey, useChatModelChoices } from './agent-chat/ask.js';
+import { modelKey, useServiceModels } from './agent-chat/ask.js';
 
 // The models the assistant's conversations may answer with, on its page
-// (/agents/assistant) for whoever manages the settings
-// (server/providers/crm-agents/assistant-models.ts): those picked in a
-// multiple-choice dropdown (every chat model of the enabled services
-// while none is, those added later too), and the one a new conversation
-// starts on (the first offered until one is chosen). Below them, whether
-// the pages show its ask box at the bottom (assistant-dock.tsx), for
-// everyone, a company setting (assistantDock) saved through the settings
-// route; the header's ✨ button stays either way. It was on Settings →
-// General until 2026-12-03. Nothing is kept until Save. The fields sit two
-// to a row from md up (2026-12-11, as NocoITAM's), one under another below.
-
-interface Setting {
-  models: string[];
-  defaultModel: string | null;
-  offered: string[];
-}
+// (/agents/assistant), for whoever manages the agents: every chat model the
+// enabled model services offer, several to pick, and the one a new
+// conversation starts on. The Agents plugin's panel answers only through
+// Chat Agents, one per model, so a model picked is its Chat Agent enabled
+// (added the first time), one let go is it disabled, and the default is the
+// team's default agent. They are the same records Settings › Agent lists and
+// are changed through the plugin's own routes; the CRM keeps no choice of its
+// own. Nothing is kept until Save.
 
 // The automatic default's value in the select.
 const AUTOMATIC = '';
+const AGENTS = 'settings/agents';
+const CHAT_SETTINGS = 'settings/agents/chatSettings';
 
 const same = (a: readonly string[], b: readonly string[]): boolean =>
   a.length === b.length && a.every((key) => b.includes(key));
+
+const keyOf = (agent: Agent): string | null =>
+  agent.chat ? modelKey(agent.chat) : null;
 
 export function AssistantModelSetup(): ReactElement {
   const { text } = useCrmText();
   const api = useCrmApi();
   const refresh = useRefresh();
-  const query = useCrmQuery<Setting>('aiAgents/assistant/models');
-  const { data: meta } = useMetadata();
-  const choices = useChatModelChoices();
+  const agents = useCrmQuery<Agent[]>(AGENTS);
+  const settings = useCrmQuery<{ defaultAgentId: string | null }>(
+    CHAT_SETTINGS,
+  );
+  const { models: choices, error: catalogError } = useServiceModels();
   const [picked, setPicked] = useState<string[] | null>(null);
   const [start, setStart] = useState<string | null>(null);
-  const [dock, setDock] = useState<boolean | null>(null);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<unknown>();
   const anchor = useComboboxAnchor();
-  const setting = query.data;
-  const keys = choices.map(modelKey);
-  // A model picked that no service offers any more is let go.
-  const savedModels = (setting?.models ?? []).filter((key) =>
-    keys.includes(key),
-  );
+
+  const failed = agents.error ?? settings.error ?? catalogError;
+  if (!agents.data || !settings.data || !choices)
+    return failed ? <ErrorNotice error={failed} /> : <Loading />;
+
+  const chatAgents = agents.data.filter((agent) => agent.chat);
+  const agentOf = (key: string): Agent | undefined =>
+    chatAgents.find((agent) => keyOf(agent) === key);
+  const savedModels = chatAgents
+    .filter((agent) => agent.status === 'enabled')
+    .map((agent) => keyOf(agent)!);
+  // A model picked before that its service no longer offers can be let go.
+  const offered = choices.map(modelKey);
+  const keys = [
+    ...offered,
+    ...savedModels.filter((key) => !offered.includes(key)),
+  ];
   const models = picked ?? savedModels;
-  const savedStart = setting?.defaultModel ?? AUTOMATIC;
-  const startable = models.length ? models : keys;
+  const defaultAgent = chatAgents.find(
+    (agent) => agent.id === settings.data?.defaultAgentId,
+  );
+  const savedStart = (defaultAgent && keyOf(defaultAgent)) ?? AUTOMATIC;
   // A default no longer among those picked goes back to automatic.
   const chosenStart = start ?? savedStart;
-  const startKey = startable.includes(chosenStart) ? chosenStart : AUTOMATIC;
-  const savedDock = meta?.settings.assistantDock !== false;
-  const dockOn = dock ?? savedDock;
-  const modelsDirty = Boolean(
-    setting && (!same(models, savedModels) || startKey !== savedStart),
-  );
-  const dockDirty = Boolean(meta && dockOn !== savedDock);
-  const dirty = modelsDirty || dockDirty;
+  const startKey = models.includes(chosenStart) ? chosenStart : AUTOMATIC;
+  const dirty = !same(models, savedModels) || startKey !== savedStart;
+
+  // Named as its Chat Agent is, which an administrator may have renamed.
   const labelOf = (key: string): string => {
+    const agent = agentOf(key);
+    if (agent) return agent.name;
     const choice = choices.find((item) => modelKey(item) === key);
     return choice ? `${choice.serviceTitle} · ${choice.modelLabel}` : key;
   };
+
   const save = async (): Promise<void> => {
     setSaving(true);
     setError(undefined);
     try {
-      // Each part saved only once it differs from what is stored.
-      if (modelsDirty)
-        await api('aiAgents/assistant/models', 'PUT', {
-          // In the services' order, as conversations list them.
-          models: keys.filter((key) => models.includes(key)),
-          defaultModel: startKey === AUTOMATIC ? null : startKey,
+      const ids = new Map(
+        chatAgents.map((agent) => [keyOf(agent)!, agent.id] as const),
+      );
+      const setEnabled = (agent: Agent, enabled: boolean): Promise<unknown> =>
+        api(`agents/${encodeURIComponent(agent.id)}`, 'PATCH', {
+          expectedRevision: agent.revision,
+          enabled,
         });
-      if (dockDirty)
-        await api('systemSettings', 'PUT', { assistantDock: dockOn });
-      await refresh();
-      setPicked(null);
-      setStart(null);
-      setDock(null);
+      for (const key of models.filter((item) => !savedModels.includes(item))) {
+        const agent = agentOf(key);
+        const choice = choices.find((item) => modelKey(item) === key);
+        if (agent) await setEnabled(agent, true);
+        else if (choice) {
+          const { data } = await api<{ data: Agent[] }>(
+            'agents/chatAgents',
+            'POST',
+            {
+              modelService: choice.modelService,
+              agents: [newChatAgent(choice.model)],
+            },
+          );
+          if (data[0]) ids.set(key, data[0].id);
+        }
+      }
+      // Once its agent is enabled, and before the one it replaces is not.
+      if (startKey !== savedStart)
+        await api('agents/chatSettings', 'PATCH', {
+          defaultAgentId: ids.get(startKey) ?? null,
+        });
+      for (const key of savedModels.filter((item) => !models.includes(item)))
+        await setEnabled(agentOf(key)!, false);
       setSaved(true);
     } catch (cause) {
       setError(cause);
     } finally {
+      // Some of it may be saved when a later step fails: what is shown next
+      // is compared with what the server has.
+      await Promise.all([refresh(), agentsQueryClient().invalidateQueries()]);
       setSaving(false);
     }
   };
-  if (!setting)
-    return query.error ? <ErrorNotice error={query.error} /> : <Loading />;
-  // What automatic starts on now: the first of those offered.
-  const automatic = startable[0];
+
+  const change = (apply: () => void): void => {
+    apply();
+    setSaved(false);
+  };
+
   return (
     <div className='grid gap-5'>
       <ErrorNotice error={error} />
       <div className='grid gap-5 md:grid-cols-2 md:items-start'>
-        <Field>
+        <Field data-invalid={models.length ? undefined : true}>
           <FieldLabel>{text('agents.setup.chatModels')}</FieldLabel>
           <Combobox
             multiple
             items={keys}
             value={models}
             itemToStringLabel={(key: string) => labelOf(key)}
-            onValueChange={(next: string[]) => {
-              setPicked(next);
-              setSaved(false);
-            }}
+            onValueChange={(next: string[]) => change(() => setPicked(next))}
           >
             <ComboboxChips ref={anchor}>
               <ComboboxValue>
@@ -146,11 +185,7 @@ export function AssistantModelSetup(): ReactElement {
                     ))}
                     <ComboboxChipsInput
                       aria-label={toText(text('agents.setup.chatModels'))}
-                      placeholder={
-                        values.length
-                          ? undefined
-                          : toText(text('agents.setup.allModels'))
-                      }
+                      aria-invalid={models.length ? undefined : true}
                     />
                   </>
                 )}
@@ -169,8 +204,12 @@ export function AssistantModelSetup(): ReactElement {
               </ComboboxList>
             </ComboboxContent>
           </Combobox>
+          {models.length ? null : (
+            <FieldError>{text('agents.setup.chatModelsRequired')}</FieldError>
+          )}
           <FieldDescription>
-            {text('agents.setup.chatModelsHint')}
+            {text('agents.setup.chatModelsHint')}{' '}
+            <Link to='/settings/models'>{text('agentChat.manageAgents')}</Link>
           </FieldDescription>
         </Field>
         <Field>
@@ -178,9 +217,7 @@ export function AssistantModelSetup(): ReactElement {
           <Select
             value={startKey}
             onValueChange={(next) => {
-              if (typeof next !== 'string') return;
-              setStart(next);
-              setSaved(false);
+              if (typeof next === 'string') change(() => setStart(next));
             }}
           >
             <SelectTrigger
@@ -189,19 +226,15 @@ export function AssistantModelSetup(): ReactElement {
             >
               <SelectValue>
                 {startKey === AUTOMATIC
-                  ? text('agents.setup.startModelAuto', {
-                      model: automatic ? labelOf(automatic) : '—',
-                    })
+                  ? text('agents.setup.startModelAuto')
                   : labelOf(startKey)}
               </SelectValue>
             </SelectTrigger>
             <SelectContent>
               <SelectItem value={AUTOMATIC}>
-                {text('agents.setup.startModelAuto', {
-                  model: automatic ? labelOf(automatic) : '—',
-                })}
+                {text('agents.setup.startModelAuto')}
               </SelectItem>
-              {startable.map((key) => (
+              {models.map((key) => (
                 <SelectItem key={key} value={key}>
                   {labelOf(key)}
                 </SelectItem>
@@ -212,22 +245,6 @@ export function AssistantModelSetup(): ReactElement {
             {text('agents.setup.startModelHint')}
           </FieldDescription>
         </Field>
-        <Field>
-          <FieldLabel>{text('fields.assistantDock')}</FieldLabel>
-          <div className='flex min-h-9 items-center gap-3'>
-            <Switch
-              checked={dockOn}
-              onCheckedChange={(on) => {
-                setDock(on);
-                setSaved(false);
-              }}
-              aria-label={toText(text('fields.assistantDock'))}
-            />
-            <FieldDescription>
-              {text('fields.assistantDockHint')}
-            </FieldDescription>
-          </div>
-        </Field>
       </div>
       <div className='flex items-center justify-end gap-3'>
         {saved && !dirty ? (
@@ -237,7 +254,7 @@ export function AssistantModelSetup(): ReactElement {
         ) : null}
         <Button
           size='sm'
-          disabled={!dirty || saving}
+          disabled={!dirty || !models.length || saving}
           onClick={() => void save()}
         >
           {saving ? text('saving') : text('save')}

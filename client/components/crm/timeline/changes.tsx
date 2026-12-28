@@ -15,6 +15,15 @@ import {
   type CrmRecord,
 } from '../api.js';
 import { Value } from '../common.js';
+import {
+  calendarDay,
+  DEFAULT_TIME_ZONE,
+} from '../../../../server/providers/crm/zone-time.js';
+import {
+  customFieldAsField,
+  customFieldsOf,
+  expandCustomChanges,
+} from '../custom-field-values.js';
 
 // No value left: nothing, an empty text or an empty list.
 function isBlankValue(value: unknown): boolean {
@@ -65,11 +74,22 @@ export function HistoryChanges({
 }): ReactElement | null {
   const { text, language } = useCrmText();
   const { data: meta } = useMetadata();
-  const changed =
-    changes && typeof changes === 'object' ? (changes as Data) : {};
-  const before =
-    previous && typeof previous === 'object' ? (previous as Data) : undefined;
-  const fields = meta?.definitions[entity]?.fields ?? [];
+  // The custom fields' change, one row per field it touched
+  // (custom-fields.tsx), turned-off fields named too.
+  const expanded = expandCustomChanges(
+    changes && typeof changes === 'object' ? (changes as Data) : {},
+    previous && typeof previous === 'object' ? (previous as Data) : undefined,
+  );
+  const changed = expanded.changes as Data;
+  const before = expanded.previous;
+  const custom = customFieldsOf(meta, entity, {
+    archived: true,
+    deleted: true,
+  });
+  const fields = [
+    ...(meta?.definitions[entity]?.fields ?? []),
+    ...custom.map(customFieldAsField),
+  ];
   const shown = Object.keys(changed).filter((key) => {
     if (key === movedField || key === 'id') return false;
     // Leaving "invalid" clears the reason in the same save; reporting that as
@@ -164,6 +184,7 @@ export function HistoryChanges({
   // A lead's introduction by the short name its particulars show (the
   // company is implied); every other field by its own.
   const labelOf = (key: string): string =>
+    custom.find((f) => f.key === key)?.label ??
     text(
       entity === 'leads' && key === 'companyDescription'
         ? 'fields.companyIntro'
@@ -171,13 +192,17 @@ export function HistoryChanges({
       { defaultValue: key },
     );
   // On hover: what it was, when it held anything, and what it became; a
-  // long text says it in its pop-up instead.
+  // long text says it in its pop-up instead, and a date is its day alone.
+  const wordsOf = (values: Data, key: string): string =>
+    fields.find((f) => f.key === key)?.type === 'date'
+      ? calendarDay(values[key], meta?.settings.timeZone ?? DEFAULT_TIME_ZONE)
+      : toText(values[key]);
   const titleOf = (key: string): string | undefined =>
     longText(key)
       ? undefined
       : before && key in before && toText(before[key] ?? '').trim()
-        ? `${toText(before[key])} → ${toText(changed[key] ?? '')}`
-        : toText(changed[key]);
+        ? `${wordsOf(before, key)} → ${wordsOf(changed, key)}`
+        : wordsOf(changed, key);
   // An arrow to the new value only, clamped so one long value cannot turn
   // an entry into a paragraph; the old value and the full text stay on
   // hover (titleOf). The descendant rule beats the value renderer's own
@@ -243,8 +268,16 @@ export function HistoryChanges({
         </span>
       );
     }
+    // A long name (an administrator's own field) is cut on a narrow column,
+    // leaving room for the arrow and the start of the value: neither may
+    // run under the tag after them. Named whole on hover.
     const label = (
-      <span className='shrink-0 text-muted-foreground'>{labelOf(key)}</span>
+      <span
+        className='max-w-[max(40%,calc(100%-3rem))] shrink-0 truncate text-muted-foreground'
+        title={labelOf(key)}
+      >
+        {labelOf(key)}
+      </span>
     );
     return (
       <span

@@ -2,7 +2,6 @@ import {
   Building2,
   Handshake,
   ListChecks,
-  NotebookPen,
   Radar,
   SquareCheckBig,
   UserRound,
@@ -19,5 +18,4 @@ export const ENTITY_ICONS: Record<Entity, LucideIcon> = {
   contacts: UserRound,
   tasks: SquareCheckBig,
   approvals: ListChecks,
-  followUps: NotebookPen,
 };

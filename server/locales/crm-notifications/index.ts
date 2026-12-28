@@ -31,10 +31,7 @@ const labels = {
     '{{entity}}有新的 WhatsApp 消息',
   ],
   whatsappNew: ['New WhatsApp conversation', '新的 WhatsApp 对话'],
-  pending: ['Approval requested', '待审批申请'],
   withdrawn: ['Request withdrawn', '审批已撤回'],
-  approved: ['Request approved', '审批已通过'],
-  rejected: ['Request rejected', '审批已拒绝'],
 } satisfies Record<string, [string, string]>;
 const entityLabels = {
   leads: ['Lead', '线索'],
@@ -54,13 +51,25 @@ const recordLabels = {
   tasks: ['a task', '任务'],
   approvals: ['an approval', '审批'],
 } satisfies Record<string, [string, string]>;
+// The made-up records the Notification plugin's preview names (notification-templates.ts), in
+// each language, so a preview reads in the language it is shown in.
+const sampleLabels = {
+  company: ['Example Trading Co.', '示例贸易有限公司'],
+  leadPerson: ['Avery Sample', '张示例'],
+  task: ['Sample kickoff call', '示例启动会'],
+  opportunity: ['Sample renewal', '示例续约'],
+  contactPerson: ['Jordan Example', '李示例'],
+  approval: ['Sample discount request', '示例折扣申请'],
+} satisfies Record<string, [string, string]>;
 // Every other language's titles and names, in full: `{{entity}}` is the
 // object's name ("Lead"), `{{record}}` the object inside a sentence ("a
 // lead"), each language taking the one its grammar needs.
 type Table = {
   titles: Record<keyof typeof labels, string>;
   entities: Record<keyof typeof entityLabels, string>;
-  records: Record<keyof typeof recordLabels, string>;
+  records: Record<keyof typeof recordLabels, string> &
+    Partial<Record<`${keyof typeof recordLabels}_assigned`, string>>;
+  samples: Record<keyof typeof sampleLabels, string>;
 };
 const translations: Record<string, Table> = {
   // Traditional Chinese, as Taiwan writes it.
@@ -79,10 +88,7 @@ const translations: Record<string, Table> = {
       poolSoon: '{{entity}}明天將收回公海',
       whatsapp: '{{entity}}有新的 WhatsApp 訊息',
       whatsappNew: '新的 WhatsApp 對話',
-      pending: '待審批申請',
       withdrawn: '審批已撤回',
-      approved: '審批已通過',
-      rejected: '審批已拒絕',
     },
     entities: {
       leads: '線索',
@@ -99,6 +105,14 @@ const translations: Record<string, Table> = {
       opportunities: '商機',
       tasks: '任務',
       approvals: '審批',
+    },
+    samples: {
+      company: '示例貿易有限公司',
+      leadPerson: '張示例',
+      task: '示例啟動會',
+      opportunity: '示例續約',
+      contactPerson: '李示例',
+      approval: '示例折扣申請',
     },
   },
   'ja-JP': {
@@ -116,10 +130,7 @@ const translations: Record<string, Table> = {
       poolSoon: '{{entity}}は明日リードプールに戻ります',
       whatsapp: '{{entity}}に新しい WhatsApp メッセージがあります',
       whatsappNew: '新しい WhatsApp の会話',
-      pending: '承認の依頼',
       withdrawn: '申請が取り下げられました',
-      approved: '申請が承認されました',
-      rejected: '申請が却下されました',
     },
     entities: {
       leads: 'リード',
@@ -136,6 +147,14 @@ const translations: Record<string, Table> = {
       opportunities: '商談',
       tasks: 'タスク',
       approvals: '承認',
+    },
+    samples: {
+      company: 'サンプル商事',
+      leadPerson: '山田 サンプル',
+      task: 'サンプルのキックオフ会議',
+      opportunity: 'サンプルの契約更新',
+      contactPerson: '鈴木 サンプル',
+      approval: 'サンプルの値引き申請',
     },
   },
   'es-ES': {
@@ -153,10 +172,7 @@ const translations: Record<string, Table> = {
       poolSoon: '{{entity}} vuelve mañana a la bolsa de leads',
       whatsapp: 'Nuevo mensaje de WhatsApp en {{record}}',
       whatsappNew: 'Nueva conversación de WhatsApp',
-      pending: 'Aprobación solicitada',
       withdrawn: 'Solicitud retirada',
-      approved: 'Solicitud aprobada',
-      rejected: 'Solicitud rechazada',
     },
     entities: {
       leads: 'Lead',
@@ -174,10 +190,18 @@ const translations: Record<string, Table> = {
       tasks: 'una tarea',
       approvals: 'una aprobación',
     },
+    samples: {
+      company: 'Comercial Ejemplo S.L.',
+      leadPerson: 'Avery Muestra',
+      task: 'Reunión inicial de ejemplo',
+      opportunity: 'Renovación de ejemplo',
+      contactPerson: 'Jordan Ejemplo',
+      approval: 'Solicitud de descuento de ejemplo',
+    },
   },
   'pt-BR': {
     titles: {
-      assigned: '{{entity}} atribuído a você',
+      assigned: '{{record}} a você',
       invited: 'Você foi adicionado a uma tarefa',
       removed: 'Você foi removido de uma tarefa',
       cancelled: 'Tarefa cancelada',
@@ -190,10 +214,7 @@ const translations: Record<string, Table> = {
       poolSoon: '{{entity}} volta amanhã ao pool de leads',
       whatsapp: 'Nova mensagem de WhatsApp em {{record}}',
       whatsappNew: 'Nova conversa de WhatsApp',
-      pending: 'Aprovação solicitada',
       withdrawn: 'Solicitação retirada',
-      approved: 'Solicitação aprovada',
-      rejected: 'Solicitação rejeitada',
     },
     entities: {
       leads: 'Lead',
@@ -204,12 +225,27 @@ const translations: Record<string, Table> = {
       approvals: 'Aprovação',
     },
     records: {
+      // The participle agrees with the object's gender.
+      leads_assigned: 'Lead atribuído',
+      companies_assigned: 'Empresa atribuída',
+      contacts_assigned: 'Contato atribuído',
+      opportunities_assigned: 'Oportunidade atribuída',
+      tasks_assigned: 'Tarefa atribuída',
+      approvals_assigned: 'Aprovação atribuída',
       leads: 'um lead',
       companies: 'uma empresa',
       contacts: 'um contato',
       opportunities: 'uma oportunidade',
       tasks: 'uma tarefa',
       approvals: 'uma aprovação',
+    },
+    samples: {
+      company: 'Comercial Exemplo Ltda.',
+      leadPerson: 'Avery Amostra',
+      task: 'Reunião inicial de exemplo',
+      opportunity: 'Renovação de exemplo',
+      contactPerson: 'Jordan Exemplo',
+      approval: 'Pedido de desconto de exemplo',
     },
   },
   'fr-FR': {
@@ -227,10 +263,7 @@ const translations: Record<string, Table> = {
       poolSoon: '{{entity}} retourne demain dans le vivier',
       whatsapp: 'Nouveau message WhatsApp sur {{record}}',
       whatsappNew: 'Nouvelle conversation WhatsApp',
-      pending: 'Approbation demandée',
       withdrawn: 'Demande retirée',
-      approved: 'Demande approuvée',
-      rejected: 'Demande refusée',
     },
     entities: {
       leads: 'Prospect',
@@ -248,6 +281,14 @@ const translations: Record<string, Table> = {
       tasks: 'une tâche',
       approvals: 'une approbation',
     },
+    samples: {
+      company: 'Exemple Négoce SARL',
+      leadPerson: 'Avery Exemple',
+      task: 'Réunion de lancement exemple',
+      opportunity: 'Renouvellement exemple',
+      contactPerson: 'Jordan Exemple',
+      approval: 'Demande de remise exemple',
+    },
   },
   'de-DE': {
     titles: {
@@ -264,10 +305,7 @@ const translations: Record<string, Table> = {
       poolSoon: '{{entity}} geht morgen zurück in den Lead-Pool',
       whatsapp: 'Neue WhatsApp-Nachricht zu {{record}}',
       whatsappNew: 'Neue WhatsApp-Unterhaltung',
-      pending: 'Genehmigung angefragt',
       withdrawn: 'Antrag zurückgezogen',
-      approved: 'Antrag genehmigt',
-      rejected: 'Antrag abgelehnt',
     },
     entities: {
       leads: 'Lead',
@@ -278,12 +316,28 @@ const translations: Record<string, Table> = {
       approvals: 'Genehmigung',
     },
     records: {
+      // The subject of "wurde ... zugewiesen" is nominative. The other
+      // titles use the dative after "in" or "zu".
+      leads_assigned: 'ein Lead',
+      companies_assigned: 'ein Unternehmen',
+      contacts_assigned: 'ein Kontakt',
+      opportunities_assigned: 'eine Verkaufschance',
+      tasks_assigned: 'eine Aufgabe',
+      approvals_assigned: 'eine Genehmigung',
       leads: 'einem Lead',
       companies: 'einem Unternehmen',
       contacts: 'einem Kontakt',
       opportunities: 'einer Verkaufschance',
       tasks: 'einer Aufgabe',
       approvals: 'einer Genehmigung',
+    },
+    samples: {
+      company: 'Beispiel Handels GmbH',
+      leadPerson: 'Avery Beispiel',
+      task: 'Beispiel-Kick-off',
+      opportunity: 'Beispiel-Verlängerung',
+      contactPerson: 'Jordan Beispiel',
+      approval: 'Beispiel-Rabattantrag',
     },
   },
   'vi-VN': {
@@ -301,10 +355,7 @@ const translations: Record<string, Table> = {
       poolSoon: '{{entity}} sẽ trả về kho chung vào ngày mai',
       whatsapp: '{{entity}} có tin nhắn WhatsApp mới',
       whatsappNew: 'Cuộc trò chuyện WhatsApp mới',
-      pending: 'Yêu cầu phê duyệt',
       withdrawn: 'Yêu cầu đã được rút lại',
-      approved: 'Yêu cầu đã được phê duyệt',
-      rejected: 'Yêu cầu đã bị từ chối',
     },
     entities: {
       leads: 'Khách hàng tiềm năng',
@@ -322,6 +373,14 @@ const translations: Record<string, Table> = {
       tasks: 'một công việc',
       approvals: 'một phê duyệt',
     },
+    samples: {
+      company: 'Công ty Thương mại Mẫu',
+      leadPerson: 'Nguyễn Mẫu',
+      task: 'Cuộc họp khởi động mẫu',
+      opportunity: 'Gia hạn mẫu',
+      contactPerson: 'Trần Mẫu',
+      approval: 'Yêu cầu chiết khấu mẫu',
+    },
   },
   'id-ID': {
     titles: {
@@ -338,10 +397,7 @@ const translations: Record<string, Table> = {
       poolSoon: '{{entity}} kembali ke kolam prospek besok',
       whatsapp: 'Pesan WhatsApp baru di {{record}}',
       whatsappNew: 'Percakapan WhatsApp baru',
-      pending: 'Permintaan persetujuan',
       withdrawn: 'Permintaan ditarik',
-      approved: 'Permintaan disetujui',
-      rejected: 'Permintaan ditolak',
     },
     entities: {
       leads: 'Prospek',
@@ -358,6 +414,14 @@ const translations: Record<string, Table> = {
       opportunities: 'sebuah peluang',
       tasks: 'sebuah tugas',
       approvals: 'sebuah persetujuan',
+    },
+    samples: {
+      company: 'PT Dagang Contoh',
+      leadPerson: 'Avery Contoh',
+      task: 'Rapat awal contoh',
+      opportunity: 'Perpanjangan contoh',
+      contactPerson: 'Jordan Contoh',
+      approval: 'Permintaan diskon contoh',
     },
   },
   // Korean: the object named as is; Korean needs no article.
@@ -376,10 +440,7 @@ const translations: Record<string, Table> = {
       poolSoon: '{{entity}}이(가) 내일 리드 풀로 돌아갑니다',
       whatsapp: '{{entity}}에 새 WhatsApp 메시지가 있습니다',
       whatsappNew: '새 WhatsApp 대화',
-      pending: '승인 요청',
       withdrawn: '요청이 철회되었습니다',
-      approved: '요청이 승인되었습니다',
-      rejected: '요청이 거절되었습니다',
     },
     entities: {
       leads: '리드',
@@ -396,6 +457,14 @@ const translations: Record<string, Table> = {
       opportunities: '영업 기회',
       tasks: '작업',
       approvals: '승인',
+    },
+    samples: {
+      company: '예시무역',
+      leadPerson: '김예시',
+      task: '예시 킥오프 미팅',
+      opportunity: '예시 갱신',
+      contactPerson: '이예시',
+      approval: '예시 할인 요청',
     },
   },
   // Russian: the object's name before a colon, so no word has to agree
@@ -415,10 +484,7 @@ const translations: Record<string, Table> = {
       poolSoon: '{{entity}} завтра вернётся в общий пул',
       whatsapp: '{{entity}}: новое сообщение WhatsApp',
       whatsappNew: 'Новый разговор в WhatsApp',
-      pending: 'Запрос на согласование',
       withdrawn: 'Запрос отозван',
-      approved: 'Запрос согласован',
-      rejected: 'Запрос отклонён',
     },
     entities: {
       leads: 'Лид',
@@ -436,6 +502,14 @@ const translations: Record<string, Table> = {
       tasks: 'задача',
       approvals: 'согласование',
     },
+    samples: {
+      company: 'ООО «Пример Трейд»',
+      leadPerson: 'Эвери Пример',
+      task: 'Пример стартовой встречи',
+      opportunity: 'Пример продления',
+      contactPerson: 'Джордан Пример',
+      approval: 'Пример запроса скидки',
+    },
   },
 };
 const pick = (
@@ -450,11 +524,13 @@ export const notificationLocales = {
     titles: Record<string, string>;
     entities: Record<string, string>;
     records: Record<string, string>;
+    samples: Record<string, string>;
     body: string;
   }> => ({
     titles: pick(labels, 0),
     entities: pick(entityLabels, 0),
     records: pick(recordLabels, 0),
+    samples: pick(sampleLabels, 0),
     // The record's name alone: the inbox shows the title itself.
     body: '{{name}}',
   }),
@@ -462,11 +538,13 @@ export const notificationLocales = {
     titles: Record<string, string>;
     entities: Record<string, string>;
     records: Record<string, string>;
+    samples: Record<string, string>;
     body: string;
   }> => ({
     titles: pick(labels, 1),
     entities: pick(entityLabels, 1),
     records: pick(recordLabels, 1),
+    samples: pick(sampleLabels, 1),
     body: '{{name}}',
   }),
   ...Object.fromEntries(

@@ -276,53 +276,6 @@ describe('record notifications', () => {
     );
   });
 
-  it('tells of mentions under their own switch, not the record changes one', async () => {
-    const lead = await service.save(actor('rep'), 'leads', {
-      name: 'Quietly mentioned lead',
-      ownerId: 'rep',
-    });
-    // Record changes off: a mention is still told.
-    await service.saveSettings(actor('admin'), { notifyRecordChanges: false });
-    try {
-      await service.addComment(
-        actor('rep'),
-        'leads',
-        toText(lead.id),
-        '@Manager a look',
-        ['manager'],
-      );
-      await vi.waitFor(async () =>
-        expect(
-          (await queued(lead.id)).map(([event, recipient]) => [
-            event,
-            recipient,
-          ]),
-        ).toEqual([['mentioned', 'manager']]),
-      );
-    } finally {
-      await service.saveSettings(actor('admin'), {
-        notifyRecordChanges: true,
-      });
-    }
-    // Comments off: the next mention is not.
-    await service.saveSettings(actor('admin'), { notifyComments: false });
-    try {
-      await service.addComment(
-        actor('rep'),
-        'leads',
-        toText(lead.id),
-        '@Other another look',
-        ['other'],
-      );
-      await new Promise((resolve) => setTimeout(resolve, 50));
-      expect(
-        (await queued(lead.id)).map(([event, recipient]) => [event, recipient]),
-      ).toEqual([['mentioned', 'manager']]);
-    } finally {
-      await service.saveSettings(actor('admin'), { notifyComments: true });
-    }
-  });
-
   it('attaches files to a comment, which the readers of its record may then open', async () => {
     const lead = await service.save(actor('rep'), 'leads', {
       name: 'Comment file lead',
@@ -558,26 +511,67 @@ describe('record notifications', () => {
     expect(sentAbout(task.id)).toEqual(messages);
   });
 
-  it('queues nothing when the change is rolled back, or while switched off', async () => {
-    const before = sentMessages.length;
-    await expect(
-      service.save(actor('manager'), 'leads', {
-        name: 'Rolled back',
-        ownerId: 'no-such-user',
-      }),
-    ).rejects.toBeDefined();
-    expect(sentMessages.length).toBe(before);
-    await service.saveSettings(actor('admin'), { notifyRecordChanges: false });
+  it('drops the four switches a stored row kept from before', () => {
+    const settings = service.businessSettings({
+      staleDays: 9,
+      notifyComments: false,
+      notifyRecordChanges: false,
+    });
+    expect(settings.staleDays).toBe(9);
+    expect(Object.keys(settings).filter((key) => /^notify/.test(key))).toEqual(
+      [],
+    );
+  });
+
+  it('only runs a registered assignment notification after commit', async () => {
+    const before = [...sentMessages];
+    const rollback = new Error('Abort after registering the assignment');
+    const notify = vi.spyOn(service, 'notifyRecord');
+    const input = { name: 'Transactional handoff', ownerId: 'rep' };
+    const records = () =>
+      database
+        .query()
+        .selectFrom('crmLeads')
+        .select(['id', 'ownerId'])
+        .where('name', '=', input.name)
+        .execute();
+    const save = (commit: boolean) =>
+      service.mutate(actor('manager'), async (manager, query) => {
+        const register = vi.spyOn(manager, 'after');
+        const lead = await service.save(
+          manager,
+          'leads',
+          input,
+          undefined,
+          query,
+        );
+        expect(lead.ownerId).toBe('rep');
+        expect(register).toHaveBeenCalledWith(expect.any(Function));
+        expect(notify).not.toHaveBeenCalled();
+        expect(sentMessages).toEqual(before);
+        if (!commit) throw rollback;
+        return lead;
+      });
+
     try {
-      const lead = await service.save(actor('manager'), 'leads', {
-        name: 'Quiet handoff',
-        ownerId: 'rep',
-      });
-      expect(await queued(lead.id)).toEqual([]);
+      expect(await records()).toEqual([]);
+      await expect(save(false)).rejects.toBe(rollback);
+      expect(await records()).toEqual([]);
+      expect(notify).not.toHaveBeenCalled();
+      expect(sentMessages).toEqual(before);
+
+      const lead = await save(true);
+      expect(await records()).toEqual([{ id: lead.id, ownerId: 'rep' }]);
+      expect(notify).toHaveBeenCalledTimes(1);
+      expect(sentMessages.slice(before.length)).toEqual([
+        expect.objectContaining({
+          recordId: lead.id,
+          event: 'assigned',
+          recipientId: 'rep',
+        }),
+      ]);
     } finally {
-      await service.saveSettings(actor('admin'), {
-        notifyRecordChanges: true,
-      });
+      notify.mockRestore();
     }
   });
 });

@@ -1,6 +1,7 @@
-// Ejected from @nocobase/app-plugin-authorization@1.0.0-beta.46: server/routes/permission-sets/assign-permission-set.ts (sha256:36fe1c3d9bdb) units: authorizationAssignPermissionSet
+// Ejected from @nocobase/app-plugin-authorization@3.0.0-beta.3: server/routes/permission-sets/assign-permission-set.ts (sha256:57622aeea8bd) units: authorizationAssignPermissionSet
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import type { AppApiRouteContribution } from '@nocobase/app-server/router';
+import { credentialRouteSecurity } from '@nocobase/app-plugin-authentication/server';
 import { AuthorizationInputError } from '@nocobase/app-plugin-authorization/server/extension';
 import {
   auditOperationName,
@@ -9,16 +10,17 @@ import {
   PermissionSetAssignmentSchema,
   PermissionSetParams,
   authorizationToken,
-  requireAuthorization,
-  settingsGuard,
+  requireRoleAuthorization,
+  roleGuard,
+  PERMISSION_SETS_SETTINGS,
   settingsRouteError,
   setsCollection,
   assignmentsCollection,
   protectedDescription,
-  PERMISSION_SETS_SETTINGS,
 } from '@nocobase/app-plugin-authorization/server/route-kit';
 import { auditRecordKey, describeAudit } from '@nocobase/audit';
 import {
+  cliRoute,
   apiErrorResponse,
   apiErrorResponses,
   apiValidator,
@@ -36,11 +38,12 @@ const authorizationAssignPermissionSet: AppApiRouteContribution<AppPluginApplica
 
     return new Hono().onError(settingsRouteError()).post(
       '/authorization/permissionSets/:key/assignments',
-      requireAuthorization(container),
+      requireRoleAuthorization(container),
 
       describeAudit({
         operationName: auditOperationName('assignPermissionSet'),
         action: 'assign',
+        // Audit entries keep the name they have always had, so their history reads as one.
         resource: `settings:${PERMISSION_SETS_SETTINGS}`,
         target: (context) => ({
           source: { collection: setsCollection, key: context.req.param('key') },
@@ -61,12 +64,14 @@ const authorizationAssignPermissionSet: AppApiRouteContribution<AppPluginApplica
           ],
         }),
       }),
-      settingsGuard(PERMISSION_SETS_SETTINGS, 'assign'),
+      roleGuard('assign'),
       describeRoute({
+        security: credentialRouteSecurity,
+        ...cliRoute({ action: 'authorization.roles/assign' }),
         tags,
         summary: 'Assign a Permission Set to a subject',
         operationId: 'authorizationAssignPermissionSet',
-        description: `\`id\` optionally names the new assignment. A subject type the set may not be assigned to answers \`400\` with reason \`PERMISSION_SET_SUBJECT_NOT_ALLOWED\`. ${protectedDescription} Requires \`settings:authorization.permission-sets\` \`assign\`.`,
+        description: `\`id\` optionally names the new assignment. A subject type the set may not be assigned to answers \`400\` with reason \`PERMISSION_SET_SUBJECT_NOT_ALLOWED\`. ${protectedDescription} Requires \`resource:authorization.roles\` \`assign\`.`,
         responses: {
           201: dataResponse(
             PermissionSetAssignmentSchema,

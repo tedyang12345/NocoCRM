@@ -96,8 +96,10 @@ export function createCrmUserRoleScope(
       (await authorization.permissionSets.listAssignments()).some(
         ({ subject }) => subject.type === 'authenticated' && subject.id === '*',
       ),
-    async options() {
-      const all = await authorization.permissionSets.list();
+    // On the caller's connection: accepting an invitation asks inside its
+    // transaction, where a second connection would wait for that one.
+    async options(connection) {
+      const all = await sets(connection).list();
       return [
         {
           value: 'member',
@@ -156,7 +158,7 @@ export function createCrmUserRoleScope(
         admins[0] === userId
       )
         throw new UserRoleScopeError(
-          'LAST_ADMINISTRATOR',
+          'LAST_ASSIGNMENT',
           'The last administrator keeps the administrator role',
           409,
         );
@@ -173,7 +175,7 @@ export function createCrmUserRoleScope(
       const admins = administrators(await sets(connection).listAssignments());
       if (admins.length === 1 && admins[0] === userId)
         throw new UserRoleScopeError(
-          'LAST_ADMINISTRATOR',
+          'LAST_ASSIGNMENT',
           'The last administrator cannot be deleted',
           409,
         );
@@ -195,7 +197,7 @@ export function createCrmUserRoleScope(
       const admins = administrators(await sets(connection).listAssignments());
       if (admins.length === 1 && admins[0] === userId)
         throw new UserRoleScopeError(
-          'LAST_ADMINISTRATOR',
+          'LAST_ASSIGNMENT',
           'The last administrator cannot be disabled',
           409,
         );

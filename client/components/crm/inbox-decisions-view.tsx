@@ -1,27 +1,32 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { ArrowLeft, Maximize2 } from 'lucide-react';
-import { lazy, Suspense, useState, type ReactElement } from 'react';
+import { ArrowLeft, ArrowUpRight } from 'lucide-react';
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+  type ReactElement,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import { Link } from 'react-router';
 import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '#components/ui/tooltip';
 import { ErrorNotice, Loading } from './common.js';
-import { CrmListFeedback, ListFeedbackActions } from './list-feedback.js';
-import { listStateShowsData, type ListState } from './list-state.js';
 import { ENTITY_ICONS } from './entity-icons.js';
+import { HANDLED_DAYS } from '../../../server/providers/crm/decision-window.js';
 import { VerdictBadge } from './verdict-badge.js';
 import { relativeTime, toText, useCrmText, type Entity } from './api.js';
 import {
   isDecided,
   recordOf,
   useDecisions,
+  useHandledDecisions,
   useWording,
   type DecisionItem,
 } from './inbox-decisions-data.js';
+import { recordPath } from './record-route.js';
 
 // The record's pane, from the detail pages, loaded with the first
 // suggestion shown so the inbox's own code stays small.
@@ -31,63 +36,86 @@ const RecordPane = lazy(() =>
   })),
 );
 
-// The inbox's AI suggestions as they are drawn: the list in its left column
-// and the chosen one in its detail pane (inbox-decisions.tsx registers them).
+// The AI's suggestions as their page draws them (pages/crm-decisions.tsx):
+// the list in its left column and the chosen one in its detail pane.
 
-// The suggestions in the inbox's left column, under its AI suggestions tab
-// (no heading of their own): those waiting, and the handled ones after
-// them, under their heading.
+// The suggestions: those waiting under their heading, then those handled
+// under theirs, each group over a rule across the column (the page's own
+// edge above the first), and each card as the inbox draws its own. A handled one steps back by its name and says what became
+// of it. The handled come a batch at a time: the next loads as the list's
+// end nears its scroller's (`scrollRoot`), with a button besides.
 export function DecisionList({
-  items,
+  waiting,
+  handled,
   selectedId,
   onSelect,
-  state,
-  onRetry,
-  busy,
+  more,
 }: {
-  items: DecisionItem[];
-  selectedId: string | null;
-  onSelect: (id: string) => void;
-  /** The suggestions' read, as the list feedback reads it (list-state.ts). */
-  state: ListState;
-  onRetry: () => void;
-  busy: boolean;
+  readonly waiting: readonly DecisionItem[];
+  readonly handled: readonly DecisionItem[];
+  readonly selectedId: string | null;
+  readonly onSelect: (id: string) => void;
+  readonly more?: {
+    readonly hasMore: boolean;
+    readonly loading: boolean;
+    readonly failed: boolean;
+    readonly load: () => void;
+    readonly scrollRoot: RefObject<HTMLElement | null>;
+  };
 }): ReactElement {
   const { text, language } = useCrmText();
   const { nameOf, kindOf } = useWording();
-  const waiting = items.filter((entry) => !isDecided(entry));
-  const handled = items.filter(isDecided);
   // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
   const [now] = useState(() => Date.now());
-  const heading = (label: string) => (
-    <h2 className='text-xs font-medium tracking-wider text-muted-foreground uppercase'>
-      {label}
-    </h2>
-  );
+  const end = useLoadNear(more, handled.length);
   // What became of a handled suggestion. An approval's review: approved or
-  // rejected on the card, dismissed, or the approval withdrawn or decided on
-  // itself; a follow-up: accepted or dismissed.
+  // rejected on the card, dismissed, or lapsed, the approval withdrawn or decided
+  // without it; a task's preparation: written into the task or set aside; a
+  // follow-up: accepted or dismissed.
   const outcomeOf = (entry: DecisionItem): string => {
-    // A task's preparation: written into the task, or set aside.
     if (entry.entity === 'tasks')
-      return text(
-        entry.status === 'accepted'
-          ? 'taskPrep.written'
-          : 'evaluation.statuses.dismissed',
+      return toText(
+        text(
+          entry.status === 'accepted'
+            ? 'taskPrep.written'
+            : 'evaluation.statuses.dismissed',
+        ),
       );
     if (entry.entity !== 'approvals')
-      return text(`evaluation.statuses.${entry.status}`);
-    const ai = entry.ai as { decision?: string; approvalOutcome?: string };
+      return toText(text(`evaluation.statuses.${entry.status}`));
+    const ai = entry.ai as { decision?: string };
     if (entry.status === 'accepted')
-      return text(`approvalReview.statuses.${ai.decision ?? 'approve'}`);
+      return toText(
+        text(`approvalReview.statuses.${ai.decision ?? 'approve'}`),
+      );
     if (entry.status === 'dismissed')
-      return text('evaluation.statuses.dismissed');
-    return ai.approvalOutcome === 'withdrawn'
-      ? text('options.withdrawn')
-      : text(
-          `approvalReview.statuses.${ai.approvalOutcome === 'rejected' ? 'reject' : 'approve'}`,
-        );
+      return toText(text('evaluation.statuses.dismissed'));
+    return toText(text('aiChip.status.lapsed'));
   };
+  // Each group's heading, over a rule across the column, held at the top of
+  // the column while its group scrolls under it, as tall as the tabs' row
+  // of the inbox's list, and white as the detail pane beside it is, hiding
+  // the cards that pass beneath; those
+  // not handled are counted beside their heading (the handled reach back
+  // only HANDLED_DAYS, which the note under them says).
+  const heading = (id: string, label: ReactNode, count?: number) => (
+    <h2
+      id={id}
+      className='sticky top-0 z-10 -mx-2 h-9 border-b border-border bg-card'
+    >
+      <span className='flex h-full items-center px-5 text-sm font-medium text-foreground'>
+        {label}
+        {count === undefined ? null : (
+          // A count as the menu draws its own (badgeTone in
+          // client/layouts/components/navigation-menu.tsx): a round grey pill.
+          <span className='ml-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-foreground/8 px-1.5 text-xs font-medium tabular-nums dark:bg-foreground/15'>
+            {count}
+          </span>
+        )}
+      </span>
+    </h2>
+  );
+
   const row = (entry: DecisionItem) => {
     const selected = entry.id === selectedId;
     const decided = isDecided(entry);
@@ -99,36 +127,25 @@ export function DecisionList({
           aria-current={selected ? 'true' : undefined}
           data-decision-item=''
           onClick={() => onSelect(entry.id)}
-          className={`relative -mx-[calc(--spacing(3)+1px)] flex w-[calc(100%+--spacing(6)+2px)] items-start gap-3 rounded-lg border p-3 text-left transition-[background-color,border-color] ${
-            // On the list's white: the selected one on the hover grey.
+          className={`relative flex w-full items-start gap-3 rounded-lg border p-3 text-left transition-[background-color,border-color] ${
             selected
-              ? 'border-transparent bg-hover'
-              : 'border-transparent hover:bg-hover'
+              ? 'border-border bg-card shadow-xs'
+              : 'border-transparent hover:bg-accent/60'
           }`}
         >
-          {/* As the inbox marks what waits, in the AI's colour, in the gutter
-              left of the tabs: the card is pulled out by its padding and
-              border, so its words start under the tabs' icons. */}
+          {/* The one chosen is marked in the gutter; its group already
+              says whether it waits. */}
           <span
             aria-hidden
-            className={`absolute top-3 bottom-3 -left-px w-0.5 rounded-full ${
-              selected
-                ? 'bg-primary'
-                : decided
-                  ? 'bg-transparent'
-                  : 'bg-primary'
+            className={`absolute top-3 bottom-3 left-0 w-0.5 rounded-full ${
+              selected ? 'bg-primary' : 'bg-transparent'
             }`}
           />
-          {/* Two lines: what it is about (its kind's menu icon, then its
-              record) with when, and then where it stands. */}
+          <KindIcon entity={entry.entity} />
+          {/* Two lines: the record's name, with its kind and the time at
+              the right, then what the agent suggests. */}
           <span className='grid min-w-0 flex-1 gap-1'>
             <span className='flex min-w-0 items-baseline gap-1.5'>
-              {/* Its kind as its menu icon, named on hover and to screen
-                  readers (entity-icons.ts). */}
-              <KindIcon entity={entry.entity} label={kindOf(entry)} />
-              {/* A handled one steps back by its name alone: fading the
-                  whole card took its time and tags below a readable
-                  contrast, so they keep their own colours. */}
               <span
                 className={`min-w-0 truncate text-sm font-medium ${
                   decided ? 'text-muted-foreground' : ''
@@ -136,16 +153,21 @@ export function DecisionList({
               >
                 {nameOf(entry)}
               </span>
-              <time
-                className='ml-auto shrink-0 text-xs text-muted-foreground tabular-nums'
-                dateTime={entry.createdAt}
-                title={new Date(entry.createdAt).toLocaleString(language)}
-              >
-                {relativeTime(entry.createdAt, language, now, text('justNow'))}
-              </time>
+              <span className='ml-auto shrink-0 text-xs text-muted-foreground tabular-nums'>
+                {kindOf(entry)} ·{' '}
+                <time
+                  dateTime={entry.createdAt}
+                  title={new Date(entry.createdAt).toLocaleString(language)}
+                >
+                  {relativeTime(
+                    entry.createdAt,
+                    language,
+                    now,
+                    text('justNow'),
+                  )}
+                </time>
+              </span>
             </span>
-            {/* The second line as tall as its tags, with or without one,
-                so every card, and the bar at its edge, is the same height. */}
             {entry.status === 'running' ? (
               <span className='text-xs leading-5.5 text-muted-foreground'>
                 {/* Not begun yet: waiting its turn behind other follow-ups. */}
@@ -159,9 +181,7 @@ export function DecisionList({
               </span>
             ) : result ? (
               <span className='line-clamp-1 text-xs leading-5.5 text-muted-foreground [&_[data-slot=badge]]:align-top'>
-                {/* Handled, what became of it first: decided on the card,
-                    dismissed, or an approval withdrawn or decided on
-                    itself. */}
+                {/* Handled, what became of it first. */}
                 {decided ? (
                   <>
                     <StatusBadge
@@ -190,50 +210,105 @@ export function DecisionList({
     );
   };
   return (
-    <section className='space-y-1'>
-      {/* Not read yet, refused or failed: the list's feedback, with a retry
-          under it, rather than "nothing waiting", which would be untrue. */}
-      {!listStateShowsData(state) && state !== 'empty' ? (
-        <div className='flex flex-col items-center gap-2'>
-          <CrmListFeedback state={state} />
-          <ListFeedbackActions state={state} onRetry={onRetry} busy={busy} />
-        </div>
-      ) : (
-        <>
-          {state === 'refresh-failed' && (
-            <div className='space-y-2 pb-2'>
-              <CrmListFeedback state={state} />
-              <ListFeedbackActions
-                state={state}
-                onRetry={onRetry}
-                busy={busy}
-              />
+    <div>
+      <section
+        aria-labelledby='decisions-waiting'
+        className='-mx-2 space-y-2 border-b border-border px-2 pb-3'
+      >
+        {heading(
+          'decisions-waiting',
+          text('decisions.waiting'),
+          waiting.length,
+        )}
+        {waiting.length ? (
+          <ul className='space-y-0.5'>{waiting.map(row)}</ul>
+        ) : (
+          <p className='px-3 py-2 text-sm text-muted-foreground'>
+            {text('decisions.empty')}
+          </p>
+        )}
+      </section>
+      {handled.length ? (
+        <section
+          aria-labelledby='decisions-handled'
+          className='-mx-2 space-y-2 px-2 pb-3'
+        >
+          {heading('decisions-handled', text('decisions.handled'))}
+          <ul className='space-y-0.5'>{handled.map(row)}</ul>
+          {more?.hasMore || more?.failed ? (
+            <div ref={end} className='flex flex-col items-center gap-1 pt-1'>
+              {more.failed ? (
+                <p className='text-xs text-muted-foreground'>
+                  {text('loadMoreFailed')}
+                </p>
+              ) : null}
+              <Button
+                variant='ghost'
+                size='sm'
+                disabled={more.loading}
+                onClick={more.load}
+              >
+                {text('loadMore')}
+              </Button>
             </div>
-          )}
-          {waiting.length ? (
-            <ul className='space-y-0.5'>{waiting.map(row)}</ul>
           ) : (
-            <p className='py-2 text-sm text-muted-foreground'>
-              {text('decisions.empty')}
+            // All read: how far back they go, and where the older ones are.
+            <p className='px-3 pt-1 text-xs text-muted-foreground'>
+              {text('decisions.handledWindow', { days: HANDLED_DAYS })}
             </p>
           )}
-          {/* The handled ones always after them, under their heading. */}
-          {handled.length ? (
-            <div className='space-y-1 pt-4'>
-              {/* A rule under the heading, apart from those waiting. */}
-              <div className='border-b border-border pb-1.5'>
-                {heading(text('decisions.handled'))}
-              </div>
-              <ul className='space-y-0.5'>{handled.map(row)}</ul>
-            </div>
-          ) : null}
-        </>
-      )}
-    </section>
+        </section>
+      ) : null}
+    </div>
   );
 }
 
-// The chosen suggestion in the inbox's detail pane, or the first while none
+// Loads the next batch once the list's end comes within LOAD_AHEAD of its
+// scroller's bottom, and again after each batch while it still is, so a
+// batch too short to fill the column does not stop there.
+const LOAD_AHEAD = 200;
+function useLoadNear(
+  more:
+    | {
+        readonly hasMore: boolean;
+        readonly loading: boolean;
+        readonly failed: boolean;
+        readonly load: () => void;
+        readonly scrollRoot: RefObject<HTMLElement | null>;
+      }
+    | undefined,
+  count: number,
+): RefObject<HTMLDivElement | null> {
+  const end = useRef<HTMLDivElement>(null);
+  const ready = Boolean(more?.hasMore && !more.loading && !more.failed);
+  // The latest loader, so a new one each render does not restart observing.
+  const load = useRef(more?.load);
+  useEffect(() => {
+    load.current = more?.load;
+  });
+  const root = more?.scrollRoot;
+  useEffect(() => {
+    const target = end.current;
+    if (!ready || !target || typeof IntersectionObserver === 'undefined')
+      return;
+    // Observing reports where the end is now, so a fresh observer after
+    // each batch loads again while the end is still in reach.
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) load.current?.();
+      },
+      {
+        root: root?.current ?? null,
+        rootMargin: `0px 0px ${LOAD_AHEAD}px 0px`,
+      },
+    );
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [ready, root, count]);
+  return end;
+}
+
+// The chosen suggestion in the page's detail pane, or the first while none
 // is chosen: its record's left column (heading, actions and tabs, without
 // the particulars), opened on the timeline at the AI's card, which is
 // handled there as on the record's page. Its code loads with the pane.
@@ -244,22 +319,24 @@ export function DecisionDetail({
   readonly id: string | null;
   readonly onBack: () => void;
 }): ReactElement {
-  const { text } = useCrmText();
+  const { nameOf } = useWording();
   const query = useDecisions();
-  const items = query.data?.data ?? [];
-  const current =
-    items.find((entry) => entry.id === id) ??
-    items.find((entry) => !isDecided(entry)) ??
-    items[0];
+  const handled = useHandledDecisions();
+  const waiting = (query.data?.data ?? []).filter((entry) => !isDecided(entry));
+  const decided = handled.data?.pages.flatMap((page) => page.data) ?? [];
+  // The one chosen, else the first waiting; with nothing waiting, a handled
+  // one opens only when chosen, and the list beside says nothing waits.
+  const found =
+    [...waiting, ...decided].find((entry) => entry.id === id) ??
+    (id ? undefined : waiting[0]);
+  // Decided, one leaves those waiting before the next read lists it among
+  // the handled: the one shown stays meanwhile.
+  const [kept, setKept] = useState<DecisionItem | null>(null);
+  if (found && found !== kept) setKept(found);
+  const current = found ?? (id && kept?.id === id ? kept : undefined);
   if (query.isLoading) return <Loading />;
   if (!current)
-    return query.error ? (
-      <ErrorNotice error={query.error} />
-    ) : (
-      <p className='p-8 text-center text-sm text-muted-foreground'>
-        {text('decisions.empty')}
-      </p>
-    );
+    return query.error ? <ErrorNotice error={query.error} /> : <></>;
   const record = recordOf(current);
   return (
     <RecordPaneFrame
@@ -268,21 +345,24 @@ export function DecisionDetail({
       focus={current.id}
       paneKey={current.id}
       onBack={onBack}
+      title={nameOf(current)}
     />
   );
 }
 
-// A record in the inbox's detail pane, an AI suggestion's or a
-// notification's (inbox-notice-detail.tsx): its record's left column
-// (heading, actions and tabs, without the particulars), opened on the
-// timeline at `focus` when given. Its code loads with the pane.
+// A record kind's menu icon, beside its name in the pane's bar.
+function BarIcon({ entity }: { readonly entity: Entity }): ReactElement {
+  const Icon = ENTITY_ICONS[entity];
+  return <Icon aria-hidden className='size-4 shrink-0' />;
+}
+
 export function RecordPaneFrame({
   entity,
   recordId,
   focus,
   paneKey,
   onBack,
-  bar = true,
+  title,
 }: {
   readonly entity: Entity;
   readonly recordId: string;
@@ -290,36 +370,26 @@ export function RecordPaneFrame({
   // A new pane for each item: its timeline, scrolled to it.
   readonly paneKey: string;
   readonly onBack?: () => void;
-  // Without its bar under the plugin's own header, which already names the
-  // record's kind and opens its page (a CRM notification's detail).
-  readonly bar?: boolean;
+  // The record's name, under its kind in the bar, opening its full page.
+  readonly title?: ReactNode;
 }): ReactElement {
   const { text } = useCrmText();
   const { t } = useTranslation();
   const search = focus ? `?focus=${encodeURIComponent(focus)}` : '';
   return (
-    // Without the bar, inside the plugin's padded body, pulled out by the
-    // record pane's own padding so the record's heading starts where the
-    // header's words above it do, and up by the body's, the pane's own
-    // padding alone under the header's rule. There the pane grows with its
-    // record, so its tabs and comment box, sticky only in a pane of fixed
-    // height, scroll with the rest under the header, which stays: the entry
-    // it opens at is brought to the top with room kept for the header alone.
-    // Beside the list (lg) the pane is in the inbox's white card
-    // (client/pages/inbox.tsx), so the record's sticky tabs and comment box,
-    // drawn on the page's ground, take the card's.
-    <div
-      data-crm-notice-pane={bar ? undefined : ''}
-      className={`flex min-h-full flex-col lg:[&_.bg-background]:bg-card ${bar ? '' : '-mx-4 -mt-5 [&_.scroll-mt-24]:scroll-mt-14'}`}
-    >
-      {/* The way back to the list, narrow, as the inbox's own items have;
-          the record's kind, as the record drawer's bar names it; and the
-          record's full page, with its particulars, an icon. A bar over a rule, as
-          the drawer's is, as tall as the list's tabs beside it, so the two
-          rules meet in one line. It stays at the top while the pane
-          scrolls. */}
-      {bar ? (
-        <div className='sticky top-0 z-20 flex h-11 shrink-0 items-center gap-2 border-b border-border bg-card px-4'>
+    // An AI suggestion's record in the To decide page's detail pane: its
+    // left column (actions and tabs, without the particulars), opened on the
+    // timeline at `focus`, on the page's ground as the inbox's detail is.
+    // Its code loads with the pane.
+    <div className='flex min-h-full flex-col'>
+      {/* Drawn as the inbox's notification header is: the way back to the
+          list, narrow, as the inbox's own items have, and the record's kind
+          with its menu icon; under them the record's name, opening its full
+          page with its particulars, an arrow after it. The record's own
+          heading below is left out (headless), its actions right under
+          this one, without a rule between, as on the record's page. */}
+      <header className='flex shrink-0 flex-col gap-3 px-4 pt-4'>
+        <div className='flex min-h-7 items-center gap-2'>
           {onBack ? (
             <button
               type='button'
@@ -330,54 +400,44 @@ export function RecordPaneFrame({
               {t('navigation.back')}
             </button>
           ) : null}
-          <p className='min-w-0 flex-1 truncate text-sm text-muted-foreground'>
-            {text(`entities.${entity}`)}
+          <p className='flex min-w-0 flex-1 items-center gap-1.5 text-sm text-muted-foreground'>
+            <BarIcon entity={entity} />
+            <span className='truncate'>{text(`entities.${entity}`)}</span>
           </p>
-          {/* An icon, named in its tooltip, as a CRM notification's header
-              has it (NoticeOpenButton); pulled out by its own padding, so
-              the icon ends where the content's right edge does below. */}
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <Button
-                  variant='ghost'
-                  size='icon-sm'
-                  aria-label={toText(text('openFullPage'))}
-                  className='-mr-1.5'
-                  nativeButton={false}
-                  render={
-                    <Link to={`/${entity}/${recordId}/history${search}`} />
-                  }
-                />
-              }
-            >
-              <Maximize2 />
-            </TooltipTrigger>
-            <TooltipContent side='bottom'>
-              {text('openFullPage')}
-            </TooltipContent>
-          </Tooltip>
         </div>
-      ) : null}
+        <h2 className='font-heading text-lg font-semibold tracking-tight wrap-anywhere'>
+          <Link
+            to={`${recordPath(entity, recordId, 'history')}${search}`}
+            title={toText(text('openFullPage'))}
+            className='rounded-sm outline-none hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50'
+          >
+            {title}
+            <ArrowUpRight
+              aria-hidden
+              className='ml-1 inline size-4 align-baseline text-muted-foreground'
+            />
+          </Link>
+        </h2>
+      </header>
       <Suspense fallback={<Loading />}>
-        <RecordPane key={paneKey} entity={entity} id={recordId} focus={focus} />
+        <RecordPane
+          key={paneKey}
+          entity={entity}
+          id={recordId}
+          focus={focus}
+          headless
+        />
       </Suspense>
     </div>
   );
 }
 
-function KindIcon({
-  entity,
-  label,
-}: {
-  entity: Entity;
-  label: string;
-}): ReactElement {
+// A card's record kind as its menu icon; the kind is written beside it.
+function KindIcon({ entity }: { readonly entity: Entity }): ReactElement {
   const Icon = ENTITY_ICONS[entity];
   return (
-    <span title={label} className='shrink-0 self-center text-muted-foreground'>
+    <span className='mt-0.5 shrink-0 text-muted-foreground'>
       <Icon aria-hidden className='size-4' />
-      <span className='sr-only'>{label}</span>
     </span>
   );
 }

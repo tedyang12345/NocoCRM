@@ -1,3 +1,5 @@
+import { GatedButton } from './gated.js';
+import { useGate } from './gate.js';
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { useToaster } from '@nocobase/app-client';
 import { isDemoReadOnlyError } from '#lib/demo-mode';
@@ -45,7 +47,7 @@ import { DEFAULT_TIME_ZONE } from '../../../server/providers/crm/zone-time.js';
 // that is wrong or of no concern, which is not proposed again. A signal is
 // new for a week after it was found (isNew), for everyone alike.
 
-export interface CompanySignal {
+interface CompanySignal {
   id: string;
   type: string;
   title: string;
@@ -56,7 +58,7 @@ export interface CompanySignal {
   createdAt: string;
 }
 
-export interface CompanySignalsData {
+interface CompanySignalsData {
   available: boolean;
   watched: boolean;
   inDailyCheck: boolean;
@@ -131,6 +133,7 @@ export function CompanySignals({
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<unknown>();
   const [checked, setChecked] = useState<number | null>(null);
+  const editBlocked = useSignalsBlocked(query.data);
   const focusRef = useRef<HTMLLIElement>(null);
   useEffect(() => {
     if (!focused) return;
@@ -211,10 +214,11 @@ export function CompanySignals({
               )}`
             : ''}
         </p>
-        {data.canEdit && data.available && (
+        {data.available && (
           // Drawn as the AI's buttons are (a task's AI 整理): on the AI's
           // tint, without a border, led by its mark.
-          <Button
+          <GatedButton
+            blocked={editBlocked}
             size='sm'
             variant='ghost'
             className='h-7 gap-1.5 rounded-lg bg-primary/10 px-2.5 font-medium text-primary hover:bg-primary/15 hover:text-primary dark:bg-primary/20'
@@ -223,7 +227,7 @@ export function CompanySignals({
           >
             {busy === 'check' ? <Spinner /> : <Sparkles />}
             {text(busy === 'check' ? 'signals.checking' : 'signals.checkNow')}
-          </Button>
+          </GatedButton>
         )}
       </div>
       {checked !== null && busy === null && (
@@ -265,11 +269,12 @@ export function CompanySignals({
                   </span>
                 )}
                 <span className='flex-1' />
-                {data.canEdit && (
-                  <Button
+                {
+                  <GatedButton
                     size='sm'
                     variant='ghost'
                     className='text-muted-foreground'
+                    blocked={editBlocked}
                     disabled={busy !== null}
                     onClick={() =>
                       void decide(
@@ -283,8 +288,8 @@ export function CompanySignals({
                         ? 'signals.restore'
                         : 'signals.dismiss',
                     )}
-                  </Button>
-                )}
+                  </GatedButton>
+                }
               </div>
               <p className='font-medium'>{signal.title}</p>
               {signal.summary && (
@@ -298,7 +303,7 @@ export function CompanySignals({
                       target='_blank'
                       rel='noreferrer noopener'
                       title={source.title}
-                      className='inline-flex max-w-72 items-center gap-1 text-xs text-muted-foreground hover:underline'
+                      className='inline-flex max-w-72 items-center gap-1 text-xs text-muted-foreground'
                     >
                       <ExternalLink className='size-3 shrink-0' />
                       <span className='truncate'>
@@ -390,6 +395,7 @@ export function SignalsCard({
   const api = useCrmApi();
   const refreshSignals = useRefreshSignals(companyId);
   const { data, open } = useLatest(companyId, ON_CARD);
+  const editBlocked = useSignalsBlocked(data);
   // Open while asked here, or while the address asks (a notice, a timeline
   // line), which closing leaves.
   const [dialog, setDialog] = useState(false);
@@ -430,17 +436,16 @@ export function SignalsCard({
                       aria-label={toText(text('signals.new'))}
                     />
                   )}
-                  {data.canEdit && (
-                    <Button
-                      size='xs'
-                      variant='ghost'
-                      className='ml-auto text-muted-foreground'
-                      disabled={busy !== null}
-                      onClick={() => void decide(signal)}
-                    >
-                      {text('signals.dismiss')}
-                    </Button>
-                  )}
+                  <GatedButton
+                    size='xs'
+                    variant='ghost'
+                    className='ml-auto text-muted-foreground'
+                    blocked={editBlocked}
+                    disabled={busy !== null}
+                    onClick={() => void decide(signal)}
+                  >
+                    {text('signals.dismiss')}
+                  </GatedButton>
                 </div>
                 {/* Its title opens the whole list at it, with its summary
                     and sources, as a timeline line does. */}
@@ -450,7 +455,7 @@ export function SignalsCard({
                     focusSignal(signal.id);
                     setDialog(true);
                   }}
-                  className='line-clamp-3 text-left text-sm leading-relaxed underline-offset-4 hover:underline'
+                  className='line-clamp-3 text-left text-sm leading-relaxed'
                 >
                   {signal.title}
                 </button>
@@ -599,7 +604,7 @@ export function SignalsStatus({
             />
           </span>
           {fresh ? (
-            <span className='shrink-0 text-primary/70'>
+            <span className='shrink-0 text-foreground'>
               {text('signals.newCount', { count: fresh })}
             </span>
           ) : null}
@@ -634,6 +639,20 @@ export function SignalsStatus({
   );
 }
 
+// Why the reader may not act on a company's signals: another's company, or
+// a role that may not edit companies (gate.ts, gated.tsx).
+function useSignalsBlocked(
+  data: { canEdit: boolean } | undefined,
+): string | undefined {
+  const { data: meta } = useMetadata();
+  const gate = useGate('companies');
+  if (!data) return undefined;
+  return gate(
+    data.canEdit,
+    meta?.permissions.companies?.update ? 'notOwn' : 'noPermission',
+  ).blocked;
+}
+
 // Beside the chip, for whoever may edit the company: watching it has the
 // daily check look at it every week, open deal or not.
 export function WatchButton({
@@ -648,7 +667,15 @@ export function WatchButton({
   const { data } = useLatest(companyId);
   const [busy, setBusy] = useState(false);
   const toaster = useToaster();
-  if (!data?.canEdit) return null;
+  const blocked = useSignalsBlocked(data);
+  if (!data) return null;
+  if (blocked)
+    return (
+      <GatedButton size='sm' variant='outline' blocked={blocked}>
+        <Star />
+        {text('signals.watch')}
+      </GatedButton>
+    );
   const toggle = async (): Promise<void> => {
     setBusy(true);
     try {

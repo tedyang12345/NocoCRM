@@ -1,19 +1,30 @@
 import type { Row } from '@nocobase/db';
+import type { Knex } from 'knex';
 import type { Actor } from './authorization.js';
 import { probabilities, stages, toText, type CrmRecord } from './schema.js';
 import type { CrmService } from './service.js';
-import { allRecords } from './statistics.js';
 
 // The overview's reports beyond its counts (dashboard.ts): what was won and
 // what is likely to be, why deals are lost or paused, how long a deal takes
 // and where it waits, and, for the team, how much work each person does.
 // Each reads the records the reader may read, with the overview's scope.
 
+export function groupRecords<T extends Row>(rows: T[], field: string) {
+  const grouped = new Map<string, T[]>();
+  for (const row of rows) {
+    const key = toText(row[field]);
+    const group = grouped.get(key) ?? [];
+    group.push(row);
+    grouped.set(key, group);
+  }
+  return grouped;
+}
+
 const DAY = 86400000;
 // Deals at least this likely (proposal on) count as the forecast's commit.
 const COMMIT = 0.6;
 const OPEN = (deal: CrmRecord): boolean =>
-  !['won', 'lost', 'repurchase'].includes(toText(deal.stage));
+  !['won', 'lost', 'paused'].includes(toText(deal.stage));
 
 // Sums of an amount per currency, as the overview's other money figures.
 function totals(
@@ -40,17 +51,20 @@ export async function reports(
     deals: CrmRecord[];
     sellers: readonly Row[];
     now?: Date;
+    ownerId?: string;
+    tasks?: CrmRecord[];
   },
 ): Promise<Row> {
   const { deals, timeZone } = input;
   const now = input.now ?? new Date();
-  const dayOf = (date: unknown): string =>
-    new Intl.DateTimeFormat('en-CA', {
-      timeZone,
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-    }).format(new Date(toText(date)));
+  const formatter = new Intl.DateTimeFormat('en-CA', {
+    timeZone: timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  });
+  const dayOf = (value: unknown): string =>
+    value ? formatter.format(new Date(toText(value))) : '';
   const today = dayOf(now);
   const year = Number(today.slice(0, 4));
   const monthNumber = Number(today.slice(5, 7));
@@ -58,9 +72,7 @@ export async function reports(
     new Date(Date.UTC(year, monthNumber - 1 + offset, 15))
       .toISOString()
       .slice(0, 7);
-  const won = deals.filter(
-    (r) => ['won', 'repurchase'].includes(toText(r.stage)) && r.closedAt,
-  );
+  const won = deals.filter((r) => r.stage === 'won' && r.closedAt);
 
   // What was won, month by month over the last six, and what the open
   // deals expected to close this month and this quarter may bring: the
@@ -126,7 +138,8 @@ export async function reports(
       r.closedAt &&
       Date.parse(toText(r.closedAt)) >= since,
   );
-  const paused = deals.filter((r) => r.stage === 'paused');  const reasons = {
+  const paused = deals.filter((r) => r.stage === 'paused');
+  const reasons = {
     lost: byReason(lost, 'lostReason'),
     lostCount: lost.length,
     paused: byReason(paused, 'pauseReason'),
@@ -149,10 +162,7 @@ export async function reports(
         DAY,
     ),
   );
-  const changes = await stageChanges(
-    service,
-    deals.map((r) => toText(r.id)),
-  );
+  const changes = await stageChanges(service, actor, input.ownerId, deals);
   const stays = new Map<string, number[]>();
   const current = new Map<string, number>();
   for (const deal of deals) {
@@ -160,11 +170,11 @@ export async function reports(
     let stage = steps[0]?.from ?? toText(deal.stage);
     let entered = Date.parse(toText(deal.createdAt));
     for (const step of steps) {
-      if (Number.isFinite(entered) && step.at >= entered)
-        stays.set(stage, [
-          ...(stays.get(stage) ?? []),
-          (step.at - entered) / DAY,
-        ]);
+      if (Number.isFinite(entered) && step.at >= entered) {
+        const values = stays.get(stage) ?? [];
+        values.push((step.at - entered) / DAY);
+        stays.set(stage, values);
+      }
       stage = step.to;
       entered = step.at;
     }
@@ -172,7 +182,7 @@ export async function reports(
       current.set(toText(deal.id), (now.getTime() - entered) / DAY);
   }
   const openStages = stages.filter(
-    (stage) => !['won', 'lost', 'repurchase'].includes(stage),
+    (stage) => !['won', 'lost', 'paused'].includes(stage),
   );
   const averages = Object.fromEntries(
     openStages.map((stage) => [stage, average(stays.get(stage) ?? [])]),
@@ -211,7 +221,16 @@ export async function reports(
     reasons,
     cycle,
     ...(input.team
-      ? { activity: await activity(service, actor, input.sellers, dayOf, now) }
+      ? {
+          activity: await activity(
+            service,
+            actor,
+            input.sellers,
+            dayOf,
+            now,
+            input.tasks,
+          ),
+        }
       : {}),
   };
 }
@@ -219,27 +238,37 @@ export async function reports(
 // The stage changes of these deals, oldest first, from their history.
 async function stageChanges(
   service: CrmService,
-  ids: string[],
+  actor: Actor,
+  ownerId: string | undefined,
+  deals: CrmRecord[],
 ): Promise<Map<string, { from: string; to: string; at: number }[]>> {
   const result = new Map<string, { from: string; to: string; at: number }[]>();
-  for (let i = 0; i < ids.length; i += 500) {
-    const chunk = ids.slice(i, i + 500);
-    if (!chunk.length) continue;
-    const rows = await service.database
-      .query()
-      .selectFrom('crmHistory')
-      .select(['recordId', 'fromValue', 'toValue', 'createdAt'])
-      .where('entity', '=', 'opportunities')
-      .where('action', '=', 'stage')
-      .where('recordId', 'in', chunk)
-      .execute();
-    for (const row of rows) {
-      const at = Date.parse(toText(row.createdAt));
-      if (!Number.isFinite(at)) continue;
-      const list = result.get(toText(row.recordId)) ?? [];
-      list.push({ from: toText(row.fromValue), to: toText(row.toValue), at });
-      result.set(toText(row.recordId), list);
-    }
+  if (!deals.length) return result;
+  const readable = await service.readableIds(actor, 'opportunities');
+  const rows = await service.database
+    .query()
+    .selectFrom('crmHistory')
+    .select(['recordId', 'fromValue', 'toValue', 'createdAt'])
+    .where('entity', '=', 'opportunities')
+    .where('action', '=', 'stage')
+    .where((eb) =>
+      eb(
+        'recordId',
+        'in',
+        deals.length <= 500
+          ? deals.map((d) => d.id)
+          : ownerId
+            ? readable(eb).where('ownerId', '=', ownerId)
+            : readable(eb),
+      ),
+    )
+    .execute();
+  for (const row of rows) {
+    const at = Date.parse(toText(row.createdAt));
+    if (!Number.isFinite(at)) continue;
+    const list = result.get(toText(row.recordId)) ?? [];
+    list.push({ from: toText(row.fromValue), to: toText(row.toValue), at });
+    result.set(toText(row.recordId), list);
   }
   for (const list of result.values()) list.sort((a, b) => a.at - b.at);
   return result;
@@ -255,6 +284,7 @@ async function activity(
   sellers: readonly Row[],
   dayOf: (date: unknown) => string,
   now: Date,
+  completed?: CrmRecord[],
 ): Promise<Row> {
   const today = dayOf(now);
   const todayUtc = Date.parse(`${today}T00:00:00Z`);
@@ -270,36 +300,80 @@ async function activity(
     return -1;
   };
   // A day's margin before the first Monday, for the time zone.
-  const from = new Date(
-    Date.parse(`${weeks[0]}T00:00:00Z`) - DAY,
-  ).toISOString();
-  const tasks = await allRecords(service, actor, 'tasks', {
-    status: 'completed',
+  const from = Date.parse(`${weeks[0]}T00:00:00Z`) - DAY;
+  const tasks =
+    completed ??
+    (await (
+      await service.filtered(actor, 'tasks', { status: 'completed' })
+    ).select.execute());
+  // A local Monday need not be exactly 168 hours after the previous one.
+  // Find each boundary with the same calendar as the labels, even when
+  // the offset changes at midnight. The database needs no zone tables.
+  const connection = service.database.connection();
+  const timestamp = (ms: number) => {
+    const iso = new Date(ms).toISOString();
+    // MySQL stores datetimeTz as a UTC DATETIME.
+    return connection.dialect === 'mysql'
+      ? iso.slice(0, -1).replace('T', ' ')
+      : iso;
+  };
+  const starts = weeks.map((monday) => {
+    const utc = Date.parse(monday + 'T00:00:00Z');
+    let low = utc - DAY;
+    let high = utc + DAY;
+    while (high - low > 1) {
+      const mid = Math.floor((low + high) / 2);
+      if (dayOf(new Date(mid)) < monday) low = mid;
+      else high = mid;
+    }
+    return timestamp(high);
   });
-  const entries = await service.database
-    .query()
-    .selectFrom('crmHistory')
-    .select(['actorId', 'action', 'createdAt', 'occurredAt'])
-    .where('action', 'in', ['comment', 'mail'])
-    .where('createdAt', '>=', from)
-    .execute();
+  // QueryAdapter lacks CASE. Group by its alias so the bound dates occur
+  // only once. Keep the creation cutoff for imports and the liveActivity
+  // rule (deleted threads retain a placeholder without a previous value).
+  const client = await connection.client<Knex>();
+  const entries = await client('crm_history')
+    .select(
+      'actor_id as actorId',
+      'action',
+      client.raw(
+        `case
+        when coalesce(occurred_at, created_at) >= ? then 3
+        when coalesce(occurred_at, created_at) >= ? then 2
+        when coalesce(occurred_at, created_at) >= ? then 1
+        when coalesce(occurred_at, created_at) >= ? then 0
+        else -1 end as week_index`,
+        starts.reverse(),
+      ),
+    )
+    .count('* as amount')
+    .whereIn('action', ['comment', 'mail'])
+    .where((q) => {
+      q.whereNot('action', 'comment')
+        .orWhereNull('edited_at')
+        .orWhereNotNull('previous');
+    })
+    .where('created_at', '>=', timestamp(from))
+    .groupBy('actor_id', 'action', 'week_index');
+  const byOwner = groupRecords(tasks, 'ownerId');
+  const byActor = groupRecords(entries, 'actorId');
   const rows = sellers.map((seller) => {
     const id = toText(seller.id);
     const counts = weeks.map(() => ({ tasks: 0, comments: 0, mails: 0 }));
-    for (const task of tasks) {
+    for (const task of byOwner.get(id) ?? []) {
       // Completed when it was, else when it was due, as the overview's
       // month counts it (statistics.ts).
       const done = task.completedAt ?? task.dueAt;
-      if (toText(task.ownerId) !== id || !done) continue;
+      if (!done) continue;
       const week = weekOf(done);
       if (week >= 0) counts[week].tasks++;
     }
-    for (const entry of entries) {
-      if (toText(entry.actorId) !== id) continue;
-      const week = weekOf(entry.occurredAt ?? entry.createdAt);
+    for (const entry of byActor.get(id) ?? []) {
+      const week = Number(entry.week_index);
       if (week < 0) continue;
-      if (entry.action === 'comment') counts[week].comments++;
-      else counts[week].mails++;
+      if (entry.action === 'comment')
+        counts[week].comments += Number(entry.amount);
+      else counts[week].mails += Number(entry.amount);
     }
     const total = counts.reduce(
       (sum, c) => ({

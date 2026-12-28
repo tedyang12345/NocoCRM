@@ -1,4 +1,5 @@
-import { dayIn } from './zone-time.js';
+import { calendarDay, dayIn } from './zone-time.js';
+import { customFieldLines } from './custom-fields.js';
 import { AiWorker, askWorker, dealPeople } from './ai-worker.js';
 import { loggingToken } from '@nocobase/app-server/logging';
 import type { QueryAdapter, Row } from '@nocobase/db';
@@ -24,6 +25,7 @@ import { tasksOf, carried, commentsOf, unref } from './lead-evaluation.js';
 import { LONG_TEXT_LIMIT, TEXT_LIMIT } from './limits.js';
 import { CrmError, toText, type CrmRecord } from './schema.js';
 import type { CrmService } from './service.js';
+import { array } from './record-fields.js';
 
 // The AI's review of an approval request for its approver: once an approval
 // is submitted, the CRM assistant runs unattended as the approver (reading
@@ -232,14 +234,18 @@ async function contextOf(
   return {
     names: tasks.names,
     text: {
-      approval: { ...brief(approval), approver: who(approval.approverId) },
+      approval: {
+        ...brief(approval),
+        approvers: array(approval.approverIds).map(who),
+      },
       opportunity: deal
         ? {
             name: deal.name,
             stage: STAGE_NAMES[toText(deal.stage)] ?? toText(deal.stage),
             amount: deal.amount ?? null,
             currency: deal.currency ?? null,
-            expectedCloseAt: day(deal.expectedCloseAt),
+            expectedCloseAt:
+              calendarDay(deal.expectedCloseAt, timeZone) || null,
             owner: who(deal.ownerId),
             description: toText(deal.description ?? '').slice(0, 1000) || null,
           }
@@ -250,6 +256,11 @@ async function contextOf(
             status: company.status ?? null,
             industry: company.industry ?? null,
             employees: company.employees ?? null,
+            // The administrator's own fields, "Label: value" each.
+            customFields: customFieldLines(
+              (await service.customFields()).companies,
+              company.customFields,
+            ),
           }
         : null,
       contacts: people,
@@ -344,7 +355,8 @@ export const approvalReviewerToken: ServiceToken<ApprovalReviewer> =
 export class ApprovalReviewer extends AiWorker<ApprovalReview> {
   protected readonly entity = 'approvals';
 
-  // A review of a pending approval for its approver, asked by whoever
+  // A review of a pending approval for those asked to decide it, written
+  // with the access of one of them (whoever asks, else the first), asked by whoever
   // submitted it (or the approver asking again): any earlier one still
   // waiting is superseded. Null when the assistant is off.
   async request(
@@ -355,11 +367,12 @@ export class ApprovalReviewer extends AiWorker<ApprovalReview> {
   ): Promise<EvaluationEntry<ApprovalReview> | null> {
     if (!(await this.available())) return null;
     const approval = await this.service.get(by, 'approvals', approvalId);
-    if (approval.status !== 'pending' || !approval.approverId)
+    const approvers = await this.service.approversOf(approvalId);
+    if (approval.status !== 'pending' || !approvers.length)
       throw new CrmError('approvalLocked', 409);
-    if (revise && approval.approverId !== by.id)
-      throw new CrmError('forbidden', 403);
-    return this.start(by, approvalId, toText(approval.approverId), revise);
+    const asking = approvers.includes(by.id);
+    if (revise && !asking) throw new CrmError('forbidden', 403);
+    return this.start(by, approvalId, asking ? by.id : approvers[0], revise);
   }
 
   protected async run(
@@ -465,7 +478,16 @@ export class ApprovalReviewer extends AiWorker<ApprovalReview> {
     const text = toText(comment ?? '')
       .trim()
       .slice(0, LONG_TEXT_LIMIT);
-    return this.service.mutate(actor, async (prepared, query: QueryAdapter) => {
+    const waiting = async (person: Actor, query: QueryAdapter) => {
+      const approval = await this.service.get(
+        person,
+        'approvals',
+        approvalId,
+        query,
+      );
+      // The approvers' review alone.
+      if (!array(approval.approverIds).includes(person.id))
+        throw new CrmError('forbidden', 403);
       const row = await query
         .selectFrom('crmHistory')
         .selectAll()
@@ -478,28 +500,43 @@ export class ApprovalReviewer extends AiWorker<ApprovalReview> {
       const entry = readEntry<ApprovalReview>(row);
       if (entry.status !== 'pending')
         throw new CrmError('evaluationDecided', 409);
-      const approval = await this.service.get(
-        prepared,
-        'approvals',
-        approvalId,
-        query,
+      return entry;
+    };
+    // What the card says once decided, written over what the approval's own
+    // move left on it (a review still waiting is retired with it).
+    const settle = async (
+      query: QueryAdapter,
+      entry: EvaluationEntry<ApprovalReview>,
+      status: 'accepted' | 'dismissed',
+    ) => {
+      const ai = {
+        ...entry.ai,
+        decidedById: actor.id,
+        decidedAt: new Date().toISOString(),
+        ...(decision === 'dismiss' ? {} : { decision, comment: text }),
+      };
+      await query
+        .updateTable('crmHistory')
+        .set({ aiStatus: status, ai: JSON.stringify(ai) })
+        .where('id', '=', entryId)
+        .execute();
+      return { ...entry, status, ai };
+    };
+    if (decision === 'dismiss')
+      return this.service.mutate(actor, async (prepared, query) =>
+        settle(query, await waiting(prepared, query), 'dismissed'),
       );
-      // The approver's review alone.
-      if (approval.approverId !== prepared.id)
-        throw new CrmError('forbidden', 403);
-      if (decision === 'dismiss') {
-        const ai = {
-          ...entry.ai,
-          decidedById: prepared.id,
-          decidedAt: new Date().toISOString(),
-        };
-        await query
-          .updateTable('crmHistory')
-          .set({ aiStatus: 'dismissed', ai: JSON.stringify(ai) })
-          .where('id', '=', entryId)
-          .execute();
-        return { ...entry, status: 'dismissed' as const, ai };
-      }
+    // The Approvals plugin decides in a transaction of its own
+    // (CrmApprovals.approvalAction), so the card is marked after it.
+    if (this.service.approvalFlow) {
+      const entry = await waiting(actor, this.service.database.query());
+      await this.service.approvalAction(actor, approvalId, decision, text);
+      return this.service.mutate(actor, (_prepared, query) =>
+        settle(query, entry, 'accepted'),
+      );
+    }
+    return this.service.mutate(actor, async (prepared, query) => {
+      const entry = await waiting(prepared, query);
       await this.service.approvalAction(
         prepared,
         approvalId,
@@ -507,25 +544,13 @@ export class ApprovalReviewer extends AiWorker<ApprovalReview> {
         text,
         query,
       );
-      const ai = {
-        ...entry.ai,
-        decidedById: prepared.id,
-        decidedAt: new Date().toISOString(),
-        decision,
-        comment: text,
-      };
-      await query
-        .updateTable('crmHistory')
-        .set({ aiStatus: 'accepted', ai: JSON.stringify(ai) })
-        .where('id', '=', entryId)
-        .execute();
-      return { ...entry, status: 'accepted' as const, ai };
+      return settle(query, entry, 'accepted');
     });
   }
 }
 
-// The newest review of an approval, for its approver alone: it reads with
-// the approver's access and leans on their decision, so the applicant and
+// The newest review of an approval, for its approvers alone: it reads with
+// an approver's access and leans on their decision, so the applicant and
 // everyone else get none.
 export async function latestReview(
   service: CrmService,
@@ -533,7 +558,7 @@ export async function latestReview(
   approvalId: string,
 ): Promise<EvaluationEntry<ApprovalReview> | null> {
   const approval = await service.get(actor, 'approvals', approvalId);
-  if (approval.approverId !== actor.id) return null;
+  if (!array(approval.approverIds).includes(actor.id)) return null;
   const row = await service.database
     .query()
     .selectFrom('crmHistory')

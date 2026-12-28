@@ -1,9 +1,24 @@
-import type { CrmWording } from './index.js';
+import { crmEn, type CrmWording } from './index.js';
 
 // The CRM's copy in id-ID: the same keys as `wording` in ./index.ts,
 // a string each. A key added there is added here too, or the type check
 // fails.
 export const crmIdID: CrmWording = {
+  // The foreign-trade desk (./index.ts). Its labels are the English copy
+  // until this language's own are written; what is written here is the page
+  // title, the four object names and the new-record heading.
+  trade: {
+    ...crmEn.trade,
+    title: 'Perdagangan ekspor',
+    objects: {
+      ...crmEn.trade.objects,
+      products: 'Produk',
+      quotations: 'Penawaran',
+      orders: 'Pesanan',
+      payments: 'Pembayaran',
+    },
+    newRecord: '{{object}} baru',
+  },
   conversionRate: 'Tingkat konversi',
   uncontacted: 'Prospek menunggu kontak pertama',
   uncontactedCard: 'Prospek baru',
@@ -35,6 +50,21 @@ export const crmIdID: CrmWording = {
   opportunityName: 'Peluang {{name}}',
   workspace: 'Ruang kerja penjualan',
   dashboard: 'Beranda',
+  gate: {
+    noPermission: 'Peran Anda tidak mengizinkan tindakan ini.',
+    notOwn: {
+      leads: 'Hanya bisa dilakukan pada prospek yang Anda tangani.',
+      companies: 'Hanya bisa dilakukan pada perusahaan yang Anda tangani.',
+      contacts: 'Hanya bisa dilakukan pada kontak yang Anda tangani.',
+      opportunities: 'Hanya bisa dilakukan pada peluang yang Anda tangani.',
+      tasks: 'Hanya bisa dilakukan pada tugas yang Anda tangani.',
+      approvals: 'Hanya bisa dilakukan pada persetujuan yang Anda ajukan.',
+      record: 'Hanya bisa dilakukan pada data yang Anda tangani.',
+    },
+  },
+  approvalCenter: {
+    openRequest: 'Buka permintaan',
+  },
   greeting: {
     morning: 'Selamat pagi, {{name}}',
     afternoon: 'Selamat siang, {{name}}',
@@ -49,71 +79,14 @@ export const crmIdID: CrmWording = {
   reportSections: 'Bagian laporan',
   reportsTitle: 'Laporan',
   keyFigures: 'Angka utama',
-  mailManageAccounts: 'Kelola akun email',
   dock: {
     placeholder: 'Tanyakan apa saja…',
     attach: 'Lampirkan file',
     model: 'Model',
-    placeholderFor: {
-      leads: 'Tanyakan apa saja tentang prospek ini…',
-      opportunities: 'Tanyakan apa saja tentang peluang ini…',
-      companies: 'Tanyakan apa saja tentang perusahaan ini…',
-      contacts: 'Tanyakan apa saja tentang kontak ini…',
-      tasks: 'Tanyakan apa saja tentang tugas ini…',
-      approvals: 'Tanyakan apa saja tentang persetujuan ini…',
-    },
-    open: 'Tanya AI',
     suggestions: 'Pertanyaan yang disarankan',
     q: {
       home: {
         analyze: 'Analisis penjualan dan buat laporan',
-      },
-      leads: {
-        first: 'Prospek baru mana yang harus saya hubungi lebih dulu?',
-        quiet: 'Prospek mana yang sudah lama tidak aktif?',
-      },
-      opportunities: {
-        closing: 'Peluang mana yang diperkirakan closing bulan ini?',
-        risk: 'Peluang mana yang berisiko?',
-      },
-      companies: {
-        quiet: 'Perusahaan mana yang belum dihubungi akhir-akhir ini?',
-      },
-      contacts: {
-        quiet: 'Siapa yang belum saya hubungi akhir-akhir ini?',
-      },
-      tasks: {
-        overdue: 'Apa saja yang terlambat?',
-        week: 'Apa saja tugas saya minggu ini?',
-      },
-      approvals: {
-        waiting: 'Persetujuan mana yang menunggu saya?',
-      },
-      lead: {
-        next: 'Apakah prospek ini layak dikejar, dan apa langkah berikutnya?',
-        summary: 'Ringkas prospek ini',
-        email: 'Buat draf email tindak lanjut',
-      },
-      opportunity: {
-        missing: 'Apa yang kurang untuk memajukan peluang ini?',
-        risk: 'Apa saja risiko peluang ini?',
-        progress: 'Ringkas kemajuan terbaru',
-      },
-      company: {
-        latest: 'Apa kabar terbaru dari perusahaan ini?',
-        contacts: 'Siapa kontak utamanya?',
-        deals: 'Peluang mana yang masih terbuka?',
-      },
-      contact: {
-        exchanges: 'Ringkas komunikasi saya dengan orang ini',
-        deals: 'Peluang mana yang melibatkan orang ini?',
-        email: 'Buat draf email tindak lanjut',
-      },
-      task: {
-        prepare: 'Bantu saya bersiap untuk tugas ini',
-      },
-      approval: {
-        decide: 'Apakah permintaan ini sebaiknya disetujui?',
       },
     },
   },
@@ -130,6 +103,8 @@ export const crmIdID: CrmWording = {
     retry: 'Coba lagi',
     showAllIn: 'Semua {{count}} di {{list}}',
     answering: 'AI sedang menjawab…',
+    noAnswer:
+      'AI tidak memberikan jawaban. Kembali ke hasil dan tanyakan lagi.',
     backToResults: 'Kembali ke hasil',
     continueAsking: 'Lanjut bertanya',
     askAbout: 'Tanya AI: {{text}}',
@@ -175,8 +150,6 @@ export const crmIdID: CrmWording = {
     partial: 'Penyedia menolak penerima berikut: {{recipients}}.',
     unknown:
       'Tidak dapat dipastikan apakah email terkirim. Periksa kotak surat Anda sebelum mengirim ulang.',
-    failed:
-      'Email tidak dapat dikirim. Periksa hasil pengiriman di kotak surat Anda.',
     logFailed:
       'Email terkirim, tetapi langkah lanjutannya tidak dapat diselesaikan. Muat ulang dan coba lagi.',
     noAccount:
@@ -356,12 +329,12 @@ export const crmIdID: CrmWording = {
       title: 'Pengaturan',
       chatModels: 'Model yang tersedia',
       chatModelsHint:
-        'Percakapan dapat menjawab dengan model ini. Jika tidak ada yang dipilih, semua model dari layanan yang aktif ditawarkan, termasuk yang ditambahkan kemudian.',
-      allModels: 'Semua model yang aktif',
+        'Percakapan dapat menjawab dengan model ini. Pilihannya adalah model chat dari layanan yang aktif.',
+      chatModelsRequired: 'Pilih setidaknya satu model.',
       startModel: 'Model bawaan',
       startModelHint:
         'Percakapan baru dimulai dengan model ini; bisa diganti di dalam percakapan.',
-      startModelAuto: 'Otomatis ({{model}})',
+      startModelAuto: 'Otomatis (yang pertama tersedia)',
       noMatchingModels: 'Tidak ada model yang cocok',
       modelsSummary: '{{count}} model · bawaan {{model}}',
       model: 'Model',
@@ -381,7 +354,7 @@ export const crmIdID: CrmWording = {
     manualNoteTasksAgent:
       'Penanggung jawab atau peserta tugas selalu dapat menjalankan {{agent}} pada tugas, apa pun yang dinonaktifkan.',
     decides:
-      'Hanya memberi saran: penanggung jawab memutuskan di kotak masuk apakah akan menerimanya.',
+      'Hanya memberi saran: penanggung jawab memutuskan di “Perlu diputuskan” apakah akan menerimanya.',
     decidesTasks:
       'Tidak mengubah apa pun: penanggung jawab dan peserta tugas membacanya di tugas dan dapat menuliskannya ke deskripsi.',
     decidesSignals:
@@ -502,11 +475,8 @@ export const crmIdID: CrmWording = {
     sent: 'Email terkirim; saran diterima.',
     openComposer: 'Edit di penyusun email',
     addCc: 'Cc',
-    notReady: 'Isi penerima, subjek, dan pesan terlebih dahulu.',
     noMailbox:
       'Hubungkan kotak surat untuk mengirim dari sini; untuk saat ini, salin drafnya.',
-    noIdentity:
-      'Kotak surat ini tidak memiliki alamat yang dapat digunakan untuk mengirim.',
   },
   approvalQuick: {
     titlePlaceholder: 'Untuk apa persetujuan ini',
@@ -516,7 +486,6 @@ export const crmIdID: CrmWording = {
     searchDeals: 'Cari peluang…',
     saveDraft: 'Simpan draf',
     submit: 'Ajukan',
-    approverFirst: 'Pilih pemberi persetujuan untuk mengajukan',
   },
   companyGroups: {
     general: 'Umum',
@@ -540,9 +509,9 @@ export const crmIdID: CrmWording = {
   regionSearch: 'Cari provinsi atau negara…',
   regionNoMatch: 'Tidak ada provinsi atau negara dengan nama itu',
   loadMore: 'Muat lebih banyak',
+  loadMoreFailed: 'Tidak dapat memuat lebih banyak.',
   justNow: 'baru saja',
   tabScope: {
-    followUps: 'Follow-ups of this {{entity}}',
     tasks: 'Tugas yang terkait dengan {{entity}} ini',
     approvals: 'Persetujuan untuk {{entity}} ini',
     contacts: 'Kontak di {{entity}} ini',
@@ -553,7 +522,11 @@ export const crmIdID: CrmWording = {
   },
   detailsGroup: 'Detail',
   requiredField: 'Kolom ini wajib diisi',
+  invalidEmail: 'Masukkan alamat email yang valid',
+  nonNegative: 'Masukkan nol atau angka positif',
+  invalidNumber: 'Masukkan angka',
   openWebsite: 'Buka situs web di tab baru',
+  openLink: 'Buka tautan di tab baru',
   openLinkedin: 'Buka LinkedIn di tab baru',
   noTasks: 'Belum ada tugas',
   noTasksOnDay: 'Tidak ada tugas pada hari ini',
@@ -641,6 +614,7 @@ export const crmIdID: CrmWording = {
       accepted: 'Diterima',
       dismissed: 'Diabaikan',
       superseded: 'Digantikan',
+      lapsed: 'Tidak berlaku lagi',
       failed: 'Gagal',
       done: 'Ditangani',
     },
@@ -850,7 +824,17 @@ export const crmIdID: CrmWording = {
   mine: 'Milik saya',
   involved: 'Milik saya',
   listScope: 'Data milik siapa',
-  team: 'Tim',
+  approvalTabs: {
+    all: 'Semua',
+    asked: 'Permintaan saya',
+    waiting: 'Menunggu saya',
+    decided: 'Sudah saya putuskan',
+    empty: {
+      asked: 'Anda belum mengajukan persetujuan.',
+      waiting: 'Tidak ada permintaan yang menunggu keputusan Anda.',
+      decided: 'Anda belum memutuskan permintaan apa pun.',
+    },
+  },
   search: 'Cari data…',
   filterList: 'Filter daftar ini',
   filterIn: 'Filter {{list}}…',
@@ -992,7 +976,6 @@ export const crmIdID: CrmWording = {
     title: 'Tinjauan AI',
     running: 'AI sedang meninjau permintaan…',
     failed: 'AI tidak dapat meninjaunya',
-    superseded: 'diputuskan langsung pada persetujuan',
     working: 'Meninjau',
     again: 'Jalankan ulang tinjauan AI',
     retired: {
@@ -1059,7 +1042,7 @@ export const crmIdID: CrmWording = {
   },
   decisionHint: {
     submit:
-      'Permintaan dikirim ke {{approver}} untuk diputuskan. Setelah diajukan, permintaan tidak dapat diedit — hanya dapat ditarik.',
+      'Permintaan dikirim ke para manajer penjualan; salah satu dari mereka memutuskan. Setelah diajukan, permintaan tidak dapat diedit — hanya dapat ditarik.',
     withdraw:
       'Pemberi persetujuan tidak akan memprosesnya lagi. Permintaan kembali ke "ditarik", tempat Anda dapat mengeditnya dan mengajukannya lagi.',
     approve:
@@ -1084,10 +1067,19 @@ export const crmIdID: CrmWording = {
   leadConversionRate: 'Tingkat konversi prospek',
   teamSection: 'Tim',
   scopeMine: 'Milik saya',
-  scopeTeam: 'Tim',
   newLeads: 'Prospek baru bulan ini',
   convertedLeads: 'Dikonversi bulan ini',
   pooledLeads: 'Kolam prospek',
+  // Dragging a board's cards, for screen readers (board-drag.ts).
+  boardDrag: {
+    card: 'Kartu',
+    instructions:
+      'Tekan Spasi untuk mengambil kartu. Gunakan panah kiri dan kanan untuk berpindah kolom, Spasi untuk meletakkannya, dan Escape untuk membatalkan.',
+    pickedUp: '{{name}} diambil dari {{column}}',
+    movedOver: '{{name}} di atas {{column}}',
+    dropped: '{{name}} diletakkan di {{column}}',
+    cancelled: 'Pemindahan {{name}} dibatalkan',
+  },
   // The lead pool (lead-pool.tsx).
   pool: {
     tab: 'Kolam',
@@ -1153,7 +1145,7 @@ export const crmIdID: CrmWording = {
       shown: 'Saran {{agent}} untuk “{{title}}”',
     },
     replaced:
-      'Saran untuk “{{title}}” ini telah diganti dengan yang lebih baru, di data dan di kotak masuk.',
+      'Saran untuk “{{title}}” ini telah diganti dengan yang lebih baru, di data dan di “Perlu diputuskan”.',
   },
   agentWork: {
     names: {
@@ -1205,8 +1197,6 @@ export const crmIdID: CrmWording = {
   agentConversationSource: 'CRM',
   agentSearchSource: 'Pencarian CRM',
   authz: {
-    group: 'CRM',
-    capabilities: 'Kemampuan CRM',
     sales: 'Kemampuan penjualan',
     roles: {
       salesManager: 'Manajer penjualan',
@@ -1226,25 +1216,25 @@ export const crmIdID: CrmWording = {
     pages: {
       home: 'Beranda',
       record: 'Halaman data',
-      decisions: 'Saran AI di kotak masuk',
+      decisions: 'Perlu diputuskan',
       agents: 'Agents',
       runnerAgents: 'Agen (dari runner)',
       reports: 'Laporan',
-      agentChat: 'Percakapan AI',
       whatsapp: 'WhatsApp',
     },
   },
   inbox: {
-    suggestions: 'Saran AI',
-    showHandled: 'Tampilkan saran yang sudah ditangani',
-    hideHandled: 'Sembunyikan',
-    noHandled: 'Belum ada saran yang ditangani.',
+    suggestions: 'Perlu diputuskan',
   },
   decisions: {
-    empty: 'Tidak ada yang menunggu Anda.',
+    waiting: 'Menunggu',
     handled: 'Ditangani',
+    handledWindow:
+      'Hanya {{days}} hari terakhir; yang lebih lama ada di masing-masing data.',
+    description:
+      'Hasil kerja Agents di latar belakang, menunggu keputusan Anda.',
+    empty: 'Tidak ada yang menunggu Anda.',
   },
-  settings: 'Umum',
   leadCapture: {
     aiTab: 'Susun dengan AI',
     formTab: 'Isi formulir',
@@ -1343,35 +1333,18 @@ export const crmIdID: CrmWording = {
     reorganiseHint: 'Teks berubah: susun ulang untuk mengganti peluang.',
     create: 'Buat peluang',
   },
-  settingsDescription: 'Nilai default dan pengingat.',
   business: 'Nilai default',
-  reminders: 'Pengingat',
+  timeLimits: 'Batas waktu',
   guidance: 'Panduan bisnis',
-  guidanceHint:
-    'Dasar kerja AI di setiap percakapan dan setiap tindak lanjut, tinjauan, dan persiapan: siapa Anda, edisi dan harga Anda, kapan menindaklanjuti, dan kapan meminta persetujuan. Markdown.',
+  guidanceHint: 'Info perusahaan, harga, dan aturan yang diikuti Agent.',
   guidanceShipped:
-    'Panduan default: mengikuti jumlah hari di pengingat dan bahasa kerja AI.',
+    'Panduan default: mengikuti jumlah hari di batas waktu dan bahasa kerja AI.',
   guidanceCustom:
     'Panduan yang disimpan sedang digunakan. Klik "Pulihkan default" untuk kembali ke panduan default.',
   guidanceRestore: 'Pulihkan default',
   guidanceRestoreTitle: 'Pulihkan panduan bisnis default?',
   guidanceRestoreHint:
     'Isi yang ditulis di sini diganti dengan templat default dan langsung disimpan. Tindakan ini tidak dapat dibatalkan.',
-  notifications: {
-    heading: 'Notifikasi dalam aplikasi',
-    notifyApprovals: 'Notifikasi persetujuan',
-    notifyApprovalsHint:
-      'Kepada pemberi persetujuan saat permintaan diajukan atau ditarik, dan kepada pemohon saat permintaan disetujui atau ditolak.',
-    notifyRecordChanges: 'Notifikasi perubahan data',
-    notifyRecordChangesHint:
-      'Kepada penanggung jawab baru saat data berpindah tangan, kepada peserta tugas saat mereka diundang atau dikeluarkan atau tugas dijadwalkan ulang atau dibatalkan, dan kepada orang yang menjual ke suatu perusahaan saat AI menemukan berita tentangnya.',
-    notifyComments: 'Notifikasi komentar',
-    notifyCommentsHint:
-      'Kepada rekan kerja yang di-@ dalam komentar, dan kepada semua yang pernah menulis di suatu utas saat ada yang membalasnya.',
-    notifyTaskReminders: 'Pengingat tugas',
-    notifyTaskRemindersHint:
-      'Kepada penanggung jawab dan peserta sebelum tugas yang memiliki waktu dimulai; tugas yang hanya memiliki tanggal tidak diingatkan.',
-  },
   settingsSaved: 'Pengaturan disimpan',
   searchRecords: 'Ketik untuk mencari',
   noMatches: 'Tidak ada data yang cocok',
@@ -1402,7 +1375,9 @@ export const crmIdID: CrmWording = {
   cancelTaskDescription:
     'Tugas ditandai dibatalkan, dan rekan kerja yang ikut serta akan diberi tahu. Tugas dapat dibuka kembali nanti.',
   completeTaskOf: 'Selesaikan: {{name}}',
-  newApproval: 'Minta persetujuan',
+  newApproval: 'Persetujuan baru',
+  newApprovalOwnerOnly:
+    'Hanya penanggung jawab peluang ini yang dapat membuat persetujuan.',
   linkExisting: 'Tautkan yang ada',
   opportunitySuffix: ' – Peluang',
   conversionImpact:
@@ -1421,8 +1396,7 @@ export const crmIdID: CrmWording = {
     staleLeads: 'Tidak ada kontak selama {{days}}+ hari, tidak ada rencana',
     pooledLeads:
       'Prospek terbuka tanpa penanggung jawab, siapa pun bisa mengambil',
-    staleLeadsRecall:
-      'Tidak ada kontak selama {{days}}+ hari, tidak ada rencana; kembali ke kolam setiap hari',
+    staleLeadsRecall: '{{days}}+ hari tanpa kontak; kembali ke kolam',
     staleCompanies: 'Tidak ada kontak selama {{days}}+ hari',
     staleOpportunities:
       'Tidak ada kontak selama {{days}}+ hari, tidak ada rencana',
@@ -1457,6 +1431,8 @@ export const crmIdID: CrmWording = {
   addToOpportunity: 'Tambah',
   yourDecision: 'Menunggu saya',
   youApprove: 'Anda pemberi persetujuan',
+  approversAnyOne: '{{names}} (cukup satu yang memutuskan)',
+  approversShort: '{{name}}, total {{total}} orang (cukup satu)',
   joinOpportunityTitle: 'Tambahkan {{name}} ke peluang ini',
   joinOpportunityHint: 'Pilih peran orang ini dalam kesepakatan.',
   removeContactTitle: 'Keluarkan {{name}} dari peluang ini?',
@@ -1489,8 +1465,13 @@ export const crmIdID: CrmWording = {
   editValue: 'Edit nilai ini',
   copiedValue: 'Disalin',
   refresh: 'Muat ulang',
-  moreFields: 'Lainnya: {{fields}}',
-  fewerFields: 'Lebih sedikit kolom',
+  moreGroups: {
+    company: {
+      more: 'Info perusahaan lainnya',
+      fewer: 'Sembunyikan info perusahaan',
+    },
+    contact: { more: 'Info kontak lainnya', fewer: 'Sembunyikan info kontak' },
+  },
   showLess: 'Tampilkan lebih sedikit',
   prompts: {
     analyzeSales:
@@ -1506,14 +1487,6 @@ export const crmIdID: CrmWording = {
       'Tinjau permintaan persetujuan ini. Ringkas risiko dan informasi yang kurang tanpa mengambil keputusan.',
   },
   agentPanel: {
-    title: 'AI',
-    history: 'Percakapan',
-    newConversation: 'Percakapan baru',
-    openFullPage: 'Buka halaman penuh',
-    close: 'Tutup',
-    attachHint:
-      'Lampirkan file: AI dapat melihat gambar, dan hanya nama file lainnya',
-    model: 'Model',
     removePin: 'Hapus {{label}}',
     notSetUp:
       'Asisten tidak tersedia. Minta administrator untuk menyiapkan layanan model di Pengaturan sistem → AI → Model.',
@@ -1524,43 +1497,13 @@ export const crmIdID: CrmWording = {
     tooManyFiles: 'Satu pesan dapat memuat paling banyak {{count}} file.',
   },
   agentChat: {
-    // The conversations page while the assistant is switched off.
-    switchedOff: 'Administrator telah menonaktifkan {{name}}.',
-    new: 'Percakapan baru',
-    collapse: 'Ciutkan',
-    collapseHint:
-      'Kembali ke halaman sebelumnya, dengan percakapan di panel samping',
-    actions: 'Tindakan percakapan',
-    lastYours: 'Anda: ',
-    lastFrom: '{{name}}: ',
     copy: 'Salin',
     copied: 'Disalin',
-    list: 'Percakapan',
-    startedFrom: 'Dimulai dari',
-    aiCard: 'Saran AI',
-    archivedList: 'Percakapan yang diarsipkan',
-    empty: 'Belum ada percakapan',
-    emptyDescription:
-      'Tanyakan kepada Agent tentang data Anda; perubahan yang diusulkannya dijalankan setelah Anda mengonfirmasinya.',
-    nothingOpen: 'Pilih percakapan atau mulai yang baru',
-    noAgent: 'Belum ada Agent',
-    noAgentDescription:
-      'Siapkan layanan model di Pengaturan sistem → AI → Model.',
     manageAgents: 'Siapkan model',
-    send: 'Kirim',
-    sending: 'Mengirim…',
-    notSent: 'Tidak terkirim',
-    sendAgain: 'Kirim lagi',
-    archive: 'Arsipkan',
-    restore: 'Pulihkan',
-    showArchived: 'Tampilkan yang diarsipkan',
-    hideArchived: 'Sembunyikan yang diarsipkan',
-    noArchived: 'Tidak ada percakapan yang diarsipkan',
-    archivedNote: 'Percakapan ini diarsipkan.',
     unread: 'Belum dibaca',
-    jumpToLatest: 'Ke yang terbaru',
     untitled: 'Percakapan tanpa judul',
-    you: 'Anda',
+    lastYours: 'Anda: ',
+    lastFrom: '{{name}}: ',
     working: '{{agent}}: {{step}}',
     step: {
       thinking: 'berpikir…',
@@ -1579,14 +1522,6 @@ export const crmIdID: CrmWording = {
       working: 'mengerjakannya…',
       plan: 'menyusun perubahan ke dalam rencana untuk Anda…',
     },
-    notFound: 'Percakapan ini tidak ada.',
-    backToList: 'Kembali ke percakapan',
-    retry: 'Coba lagi',
-    outcome: {
-      failed: 'Jawaban tidak selesai.',
-      cancelled: 'Jawaban dihentikan.',
-      interrupted: 'Jawaban terputus.',
-    },
     offline: {
       agentMissing: 'Agent ini sudah tidak ada',
       agentArchived: 'Agent ini diarsipkan',
@@ -1599,6 +1534,7 @@ export const crmIdID: CrmWording = {
   },
   plans: {
     agent: 'Agent',
+    ownMeta: 'Perubahan yang disarankan · {{time}}',
     meta: 'Perubahan yang disarankan oleh {{agent}} · {{time}}',
     status: {
       pending: 'Menunggu',
@@ -1683,7 +1619,6 @@ export const crmIdID: CrmWording = {
     },
   },
   entity: {
-    followUps: 'follow-up',
     leads: 'prospek',
     companies: 'perusahaan',
     contacts: 'kontak',
@@ -1771,6 +1706,8 @@ export const crmIdID: CrmWording = {
     },
     linkFailed:
       'Anda tidak dapat mengubah data itu, atau data itu sudah tidak ada',
+    linkNotAllowed:
+      'Anda tidak dapat mengubah tautan ini karena tidak memiliki izin untuk mengedit data yang ditautkan.',
     updateFailed: 'Tidak dapat memperbarui percakapan',
     gone: 'Percakapan ini sudah tidak ada',
     loadFailed: 'Tidak dapat memuat percakapan WhatsApp',
@@ -1849,6 +1786,8 @@ export const crmIdID: CrmWording = {
     title: 'Koneksi WhatsApp',
     description:
       'Hubungkan nomor WhatsApp perusahaan melalui Cloud API dari Meta.',
+    setup: 'Penyiapan',
+    actions: 'Tindakan nomor',
     app: 'Aplikasi Meta',
     appBody:
       'Aplikasi yang menghubungkan setiap nomor; rahasianya memeriksa setiap kiriman dan hanya disimpan di server.',
@@ -1956,12 +1895,11 @@ export const crmIdID: CrmWording = {
     },
   },
   navigation: {
+    businessSettings: 'Pengaturan bisnis',
+    customFields: 'Bidang kustom',
     reports: 'Laporan',
-    inbox: 'Kotak masuk',
-    conversations: 'Semua percakapan',
     records: 'Data',
     communication: 'Komunikasi',
-    mailbox: 'Surat',
     whatsapp: 'WhatsApp',
     settings: 'Pengaturan',
     users: 'Pengguna',
@@ -1972,18 +1910,17 @@ export const crmIdID: CrmWording = {
     demoData: 'Data demo',
     agentWork: 'Agents',
     guidance: 'Panduan bisnis',
-    general: 'Umum',
-    approvalFlow: 'Proses persetujuan',
     agentList: 'Agent',
     models: 'Model',
     skills: 'Keahlian',
     usage: 'Penggunaan',
   },
   settingsCards: {
-    general:
-      'Zona waktu, mata uang, dan bahasa AI yang digunakan CRM, serta pengingat yang dikirimnya.',
-    approvalFlow:
-      'Siapa yang boleh menyetujui, dan status yang dilalui sebuah persetujuan.',
+    businessSettings: 'Nilai default dan batas waktu CRM.',
+    customFields: 'Bidang milik Anda sendiri untuk perusahaan dan kontak.',
+    defaults: 'Zona waktu, mata uang, dan bahasa AI yang digunakan CRM.',
+    timeLimits:
+      'Seberapa awal mengingatkan, berapa lama tanpa kontak dianggap macet, dan kapan ditinjau lagi.',
     demoEnvironment: 'Buat, hapus, dan atur ulang data fiktif situs demo.',
     users: 'Akun, peran yang dimiliki setiap orang, dan undangan.',
     roles:
@@ -2195,9 +2132,8 @@ export const crmIdID: CrmWording = {
         administration: 'Administrasi',
       },
       pages: {
-        'crm-agent-chat': 'Percakapan Agent',
         'crm-record': 'Halaman data',
-        'crm-decisions': 'Saran AI',
+        'crm-decisions': 'Perlu diputuskan',
         agents: 'Agen runner',
         scheduler: {
           schedules: 'Tugas terjadwal',
@@ -2439,14 +2375,11 @@ export const crmIdID: CrmWording = {
       },
       categories: {
         accounts: 'Akun',
-        records: 'Data',
+        records: 'Penugasan',
         tasks: 'Tugas',
         comments: 'Komentar',
         signals: 'Sinyal perusahaan',
-        approvals: 'Persetujuan',
       },
-      switchRule:
-        'Dikirim selama "{{switch}}" aktif di Pengaturan › Umum › Pengingat (aktif secara bawaan).',
       always:
         'Tidak pernah dikirim kepada orang yang membuat perubahan, untuk data yang sudah dihapus, atau ke akun yang dinonaktifkan, dan hanya selama penerima masih dapat melihat data tersebut.',
       crmLanguage:
@@ -2497,7 +2430,7 @@ export const crmIdID: CrmWording = {
         taskStarting: {
           name: 'Tugas akan dimulai',
           trigger:
-            'Tugas yang memiliki waktu, bukan hanya tanggal, akan segera dimulai, sesuai waktu pengingat yang diatur di Pengaturan › Umum › Pengingat.',
+            'Tugas yang memiliki waktu, bukan hanya tanggal, akan segera dimulai, sesuai waktu pengingat yang diatur di Pengaturan › Pengaturan bisnis › Batas waktu.',
           recipients: 'Penanggung jawab tugas dan pesertanya.',
           rule: 'Sekali per tugas, waktu mulai, dan orang.',
         },
@@ -2523,25 +2456,10 @@ export const crmIdID: CrmWording = {
             'Penanggung jawab perusahaan dan penanggung jawab peluangnya yang masih terbuka.',
           rule: 'Sekali per berita dan orang; notifikasi membuka tab Sinyal perusahaan tersebut.',
         },
-        approvalPending: {
-          name: 'Persetujuan diminta',
-          trigger: 'Permintaan persetujuan diajukan.',
-          recipients: 'Pemberi persetujuan.',
-        },
         approvalWithdrawn: {
           name: 'Permintaan persetujuan ditarik',
           trigger: 'Pemohon menarik permintaan yang sudah diajukan.',
           recipients: 'Pemberi persetujuan.',
-        },
-        approvalApproved: {
-          name: 'Permintaan persetujuan disetujui',
-          trigger: 'Pemberi persetujuan menyetujui permintaan.',
-          recipients: 'Pemohon.',
-        },
-        approvalRejected: {
-          name: 'Permintaan persetujuan ditolak',
-          trigger: 'Pemberi persetujuan menolak permintaan.',
-          recipients: 'Pemohon.',
         },
       },
       variableText: {
@@ -2553,37 +2471,57 @@ export const crmIdID: CrmWording = {
       },
     },
   },
-  approvalFlow: {
-    title: 'Proses persetujuan',
-    description:
-      'Siapa yang boleh menyetujui, dan status yang dilalui sebuah persetujuan, dari draf hingga keputusan. Status ditetapkan oleh produk; siapa yang boleh menyetujui Anda yang tentukan.',
-    approvers: {
-      title: 'Siapa yang boleh menyetujui',
-      configure: 'Pemberi persetujuan',
-      hint: 'Pemohon memilih pemberi persetujuan dari peran dan orang berikut; salah satu saja sudah cukup. Perubahan berlaku untuk persetujuan yang dibuat setelahnya; yang sudah ada, termasuk draf, tetap memakai aturan saat dibuat.',
-      roles: 'Peran',
-      people: 'Orang',
-      now: 'Pemberi persetujuan saat ini: {{names}}. Masing-masing harus aktif dan memiliki izin Memutuskan persetujuan.',
-      nobody:
-        'Saat ini tidak ada pemberi persetujuan: tidak ada orang yang disebut yang aktif dan memiliki izin Memutuskan persetujuan.',
-      changed: 'Versi {{revision}}, diatur oleh {{name}} pada {{time}}.',
-      default: 'Default: manajer penjualan.',
+  customFields: {
+    add: 'Tambah bidang',
+    edit: 'Edit bidang',
+    label: 'Nama bidang',
+    type: 'Jenis bidang',
+    options: 'Pilihan',
+    optionsHint: 'Satu per baris.',
+    required: 'Wajib',
+    requiredHint:
+      'Formulir memintanya, dan pengeditan tidak dapat mengosongkannya. Catatan yang dibuat CRM sendiri, seperti perusahaan dari Prospek yang dikonversi, boleh membiarkannya kosong.',
+    status: 'Status',
+    on: 'Aktif',
+    off: 'Nonaktif',
+    turnOn: 'Aktifkan',
+    turnOff: 'Nonaktifkan',
+    moveUp: 'Pindah ke atas',
+    moveDown: 'Pindah ke bawah',
+    actions: 'Tindakan bidang',
+    empty: 'Belum ada bidang kustom.',
+    typeLocked: 'Jenis bidang tidak dapat diubah setelah ditambahkan.',
+    offHint:
+      'Bidang yang dinonaktifkan disembunyikan di mana pun; nilainya tetap disimpan dan kembali saat Anda mengaktifkannya lagi.',
+    drag: 'Seret untuk mengurutkan',
+    delete: 'Hapus',
+    deleteTitle: 'Hapus “{{name}}”?',
+    deleteHint:
+      '{{count}} catatan memiliki nilai untuk bidang ini. Menghapusnya juga menghapus nilai-nilai tersebut dan tidak dapat dibatalkan. Riwayat tetap menampilkan nama bidang.',
+    deleteHintEmpty:
+      'Belum ada catatan yang memiliki nilai untuk bidang ini. Penghapusan tidak dapat dibatalkan; riwayat tetap menampilkan nama bidang.',
+    types: {
+      text: 'Teks',
+      textarea: 'Teks panjang',
+      number: 'Angka',
+      date: 'Tanggal',
+      select: 'Pilihan tunggal',
+      multi: 'Pilihan ganda',
+      url: 'Tautan',
     },
-    diagram: 'Diagram proses persetujuan',
-    end: 'Selesai',
-    steps: 'Langkah',
-    and: ' dan ',
-    who: {
-      submit:
-        'Pemohon, setelah memilih pemberi persetujuan dari yang boleh menyetujui. Permintaan yang ditarik dapat diubah dan diajukan lagi.',
-      withdraw: 'Pemohon, selama permintaan menunggu keputusan.',
-      approve:
-        'Pemberi persetujuan yang dipilih, yang tidak pernah merupakan pemohon.',
-      reject:
-        'Pemberi persetujuan yang dipilih, yang tidak pernah merupakan pemohon.',
+    errors: {
+      builtInLabel: 'Sudah ada bidang bawaan dengan nama ini. Pilih nama lain.',
+      field: 'Bidang tidak dapat disimpan.',
+      key: 'Bidang tidak dapat disimpan. Muat ulang halaman lalu coba lagi.',
+      label: 'Masukkan nama paling banyak 255 karakter.',
+      type: 'Pilih jenis.',
+      options:
+        'Masukkan 1 sampai 100 pilihan, masing-masing paling banyak 255 karakter.',
+      duplicateLabel: 'Sudah ada bidang lain dengan nama ini.',
+      typeChanged: 'Jenis bidang tidak dapat diubah setelah ditambahkan.',
+      removed: 'Bidang tidak dapat dihapus; nonaktifkan saja.',
+      tooMany: 'Setiap objek paling banyak memiliki 30 bidang kustom.',
     },
-    final:
-      '{{states}} mengakhiri permintaan: untuk meminta lagi, buat persetujuan baru.',
   },
   signals: {
     tab: 'Sinyal',
@@ -2628,7 +2566,6 @@ export const crmIdID: CrmWording = {
       'Dipantau: beritanya diperiksa di web setiap minggu. Klik untuk berhenti memantau.',
   },
   entities: {
-    followUps: 'Follow-ups',
     leads: 'Prospek',
     companies: 'Perusahaan',
     contacts: 'Kontak',
@@ -2637,20 +2574,6 @@ export const crmIdID: CrmWording = {
     approvals: 'Persetujuan',
   },
   fields: {
-    customerLevel: 'Customer level',
-    mainCategory: 'Main procurement category',
-    lastContactAt: 'Last contact',
-    nextFollowUpAt: 'Next follow-up',
-    followUpCycle: 'Follow-up cadence (days)',
-    requirementNotes: 'Requirement notes',
-    wechat: 'WeChat / social',
-    tradeTerm: 'Trade term',
-    paymentMethod: 'Payment method',
-    followUpAt: 'Follow-up date',
-    method: 'Method',
-    content: 'Follow-up content',
-    feedback: 'Customer feedback & next plan',
-    nextPlan: 'Next plan',
     id: 'ID data',
     name: 'Nama',
     leadName: 'Nama',
@@ -2734,9 +2657,6 @@ export const crmIdID: CrmWording = {
     timeZone: 'Zona waktu bisnis',
     aiLanguage: 'Bahasa kerja AI',
     businessGuidance: 'Panduan bisnis',
-    assistantDock: 'Kotak tanya di bagian bawah halaman',
-    assistantDockHint:
-      'Untuk semua orang. Jika nonaktif, AI ditanya dari tombol ✨ di kanan atas.',
     decision: 'Keputusan',
     comment: 'Komentar',
     taskReminderMinutes: 'Pengingat tugas (menit sebelumnya)',
@@ -2748,39 +2668,6 @@ export const crmIdID: CrmWording = {
     companyType: 'Jenis perusahaan',
   },
   options: {
-    websiteInquiry: 'Website inquiry',
-    alibaba: 'Alibaba.com',
-    linkedin: 'LinkedIn',
-    coldEmail: 'Cold email',
-    socialMedia: 'Social media',
-    customsData: 'Customs data',
-    a: 'A',
-    b: 'B',
-    c: 'C',
-    FOB: 'FOB',
-    CIF: 'CIF',
-    EXW: 'EXW',
-    DDP: 'DDP',
-    tt: 'T/T',
-    lc: 'L/C',
-    dp: 'D/P',
-    da: 'D/A',
-    oa: 'O/A',
-    paypal: 'PayPal',
-    westernUnion: 'Western Union',
-    videoMeeting: 'Video meeting',
-    customerVisit: 'Customer visit',
-    sampleShipment: 'Sample shipment',
-    wechat: 'WeChat',
-    '3': 'Every 3 days',
-    '7': 'Every 7 days',
-    '14': 'Every 14 days',
-    '30': 'Every 30 days',
-    lead: 'Lead',
-    inquiry: 'Inquiry',
-    quotation: 'Quotation',
-    sampling: 'Sampling',
-    repurchase: 'Repeat order',
     manufacturing: 'Manufaktur',
     technology: 'Teknologi / perangkat lunak',
     telecommunications: 'Telekomunikasi',
@@ -2899,6 +2786,7 @@ export const crmIdID: CrmWording = {
     merged: 'Prospek digabung',
   },
   errors: {
+    invalidCustomFields: 'Bidang kustom tidak dapat disimpan.',
     demoReadOnly: 'Mode demo aktif. Data tidak dapat diubah.',
     serverError: 'Terjadi kesalahan. Silakan coba lagi.',
     invalidInput: 'Periksa nilai yang dimasukkan dan coba lagi.',
@@ -2933,6 +2821,8 @@ export const crmIdID: CrmWording = {
     invalidOwner:
       'Pilih pengguna penjualan yang aktif sebagai penanggung jawab.',
     convertedReadOnly: 'Prospek yang sudah dikonversi hanya dapat dibaca.',
+    approvalsClosed:
+      'Persetujuan belum dibuka. Minta administrator mengaktifkan alurnya di Pengaturan sistem › Persetujuan.',
     approvalLocked:
       'Persetujuan ini tidak dapat diubah dalam statusnya saat ini.',
     relatedRecords:
@@ -2945,16 +2835,14 @@ export const crmIdID: CrmWording = {
       'Peluang ini memiliki tugas dengan perusahaannya saat ini, sehingga tidak dapat dipindahkan ke perusahaan lain.',
     endBeforeStart: 'Waktu selesai harus setelah waktu tugas.',
     selfApproval:
-      'Ada orang lain yang dapat menyetujui, jadi Anda tidak dapat memilih diri sendiri sebagai penyetuju.',
+      'Ada orang lain yang diminta memutuskan, jadi Anda tidak dapat memutuskan permintaan Anda sendiri.',
     approvalOpportunity:
       'Persetujuan hanya dapat diajukan untuk peluang yang boleh Anda edit.',
-    invalidApprover:
-      'Pilih pemberi persetujuan dari yang boleh menyetujui, diatur di Pengaturan sistem → Proses persetujuan.',
+    noApprover:
+      'Belum ada yang memiliki peran Manajer penjualan untuk menyetujui. Minta administrator menetapkannya di Pengaturan sistem → Pengguna.',
     signalsUnavailable:
       'Pemeriksaan perusahaan di web memerlukan layanan model, yang diatur di Pengaturan sistem → AI → Model.',
     signalsFailed: 'Pencarian web gagal. Coba lagi nanti.',
-    noApprovers:
-      'Tidak ada orang yang disebut di sini yang aktif dan memiliki izin Memutuskan persetujuan, sehingga tidak ada permintaan yang dapat diajukan.',
     conflict: 'Data ini telah berubah. Muat ulang dan coba lagi.',
     aiBusy: 'Pesan sebelumnya masih menunggu balasan.',
     aiDisabled: 'Asisten AI dinonaktifkan di pengaturan sistem.',
@@ -2989,14 +2877,15 @@ export const crmIdID: CrmWording = {
     noRecipient:
       'Pelanggan ini tidak memiliki nomor yang dapat dikirimi WhatsApp.',
     demoAccounts: 'Akun demo tidak dapat dibuat.',
-  },
-  followUpReminders: 'Follow-up reminders',
-  todayFollowUps: 'Due today',
-  overdueFollowUps: 'Overdue',
-  noFollowUpsToday: 'Nothing due today.',
-  noOverdueFollowUps: 'Nothing overdue.',
-  writeFollowUp: 'Log follow-up',
-  followUpGroups: {
-    detail: 'Follow-up details',
+    emailNotReady: 'Isi penerima, subjek, dan pesan terlebih dahulu.',
+    noSendIdentity:
+      'Kotak surat ini tidak memiliki alamat yang dapat digunakan untuk mengirim.',
+    mailNotSent:
+      'Email tidak dapat dikirim. Periksa hasil pengiriman di kotak surat Anda.',
+    importTooLarge: 'Ukuran file melebihi 5 MB.',
+    importColumns:
+      'Setiap judul kolom harus berupa kunci bidang dan hanya dipakai sekali. Unduh templat untuk melihatnya.',
+    invalidCsv:
+      'File tidak dapat dibaca: setiap baris harus memiliki jumlah sel yang sama dengan judul, dan bidang daftar harus berisi JSON yang valid.',
   },
 };

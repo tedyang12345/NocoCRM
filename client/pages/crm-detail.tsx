@@ -1,16 +1,15 @@
+import { GatedButton, GatedMenuItem } from '#components/crm/gated';
+import { useGate } from '#components/crm/gate';
 import { isDemoReadOnlyError } from '#lib/demo-mode';
+import { CustomFieldRows } from '#components/crm/custom-fields';
 import { MoneyField } from '../components/crm/money-field.js';
 import { fieldLabelKey, toText } from '../components/crm/api.js';
 import { useState, type ReactElement } from 'react';
-import {
-  Link,
-  Outlet,
-  useLocation,
-  useNavigate,
-  useParams,
-} from 'react-router';
+import { Outlet, useLocation, useNavigate, useParams } from 'react-router';
 import { Sheet, SheetContent, SheetTitle } from '#components/ui/sheet';
-import { recordOf } from '../components/crm/record-route.js';
+import { recordOf, recordPath } from '../components/crm/record-route.js';
+import { ENTITY_ICONS } from '../components/crm/entity-icons.js';
+import { FullPageButton } from '../components/crm/full-page-button.js';
 import {
   RecordDrawerContext,
   useRecordDrawer,
@@ -24,7 +23,6 @@ import {
   Ellipsis,
   History,
   Mail,
-  Maximize2,
   MessageCircle,
   Paperclip,
   Plus,
@@ -78,10 +76,15 @@ import {
   ReleaseDialog,
 } from '../components/crm/lead-pool.js';
 import {
+  OPEN_LEAD,
   canClaim,
   canRelease,
   inPool,
 } from '../components/crm/lead-pool-rules.js';
+import {
+  inAssistantPanel,
+  useAssistantPanelWidth,
+} from '../components/crm/agent-chat/beside-panel.js';
 import { UploadZone } from '../components/crm/attachments.js';
 import { useCommentFileList } from '../components/crm/comment-uploads.js';
 import EntityDetail from './crm-entity-detail.js';
@@ -99,6 +102,7 @@ import { useAnnounceRecord } from '../components/crm/current-record.js';
 import { useRecordBreadcrumb } from '../components/crm/record-breadcrumb.js';
 import { emailsOf, useMailSetup } from '../components/crm/mail.js';
 import { deferred } from '../components/crm/deferred.js';
+import { usePreload } from '../components/crm/use-preload.js';
 import {
   InfoRow,
   WebsiteField,
@@ -109,6 +113,7 @@ import {
 import {
   DetailTabBar,
   MailCount,
+  WhatsAppCount,
   AfterSlash,
   DetailColumns,
   TabHeading,
@@ -187,10 +192,12 @@ export function RecordPane({
   entity,
   id,
   focus,
+  headless = false,
 }: {
   entity: Entity;
   id: string;
   focus?: string;
+  headless?: boolean;
 }): ReactElement {
   const page = useRecordDrawer();
   const noop = (): void => undefined;
@@ -201,6 +208,7 @@ export function RecordPane({
         close: page?.close ?? noop,
         inDrawer: true,
         bare: true,
+        headless,
         focus,
       }}
     >
@@ -213,10 +221,19 @@ export function RecordPane({
   );
 }
 
+// A record kind's menu icon (entity-icons.ts), beside its name in the
+// drawer's header.
+function KindIcon({ entity }: { readonly entity: Entity }): ReactElement {
+  const Icon = ENTITY_ICONS[entity];
+  return <Icon aria-hidden className='size-4 shrink-0' />;
+}
+
 // The drawer a detail page or the workspace opens records in: the same
 // detail component as the full page, over the page the reader came from.
 // Links inside it replace what it shows (the back button steps back through
-// them), and the toolbar offers the full page.
+// them), and the toolbar offers the full page. While the assistant's panel is
+// open it stands left of the panel, without an overlay, and both can be used:
+// a press or the focus going to the panel does not close it.
 export function RecordDrawer({
   target,
   open,
@@ -229,33 +246,45 @@ export function RecordDrawer({
   const { text } = useCrmText();
   const [entity, id] = target.split('/') as [Entity, string | undefined];
   const valid = Boolean(id) && drawerEntities.includes(entity);
+  const panelWidth = useAssistantPanelWidth();
+  const beside = panelWidth > 0;
   return (
-    <Sheet open={valid} onOpenChange={(next) => !next && close()}>
+    <Sheet
+      open={valid}
+      onOpenChange={(next, details) => {
+        // Escape in the assistant's panel closes the panel alone; it has
+        // closed by the time this is told, so `beside` cannot be asked.
+        if (inAssistantPanel(details.event.target)) details.cancel();
+        else if (!next) close();
+      }}
+      modal={!beside}
+      disablePointerDismissal={beside}
+    >
       <SheetContent
         side='right'
         showCloseButton={false}
+        showOverlay={!beside}
+        style={
+          beside
+            ? { right: panelWidth, maxWidth: `calc(100vw - ${panelWidth}px)` }
+            : undefined
+        }
         // The primitive sizes a right sheet with side-scoped classes, so the
         // wider drawer has to override them at the same specificity. Its body
         // is on the page's tint, so a record reads the same here as on its
         // page: the particulars' white card, the tabs on the tint; its bar
         // stays white.
-        className='crm-record-drawer gap-0 overflow-y-auto bg-background p-0 data-[side=right]:w-full data-[side=right]:sm:max-w-none data-[side=right]:md:w-[72vw] data-[side=right]:lg:w-[64vw] data-[side=right]:xl:w-[56vw] data-[side=right]:2xl:max-w-[1100px]'
+        className='gap-0 overflow-y-auto bg-background p-0 data-[side=right]:w-full data-[side=right]:sm:max-w-none data-[side=right]:md:w-[72vw] data-[side=right]:lg:w-[64vw] data-[side=right]:xl:w-[56vw] data-[side=right]:2xl:max-w-[1100px]'
       >
         {valid && (
           <RecordDrawerContext.Provider value={{ open, close, inDrawer: true }}>
             <div className='sticky top-0 z-10 flex items-center gap-2 border-b bg-popover/95 px-4 py-2 backdrop-blur'>
-              <SheetTitle className='flex-1 text-sm text-muted-foreground'>
+              {/* The record's kind with its menu icon. */}
+              <SheetTitle className='flex flex-1 items-center gap-1.5 text-sm text-muted-foreground'>
+                <KindIcon entity={entity} />
                 {text(`entities.${toText(entity)}`)}
               </SheetTitle>
-              <Button
-                variant='ghost'
-                size='sm'
-                nativeButton={false}
-                render={<Link to={`/${toText(entity)}/${toText(id)}`} />}
-              >
-                <Maximize2 />
-                {text('openFullPage')}
-              </Button>
+              <FullPageButton to={recordPath(entity, toText(id))} />
               <Button
                 variant='ghost'
                 size='icon-sm'
@@ -325,12 +354,18 @@ function LeadDetail({ id }: { id: string }): ReactElement {
   const navigate = useNavigate();
   const drawer = useRecordDrawer();
   const { text } = useCrmText();
+  const gate = useGate('leads');
   const mailSetup = useMailSetup();
+  // The tabs whose code comes apart, ready before they are opened.
+  const showTasks = detail?.related.tasks !== undefined;
+  usePreload(TaskCards, showTasks);
+  usePreload(RecordMailPanel, mailSetup.can);
+  usePreload(RecordWhatsAppPanel, Boolean(meta?.whatsapp?.configured));
   const [tabSlug, setTab] = useDetailTab();
   const tab =
     resolveTab(tabSlug, [
       'historyTab',
-      'tasks',
+      ...(showTasks ? ['tasks'] : []),
       ...(mailSetup.can ? ['mail'] : []),
       ...(meta?.whatsapp?.configured ? ['whatsapp'] : []),
       'attachments',
@@ -385,6 +420,10 @@ function LeadDetail({ id }: { id: string }): ReactElement {
     Boolean(detail?.permissions.edit && detail.record.status !== 'converted'),
     // In the lead pool, nobody's for the AI to work as: once claimed.
     inPool(detail?.record),
+    // Another's lead, or a role that may not edit leads: greyed, saying so.
+    detail && detail.record.status !== 'converted'
+      ? gate(detail.permissions.edit, detail.permissions.editRefusal).blocked
+      : undefined,
   );
   // Giving the lead back to the lead pool, its reason asked first.
   const [releasing, setReleasing] = useState(false);
@@ -398,6 +437,7 @@ function LeadDetail({ id }: { id: string }): ReactElement {
   const record = detail.record;
   const definition = meta.definitions.leads;
   const editable = detail.permissions.edit;
+  const editGate = gate(editable, detail.permissions.editRefusal);
   // Names for everything this page links to, resolved by the server with
   // the record itself.
   const names = {
@@ -489,12 +529,16 @@ function LeadDetail({ id }: { id: string }): ReactElement {
       onSelect={setTab}
       tabs={[
         { name: 'historyTab', label: 'historyTab', icon: History },
-        {
-          name: 'tasks',
-          label: 'entities.tasks',
-          icon: SquareCheckBig,
-          count: moreTasks.total,
-        },
+        ...(showTasks
+          ? [
+              {
+                name: 'tasks',
+                label: 'entities.tasks',
+                icon: SquareCheckBig,
+                count: moreTasks.total,
+              },
+            ]
+          : []),
         // The reader's own mail with the lead, for whoever has mail.
         ...(mailSetup.can
           ? [
@@ -514,7 +558,14 @@ function LeadDetail({ id }: { id: string }): ReactElement {
         // The lead's WhatsApp messages, once the company's number is
         // connected (components/crm/whatsapp/record-tab.tsx).
         ...(meta?.whatsapp?.configured
-          ? [{ name: 'whatsapp', label: 'whatsapp.tab', icon: MessageCircle }]
+          ? [
+              {
+                name: 'whatsapp',
+                label: 'whatsapp.tab',
+                icon: MessageCircle,
+                count: <WhatsAppCount entity='leads' id={toText(record.id)} />,
+              },
+            ]
           : []),
         // Attachments last, as on every record.
         {
@@ -562,23 +613,43 @@ function LeadDetail({ id }: { id: string }): ReactElement {
     // it up and converting it are its owner's.
     <>
       <PoolTag />
-      {canClaim(meta) && <ClaimButton leadId={toText(id)} variant='contrast' />}
+      <ClaimButton
+        leadId={toText(id)}
+        variant='contrast'
+        blocked={gate(canClaim(meta)).blocked}
+      />
     </>
   ) : (
     <>
       <EvaluateButton request={followUp} />
-      {editable && (
-        <Button size='sm' variant='contrast' onClick={() => setConvert(true)}>
+      {editGate.show && (
+        <GatedButton
+          size='sm'
+          variant='contrast'
+          blocked={editGate.blocked}
+          onClick={() => setConvert(true)}
+        >
           <ArrowRightLeft />
           {text('convertShort')}
-        </Button>
+        </GatedButton>
       )}
     </>
   );
   // Giving it back to the pool and deleting, in a "More" menu at the end
   // of the heading's line.
+  // Only an open lead with an owner goes back; whose it is, the gate says.
   const releasable = canRelease(meta, record);
-  const leadMore = (detail.permissions.delete || releasable) && (
+  const releaseGate = gate(
+    releasable,
+    record.ownerId && OPEN_LEAD.includes(toText(record.status))
+      ? 'notOwn'
+      : 'state',
+  );
+  const deleteGate = gate(
+    detail.permissions.delete,
+    detail.permissions.deleteRefusal,
+  );
+  const leadMore = (deleteGate.show || releaseGate.show) && (
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-label={text('moreActions')}
@@ -591,20 +662,24 @@ function LeadDetail({ id }: { id: string }): ReactElement {
       </DropdownMenuTrigger>
       {/* As wide as its longest item: the trigger is a small icon. */}
       <DropdownMenuContent align='end' className='w-max'>
-        {releasable && (
-          <DropdownMenuItem onClick={() => setReleasing(true)}>
+        {releaseGate.show && (
+          <GatedMenuItem
+            blocked={releaseGate.blocked}
+            onClick={() => setReleasing(true)}
+          >
             <Undo2 />
             {text('pool.release')}
-          </DropdownMenuItem>
+          </GatedMenuItem>
         )}
-        {detail.permissions.delete && (
-          <DropdownMenuItem
+        {deleteGate.show && (
+          <GatedMenuItem
             variant='destructive'
+            blocked={deleteGate.blocked}
             onClick={() => setConfirmDelete(true)}
           >
             <Trash2 />
             {text('deleteRecord', { entity: text('entity.leads') })}
-          </DropdownMenuItem>
+          </GatedMenuItem>
         )}
       </DropdownMenuContent>
     </DropdownMenu>
@@ -735,7 +810,19 @@ function LeadDetail({ id }: { id: string }): ReactElement {
         </InfoGroup>
         {leadGroups.slice(1).map(([group, keys]) => (
           <InfoGroup key={group} title={text(`leadGroups.${group}`)}>
-            {keys.map(fieldRow)}
+            {/* The contact's and the company's own fields, which the
+                conversion carries to each; the company's before its
+                introduction, as on a company's page. */}
+            {keys.filter((key) => key !== 'companyDescription').map(fieldRow)}
+            <CustomFieldRows
+              entity='leads'
+              from={group === 'contact' ? 'contacts' : 'companies'}
+              record={record}
+              editable={editable}
+              patch={patch}
+            />
+            {(keys as readonly LeadField[]).includes('companyDescription') &&
+              fieldRow('companyDescription')}
           </InfoGroup>
         ))}
       </div>
@@ -752,9 +839,10 @@ function LeadDetail({ id }: { id: string }): ReactElement {
               entity: text('entity.leads'),
             })}
           >
-            {!converted && Boolean(meta.permissions.tasks.create) && (
-              <Button
+            {!converted && (
+              <GatedButton
                 variant='contrast'
+                blocked={gate(Boolean(meta.permissions.tasks.create)).blocked}
                 onClick={() =>
                   setForm({
                     entity: 'tasks',
@@ -766,7 +854,7 @@ function LeadDetail({ id }: { id: string }): ReactElement {
               >
                 <Plus />
                 {text('newTask')}
-              </Button>
+              </GatedButton>
             )}
           </TabHeading>
           {/* Drawn as the task list draws them. */}
@@ -801,13 +889,14 @@ function LeadDetail({ id }: { id: string }): ReactElement {
           editable={editable}
           onError={setError}
           uploader={
-            editable ? (
+            editGate.show ? (
               <UploadZone
                 entity='leads'
                 record={record}
                 busy={uploading}
                 setBusy={setUploading}
                 onError={setError}
+                blocked={editGate.blocked}
               />
             ) : undefined
           }
@@ -825,6 +914,7 @@ function LeadDetail({ id }: { id: string }): ReactElement {
         names={names}
         statusKey='status'
         editable={editable && record.status !== 'converted'}
+        blocked={record.status !== 'converted' ? editGate.blocked : undefined}
         recordName={contextName}
         focusId={focus?.id}
         focusAt={focus?.at}

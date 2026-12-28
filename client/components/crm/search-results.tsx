@@ -28,7 +28,6 @@ const DETAILS: Record<Entity, readonly string[]> = {
   contacts: ['jobTitle'],
   tasks: ['dueAt', 'status'],
   approvals: ['topic', 'status'],
-  followUps: ['method', 'followUpAt'],
 };
 
 export function SearchRow({

@@ -1,9 +1,24 @@
-import type { CrmWording } from './index.js';
+import { crmEn, type CrmWording } from './index.js';
 
 // The CRM's copy in ru-RU: the same keys as `wording` in ./index.ts,
 // a string each. A key added there is added here too, or the type check
 // fails.
 export const crmRuRU: CrmWording = {
+  // The foreign-trade desk (./index.ts). Its labels are the English copy
+  // until this language's own are written; what is written here is the page
+  // title, the four object names and the new-record heading.
+  trade: {
+    ...crmEn.trade,
+    title: 'Внешняя торговля',
+    objects: {
+      ...crmEn.trade.objects,
+      products: 'Товары',
+      quotations: 'Коммерческие предложения',
+      orders: 'Заказы',
+      payments: 'Платежи',
+    },
+    newRecord: 'Новый {{object}}',
+  },
   conversionRate: 'Конверсия',
   uncontacted: 'Лиды без первого контакта',
   uncontactedCard: 'Новые лиды',
@@ -35,6 +50,25 @@ export const crmRuRU: CrmWording = {
   opportunityName: 'Сделка {{name}}',
   workspace: 'Рабочее место продаж',
   dashboard: 'Обзор',
+  gate: {
+    noPermission: 'Ваша роль не позволяет это сделать.',
+    notOwn: {
+      leads: 'Это можно сделать только с лидами, за которые вы отвечаете.',
+      companies:
+        'Это можно сделать только с компаниями, за которые вы отвечаете.',
+      contacts:
+        'Это можно сделать только с контактами, за которые вы отвечаете.',
+      opportunities:
+        'Это можно сделать только со сделками, за которые вы отвечаете.',
+      tasks: 'Это можно сделать только с задачами, за которые вы отвечаете.',
+      approvals:
+        'Это можно сделать только с согласованиями, которые вы подали.',
+      record: 'Это можно сделать только с записями, за которые вы отвечаете.',
+    },
+  },
+  approvalCenter: {
+    openRequest: 'Открыть запрос',
+  },
   greeting: {
     morning: 'Доброе утро, {{name}}',
     afternoon: 'Добрый день, {{name}}',
@@ -49,71 +83,14 @@ export const crmRuRU: CrmWording = {
   reportSections: 'Разделы отчётов',
   reportsTitle: 'Отчёты',
   keyFigures: 'Ключевые показатели',
-  mailManageAccounts: 'Управление почтовыми аккаунтами',
   dock: {
     placeholder: 'Спросите что угодно…',
     attach: 'Прикрепить файлы',
     model: 'Модель',
-    placeholderFor: {
-      leads: 'Спросите что угодно об этом лиде…',
-      opportunities: 'Спросите что угодно об этой сделке…',
-      companies: 'Спросите что угодно об этой компании…',
-      contacts: 'Спросите что угодно об этом контакте…',
-      tasks: 'Спросите что угодно об этой задаче…',
-      approvals: 'Спросите что угодно об этом согласовании…',
-    },
-    open: 'Спросить ИИ',
     suggestions: 'Предлагаемые вопросы',
     q: {
       home: {
         analyze: 'Проанализировать продажи и подготовить отчёт',
-      },
-      leads: {
-        first: 'С какими новыми лидами связаться в первую очередь?',
-        quiet: 'Какие лиды перестали выходить на связь?',
-      },
-      opportunities: {
-        closing: 'Какие сделки должны закрыться в этом месяце?',
-        risk: 'Какие сделки под угрозой?',
-      },
-      companies: {
-        quiet: 'С какими компаниями давно не связывались?',
-      },
-      contacts: {
-        quiet: 'С кем я давно не общался?',
-      },
-      tasks: {
-        overdue: 'Что просрочено?',
-        week: 'Что у меня на этой неделе?',
-      },
-      approvals: {
-        waiting: 'Какие согласования ждут моего решения?',
-      },
-      lead: {
-        next: 'Стоит ли работать с этим лидом и какой следующий шаг?',
-        summary: 'Кратко опиши этот лид',
-        email: 'Подготовь письмо для продолжения контакта',
-      },
-      opportunity: {
-        missing: 'Чего не хватает, чтобы продвинуть эту сделку?',
-        risk: 'Какие риски у этой сделки?',
-        progress: 'Кратко опиши последние изменения',
-      },
-      company: {
-        latest: 'Что нового у этой компании?',
-        contacts: 'Кто ключевые контакты?',
-        deals: 'Какие сделки открыты?',
-      },
-      contact: {
-        exchanges: 'Кратко опиши мою переписку с этим человеком',
-        deals: 'В каких сделках участвует этот человек?',
-        email: 'Подготовь письмо для продолжения контакта',
-      },
-      task: {
-        prepare: 'Помоги подготовиться к этой задаче',
-      },
-      approval: {
-        decide: 'Стоит ли одобрить этот запрос?',
       },
     },
   },
@@ -130,6 +107,7 @@ export const crmRuRU: CrmWording = {
     retry: 'Повторить',
     showAllIn: 'Всего {{count}} в «{{list}}»',
     answering: 'ИИ отвечает…',
+    noAnswer: 'ИИ не ответил. Вернитесь к результатам и спросите снова.',
     backToResults: 'Назад к результатам',
     continueAsking: 'Продолжить диалог',
     askAbout: 'Спросить ИИ: {{text}}',
@@ -175,8 +153,6 @@ export const crmRuRU: CrmWording = {
     partial: 'Почтовый сервис отклонил этих получателей: {{recipients}}.',
     unknown:
       'Не удалось подтвердить, что письмо отправлено. Проверьте почтовый ящик, прежде чем отправлять снова.',
-    failed:
-      'Не удалось отправить письмо. Проверьте результат доставки в почтовом ящике.',
     logFailed:
       'Письмо отправлено, но последующие действия выполнить не удалось. Обновите страницу и повторите попытку.',
     noAccount:
@@ -355,12 +331,12 @@ export const crmRuRU: CrmWording = {
       title: 'Настройки',
       chatModels: 'Доступные модели',
       chatModelsHint:
-        'Беседы могут отвечать этими моделями. Если ничего не выбрано, предлагаются все модели включённых сервисов, в том числе добавленные позже.',
-      allModels: 'Все включённые модели',
+        'Беседы могут отвечать этими моделями. Выбор — из моделей чата включённых сервисов.',
+      chatModelsRequired: 'Выберите хотя бы одну модель.',
       startModel: 'Модель по умолчанию',
       startModelHint:
         'Новая беседа начинается с неё; в беседе её можно сменить.',
-      startModelAuto: 'Автоматически ({{model}})',
+      startModelAuto: 'Автоматически (первая доступная)',
       noMatchingModels: 'Подходящих моделей нет',
       modelsSummary: 'Моделей: {{count}} · по умолчанию {{model}}',
       model: 'Модель',
@@ -380,7 +356,7 @@ export const crmRuRU: CrmWording = {
     manualNoteTasksAgent:
       'Ответственный или участник задачи всегда может запустить {{agent}} для задачи, даже если всё остальное отключено.',
     decides:
-      'Только предлагает: ответственный решает во «Входящих», принять ли предложение.',
+      'Только предлагает: ответственный решает в разделе «Ждут решения», принять ли предложение.',
     decidesTasks:
       'Ничего не меняет: ответственный и участники задачи читают результат в задаче и могут перенести его в описание.',
     decidesSignals:
@@ -502,11 +478,8 @@ export const crmRuRU: CrmWording = {
     sent: 'Письмо отправлено; предложение принято.',
     openComposer: 'Открыть в редакторе писем',
     addCc: 'Копия',
-    notReady: 'Сначала укажите получателя, тему и текст сообщения.',
     noMailbox:
       'Подключите почтовый ящик, чтобы отправить письмо отсюда; пока скопируйте черновик.',
-    noIdentity:
-      'У этого почтового ящика нет адреса, с которого можно отправлять.',
   },
   approvalQuick: {
     titlePlaceholder: 'Что нужно согласовать',
@@ -516,7 +489,6 @@ export const crmRuRU: CrmWording = {
     searchDeals: 'Искать сделки…',
     saveDraft: 'Сохранить черновик',
     submit: 'Отправить',
-    approverFirst: 'Чтобы отправить, выберите согласующего',
   },
   companyGroups: {
     general: 'Основное',
@@ -540,9 +512,9 @@ export const crmRuRU: CrmWording = {
   regionSearch: 'Найти область или страну…',
   regionNoMatch: 'Области или страны с таким названием нет',
   loadMore: 'Загрузить ещё',
+  loadMoreFailed: 'Не удалось загрузить ещё.',
   justNow: 'только что',
   tabScope: {
-    followUps: 'Follow-ups of this {{entity}}',
     tasks: 'Задачи, связанные с этой записью ({{entity}})',
     approvals: 'Согласования по этой записи ({{entity}})',
     contacts: 'Контакты этой записи ({{entity}})',
@@ -552,7 +524,11 @@ export const crmRuRU: CrmWording = {
   },
   detailsGroup: 'Подробности',
   requiredField: 'Обязательное поле',
+  invalidEmail: 'Введите корректный адрес электронной почты',
+  nonNegative: 'Введите ноль или положительное число',
+  invalidNumber: 'Введите число',
   openWebsite: 'Открыть сайт в новой вкладке',
+  openLink: 'Открыть ссылку в новой вкладке',
   openLinkedin: 'Открыть LinkedIn в новой вкладке',
   noTasks: 'Задач пока нет',
   noTasksOnDay: 'В этот день задач нет',
@@ -640,6 +616,7 @@ export const crmRuRU: CrmWording = {
       accepted: 'Принято',
       dismissed: 'Проигнорировано',
       superseded: 'Заменено',
+      lapsed: 'Неактуально',
       failed: 'Ошибка',
       done: 'Обработано',
     },
@@ -846,7 +823,17 @@ export const crmRuRU: CrmWording = {
   mine: 'Мои',
   involved: 'Мои',
   listScope: 'Чьи записи',
-  team: 'Команда',
+  approvalTabs: {
+    all: 'Все',
+    asked: 'Мои запросы',
+    waiting: 'Ждут решения',
+    decided: 'Решённые мной',
+    empty: {
+      asked: 'Вы ещё не запрашивали согласований.',
+      waiting: 'Нет запросов, ожидающих вашего решения.',
+      decided: 'Вы ещё не принимали решений по запросам.',
+    },
+  },
   search: 'Искать записи…',
   filterList: 'Фильтровать этот список',
   filterIn: 'Фильтр: {{list}}…',
@@ -990,7 +977,6 @@ export const crmRuRU: CrmWording = {
     title: 'ИИ-проверка',
     running: 'ИИ проверяет запрос…',
     failed: 'ИИ не смог проверить запрос',
-    superseded: 'решение принято в самом согласовании',
     working: 'Проверка',
     again: 'Перезапустить ИИ-проверку',
     retired: {
@@ -1056,7 +1042,7 @@ export const crmRuRU: CrmWording = {
   },
   decisionHint: {
     submit:
-      'Запрос уйдёт на решение: {{approver}}. После отправки его нельзя изменить — только отозвать.',
+      'Запрос уйдёт на решение руководителям продаж; решает любой из них. После отправки его нельзя изменить — только отозвать.',
     withdraw:
       'Согласующий больше не будет его рассматривать. Запрос вернётся в статус «Отозвано», где его можно изменить и снова отправить.',
     approve:
@@ -1081,10 +1067,19 @@ export const crmRuRU: CrmWording = {
   leadConversionRate: 'Конверсия лидов',
   teamSection: 'Команда',
   scopeMine: 'Мои',
-  scopeTeam: 'Команда',
   newLeads: 'Новые лиды в этом месяце',
   convertedLeads: 'Конвертированы в этом месяце',
   pooledLeads: 'Общий пул лидов',
+  // Dragging a board's cards, for screen readers (board-drag.ts).
+  boardDrag: {
+    card: 'Карточка',
+    instructions:
+      'Нажмите пробел, чтобы взять карточку. Стрелками влево и вправо перемещайте её между столбцами, пробелом отпустите, клавишей Escape отмените.',
+    pickedUp: 'Карточка «{{name}}» взята из столбца «{{column}}»',
+    movedOver: 'Карточка «{{name}}» над столбцом «{{column}}»',
+    dropped: 'Карточка «{{name}}» помещена в столбец «{{column}}»',
+    cancelled: 'Перемещение карточки «{{name}}» отменено',
+  },
   // The lead pool (lead-pool.tsx).
   pool: {
     tab: 'Пул',
@@ -1149,7 +1144,7 @@ export const crmRuRU: CrmWording = {
       shown: '{{agent}}: предложение по «{{title}}»',
     },
     replaced:
-      'Это предложение по «{{title}}» заменено более новым — в записи и во «Входящих».',
+      'Это предложение по «{{title}}» заменено более новым — в записи и в разделе «Ждут решения».',
   },
   agentWork: {
     names: {
@@ -1201,8 +1196,6 @@ export const crmRuRU: CrmWording = {
   agentConversationSource: 'CRM',
   agentSearchSource: 'Поиск по CRM',
   authz: {
-    group: 'CRM',
-    capabilities: 'Возможности CRM',
     sales: 'Возможности продаж',
     roles: {
       salesManager: 'Руководитель продаж',
@@ -1222,25 +1215,25 @@ export const crmRuRU: CrmWording = {
     pages: {
       home: 'Обзор',
       record: 'Страницы записей',
-      decisions: 'Предложения ИИ во «Входящих»',
+      decisions: 'Ждут решения',
       agents: 'Agents',
       runnerAgents: 'Agents (из раннеров)',
       reports: 'Отчёты',
-      agentChat: 'Диалоги с ИИ',
       whatsapp: 'WhatsApp',
     },
   },
   inbox: {
-    suggestions: 'Предложения ИИ',
-    showHandled: 'Показать обработанные предложения',
-    hideHandled: 'Скрыть',
-    noHandled: 'Обработанных предложений пока нет.',
+    suggestions: 'Ждут решения',
   },
   decisions: {
-    empty: 'Ничто не ждёт вашего решения.',
+    waiting: 'Ожидают',
     handled: 'Обработано',
+    handledWindow:
+      'Только за последние {{days}} дней; более ранние — в самих записях.',
+    description:
+      'Результаты работы Agents в фоновом режиме — ждут вашего решения.',
+    empty: 'Ничто не ждёт вашего решения.',
   },
-  settings: 'Общие',
   leadCapture: {
     aiTab: 'Оформить с ИИ',
     formTab: 'Заполнить форму',
@@ -1339,35 +1332,18 @@ export const crmRuRU: CrmWording = {
       'Текст изменился: оформите его заново, чтобы заменить сделку.',
     create: 'Создать сделку',
   },
-  settingsDescription: 'Значения по умолчанию и напоминания.',
   business: 'Значения по умолчанию',
-  reminders: 'Напоминания',
+  timeLimits: 'Сроки',
   guidance: 'Бизнес-инструкции',
-  guidanceHint:
-    'На что опирается ИИ в каждом диалоге, сопровождении, проверке и подготовке: кто вы, ваши редакции и цены, когда выполнять сопровождение и когда запрашивать согласование. Markdown.',
+  guidanceHint: 'Сведения о компании, цены и правила, которым следуют Agents.',
   guidanceShipped:
-    'Инструкции по умолчанию: они следуют дням из напоминаний и рабочему языку ИИ.',
+    'Инструкции по умолчанию: они следуют дням из раздела «Сроки» и рабочему языку ИИ.',
   guidanceCustom:
     'Используются сохранённые инструкции. «Восстановить по умолчанию» вернёт инструкции по умолчанию.',
   guidanceRestore: 'Восстановить по умолчанию',
   guidanceRestoreTitle: 'Восстановить бизнес-инструкции по умолчанию?',
   guidanceRestoreHint:
     'Написанное здесь будет заменено шаблоном по умолчанию и сразу сохранено. Отменить это нельзя.',
-  notifications: {
-    heading: 'Уведомления в приложении',
-    notifyApprovals: 'Уведомления о согласованиях',
-    notifyApprovalsHint:
-      'Согласующему — когда запрос отправлен или отозван, заявителю — когда он одобрен или отклонён.',
-    notifyRecordChanges: 'Уведомления об изменениях записей',
-    notifyRecordChangesHint:
-      'Новому ответственному — когда запись передаётся ему, участникам задачи — когда их приглашают или убирают, а задачу переносят или отменяют, и тем, кто работает с компанией, — когда ИИ находит о ней новости.',
-    notifyComments: 'Уведомления о комментариях',
-    notifyCommentsHint:
-      'Коллеге, упомянутому в комментарии через @, и всем, кто писал в обсуждении, когда в нём появляется ответ.',
-    notifyTaskReminders: 'Напоминания о задачах',
-    notifyTaskRemindersHint:
-      'Ответственному и участникам перед началом задачи со временем; о задаче только с датой не напоминается.',
-  },
   settingsSaved: 'Настройки сохранены',
   searchRecords: 'Начните вводить для поиска',
   noMatches: 'Подходящих записей нет',
@@ -1398,7 +1374,9 @@ export const crmRuRU: CrmWording = {
   cancelTaskDescription:
     'Задача будет отмечена как отменённая, а участвующие коллеги получат уведомление. Позже её можно открыть снова.',
   completeTaskOf: 'Выполнить: {{name}}',
-  newApproval: 'Запросить согласование',
+  newApproval: 'Новое согласование',
+  newApprovalOwnerOnly:
+    'Создать согласование может только ответственный за эту сделку.',
   linkExisting: 'Связать существующую',
   opportunitySuffix: ' — сделка',
   conversionImpact:
@@ -1417,8 +1395,7 @@ export const crmRuRU: CrmWording = {
     noOpenOpportunity: 'Квалифицированные или клиенты, без открытой сделки',
     staleLeads: 'Нет контакта {{days}}+ дн., ничего не запланировано',
     pooledLeads: 'Открытые лиды без ответственного, может взять любой',
-    staleLeadsRecall:
-      'Нет контакта {{days}}+ дн., ничего не запланировано; ежедневно возвращаются в пул',
+    staleLeadsRecall: 'Нет контакта {{days}}+ дн.; вернутся в пул',
     staleCompanies: 'Нет контакта {{days}}+ дн.',
     staleOpportunities: 'Нет контакта {{days}}+ дн., ничего не запланировано',
     newLeads: 'Лиды, созданные в этом месяце',
@@ -1450,6 +1427,8 @@ export const crmRuRU: CrmWording = {
   addToOpportunity: 'Добавить',
   yourDecision: 'Ждут моего решения',
   youApprove: 'Согласующий — вы',
+  approversAnyOne: '{{names}} (достаточно решения одного)',
+  approversShort: '{{name}}, всего {{total}} (достаточно одного)',
   joinOpportunityTitle: 'Добавить {{name}} в эту сделку',
   joinOpportunityHint: 'Выберите роль этого человека в сделке.',
   removeContactTitle: 'Убрать {{name}} из этой сделки?',
@@ -1482,8 +1461,10 @@ export const crmRuRU: CrmWording = {
   editValue: 'Изменить это значение',
   copiedValue: 'Скопировано',
   refresh: 'Обновить',
-  moreFields: 'Ещё: {{fields}}',
-  fewerFields: 'Меньше полей',
+  moreGroups: {
+    company: { more: 'Ещё о компании', fewer: 'Скрыть данные о компании' },
+    contact: { more: 'Ещё о контакте', fewer: 'Скрыть данные о контакте' },
+  },
   showLess: 'Свернуть',
   prompts: {
     analyzeSales:
@@ -1499,14 +1480,6 @@ export const crmRuRU: CrmWording = {
       'Изучи этот запрос на согласование. Кратко опиши риски и недостающую информацию, не принимая решения.',
   },
   agentPanel: {
-    title: 'ИИ',
-    history: 'Диалоги',
-    newConversation: 'Новый диалог',
-    openFullPage: 'Открыть на всю страницу',
-    close: 'Закрыть',
-    attachHint:
-      'Прикрепить файлы: ИИ видит изображения, а у остальных файлов — только названия',
-    model: 'Модель',
     removePin: 'Убрать {{label}}',
     notSetUp:
       'Ассистент недоступен. Попросите администратора настроить сервис модели в разделе Системные настройки → AI → Модели.',
@@ -1517,43 +1490,13 @@ export const crmRuRU: CrmWording = {
     tooManyFiles: 'Максимум файлов в одном сообщении: {{count}}.',
   },
   agentChat: {
-    // The conversations page while the assistant is switched off.
-    switchedOff: 'Администратор отключил {{name}}.',
-    new: 'Новый диалог',
-    collapse: 'Свернуть',
-    collapseHint:
-      'Вернуться на исходную страницу, диалог останется в боковой панели',
-    actions: 'Действия с диалогом',
-    lastYours: 'Вы: ',
-    lastFrom: '{{name}}: ',
     copy: 'Копировать',
     copied: 'Скопировано',
-    list: 'Диалоги',
-    startedFrom: 'Начат со страницы',
-    aiCard: 'Предложение ИИ',
-    archivedList: 'Архивные диалоги',
-    empty: 'Диалогов пока нет',
-    emptyDescription:
-      'Спросите агента о ваших записях; предложенные им изменения вносятся после вашего подтверждения.',
-    nothingOpen: 'Выберите диалог или начните новый',
-    noAgent: 'Агента пока нет',
-    noAgentDescription:
-      'Настройте сервис модели в разделе Системные настройки → AI → Модели.',
     manageAgents: 'Настроить модели',
-    send: 'Отправить',
-    sending: 'Отправка…',
-    notSent: 'Не отправлено',
-    sendAgain: 'Отправить снова',
-    archive: 'В архив',
-    restore: 'Восстановить',
-    showArchived: 'Показать архивные',
-    hideArchived: 'Скрыть архивные',
-    noArchived: 'Архивных диалогов нет',
-    archivedNote: 'Этот диалог в архиве.',
     unread: 'Непрочитанные',
-    jumpToLatest: 'К последним сообщениям',
     untitled: 'Диалог без названия',
-    you: 'Вы',
+    lastYours: 'Вы: ',
+    lastFrom: '{{name}}: ',
     working: '{{agent}}: {{step}}',
     step: {
       thinking: 'думает…',
@@ -1572,14 +1515,6 @@ export const crmRuRU: CrmWording = {
       working: 'работает…',
       plan: 'собирает изменения в план для вас…',
     },
-    notFound: 'Этого диалога не существует.',
-    backToList: 'Назад к диалогам',
-    retry: 'Повторить',
-    outcome: {
-      failed: 'Ответ не завершён.',
-      cancelled: 'Ответ остановлен.',
-      interrupted: 'Ответ прерван.',
-    },
     offline: {
       agentMissing: 'Этого агента больше нет',
       agentArchived: 'Этот агент в архиве',
@@ -1591,6 +1526,7 @@ export const crmRuRU: CrmWording = {
   },
   plans: {
     agent: 'Agent',
+    ownMeta: 'Предложенные изменения · {{time}}',
     meta: 'Предложенные изменения: {{agent}} · {{time}}',
     status: {
       pending: 'Ожидает',
@@ -1675,7 +1611,6 @@ export const crmRuRU: CrmWording = {
     },
   },
   entity: {
-    followUps: 'follow-up',
     leads: 'лид',
     companies: 'компания',
     contacts: 'контакт',
@@ -1762,6 +1697,8 @@ export const crmRuRU: CrmWording = {
       spam: 'Отложено как спам',
     },
     linkFailed: 'Вы не можете изменить эту запись, или её больше нет',
+    linkNotAllowed:
+      'Вы не можете изменить эту связь: у вас нет прав на редактирование связанной записи.',
     updateFailed: 'Не удалось обновить диалог',
     gone: 'Этого диалога больше нет',
     loadFailed: 'Не удалось загрузить диалоги WhatsApp',
@@ -1840,6 +1777,8 @@ export const crmRuRU: CrmWording = {
   whatsappSettings: {
     title: 'Подключение WhatsApp',
     description: 'Подключите номера WhatsApp компании через Cloud API от Meta.',
+    setup: 'Настройка',
+    actions: 'Действия с номером',
     app: 'Приложение Meta',
     appBody:
       'Приложение, через которое подключён каждый номер; его секрет проверяет каждую доставку и хранится на сервере.',
@@ -1948,12 +1887,11 @@ export const crmRuRU: CrmWording = {
     },
   },
   navigation: {
+    businessSettings: 'Бизнес-настройки',
+    customFields: 'Пользовательские поля',
     reports: 'Отчёты',
-    inbox: 'Входящие',
-    conversations: 'Все диалоги',
     records: 'Записи',
     communication: 'Коммуникации',
-    mailbox: 'Почта',
     whatsapp: 'WhatsApp',
     settings: 'Настройки',
     users: 'Пользователи',
@@ -1964,18 +1902,17 @@ export const crmRuRU: CrmWording = {
     demoData: 'Демо-данные',
     agentWork: 'Agents',
     guidance: 'Бизнес-инструкции',
-    general: 'Общие',
-    approvalFlow: 'Процесс согласования',
     agentList: 'Agents',
     models: 'Модели',
     skills: 'Навыки',
     usage: 'Использование',
   },
   settingsCards: {
-    general:
-      'Часовой пояс, валюта и язык ИИ, с которыми работает CRM, и напоминания, которые она отправляет.',
-    approvalFlow:
-      'Кто может согласовывать и через какие состояния проходит согласование.',
+    businessSettings: 'Значения по умолчанию и сроки CRM.',
+    customFields: 'Ваши собственные поля для компаний и контактов.',
+    defaults: 'Часовой пояс, валюта и язык ИИ, с которыми работает CRM.',
+    timeLimits:
+      'За сколько напоминать, сколько времени без контакта считать застоем и когда проверять снова.',
     demoEnvironment: 'Создание, очистка и сброс вымышленных данных демо-сайта.',
     users: 'Учётные записи, роли каждого пользователя и приглашения.',
     roles: 'Что каждая роль может открывать и делать и какие записи она видит.',
@@ -2184,9 +2121,8 @@ export const crmRuRU: CrmWording = {
         administration: 'Администрирование',
       },
       pages: {
-        'crm-agent-chat': 'Диалоги Agent',
         'crm-record': 'Страницы записей',
-        'crm-decisions': 'Предложения ИИ',
+        'crm-decisions': 'Ждут решения',
         agents: 'Агенты раннеров',
         scheduler: {
           schedules: 'Запланированные задачи',
@@ -2429,14 +2365,11 @@ export const crmRuRU: CrmWording = {
       },
       categories: {
         accounts: 'Учётные записи',
-        records: 'Записи',
+        records: 'Назначения',
         tasks: 'Задачи',
         comments: 'Комментарии',
         signals: 'Сигналы компаний',
-        approvals: 'Согласования',
       },
-      switchRule:
-        'Отправляется, пока включён параметр «{{switch}}» в разделе Настройки › Общие › Напоминания (по умолчанию включён).',
       always:
         'Никогда не отправляется тому, кто внёс изменение, по удалённой записи или на отключённую учётную запись — и только пока получатель ещё может видеть запись.',
       crmLanguage:
@@ -2487,7 +2420,7 @@ export const crmRuRU: CrmWording = {
         taskStarting: {
           name: 'Скоро начнётся задача',
           trigger:
-            'Задача со временем, а не только с датой, вот-вот начнётся — с упреждением, заданным в разделе Настройки › Общие › Напоминания.',
+            'Задача со временем, а не только с датой, вот-вот начнётся — с упреждением, заданным в разделе Настройки › Бизнес-настройки › Сроки.',
           recipients: 'Ответственный за задачу и её участники.',
           rule: 'Один раз на задачу, время начала и человека.',
         },
@@ -2513,25 +2446,10 @@ export const crmRuRU: CrmWording = {
             'Ответственный за компанию и ответственные за её открытые сделки.',
           rule: 'Один раз на новость и человека; открывает вкладку «Сигналы» компании.',
         },
-        approvalPending: {
-          name: 'Запрошено согласование',
-          trigger: 'Отправлен запрос на согласование.',
-          recipients: 'Согласующий.',
-        },
         approvalWithdrawn: {
           name: 'Запрос на согласование отозван',
           trigger: 'Заявитель отзывает отправленный запрос.',
           recipients: 'Согласующий.',
-        },
-        approvalApproved: {
-          name: 'Запрос на согласование одобрен',
-          trigger: 'Согласующий одобряет запрос.',
-          recipients: 'Заявитель.',
-        },
-        approvalRejected: {
-          name: 'Запрос на согласование отклонён',
-          trigger: 'Согласующий отклоняет запрос.',
-          recipients: 'Заявитель.',
         },
       },
       variableText: {
@@ -2543,35 +2461,57 @@ export const crmRuRU: CrmWording = {
       },
     },
   },
-  approvalFlow: {
-    title: 'Процесс согласования',
-    description:
-      'Кто может согласовывать и через какие состояния проходит согласование — от черновика до решения. Состояния заданы в продукте; кто может согласовывать, определяете вы.',
-    approvers: {
-      title: 'Кто может согласовывать',
-      configure: 'Согласующие',
-      hint: 'Заявитель выбирает согласующего из этих ролей и людей; достаточно любого из них. Изменение действует для согласований, созданных после него; существующие, включая черновики, сохраняют правило, по которому были созданы.',
-      roles: 'Роли',
-      people: 'Люди',
-      now: 'Сейчас согласующие: {{names}}. Каждый должен быть активен и иметь разрешение «Решения по согласованиям».',
-      nobody:
-        'Сейчас согласующих нет: никто из указанных не активен с разрешением «Решения по согласованиям».',
-      changed: 'Версия {{revision}}: {{name}}, {{time}}.',
-      default: 'По умолчанию: руководители продаж.',
+  customFields: {
+    add: 'Добавить поле',
+    edit: 'Изменить поле',
+    label: 'Название поля',
+    type: 'Тип поля',
+    options: 'Варианты',
+    optionsHint: 'По одному в строке.',
+    required: 'Обязательное',
+    requiredHint:
+      'Формы требуют его заполнить, и при изменении его нельзя очистить. Записи, которые CRM создаёт сама, например компания после конвертации лида, могут оставить его пустым.',
+    status: 'Статус',
+    on: 'Включено',
+    off: 'Выключено',
+    turnOn: 'Включить',
+    turnOff: 'Выключить',
+    moveUp: 'Переместить вверх',
+    moveDown: 'Переместить вниз',
+    actions: 'Действия с полем',
+    empty: 'Пользовательских полей пока нет.',
+    typeLocked: 'Тип поля нельзя изменить после добавления.',
+    offHint:
+      'Выключенное поле скрыто везде; его значения сохраняются и возвращаются, когда поле снова включают.',
+    drag: 'Перетащите, чтобы изменить порядок',
+    delete: 'Удалить',
+    deleteTitle: 'Удалить «{{name}}»?',
+    deleteHint:
+      'Значение этого поля заполнено в записях: {{count}}. При удалении эти значения тоже будут стёрты без возможности восстановления. В истории изменений название поля останется.',
+    deleteHintEmpty:
+      'Ни в одной записи это поле не заполнено. Удаление нельзя отменить; в истории изменений название поля останется.',
+    types: {
+      text: 'Текст',
+      textarea: 'Длинный текст',
+      number: 'Число',
+      date: 'Дата',
+      select: 'Один вариант',
+      multi: 'Несколько вариантов',
+      url: 'Ссылка',
     },
-    diagram: 'Схема процесса согласования',
-    end: 'Конец',
-    steps: 'Шаги',
-    and: ' и ',
-    who: {
-      submit:
-        'Заявитель, после выбора согласующего из тех, кто может согласовывать. Отозванный запрос можно изменить и отправить снова.',
-      withdraw: 'Заявитель, пока запрос ждёт решения.',
-      approve: 'Выбранный согласующий, который никогда не является заявителем.',
-      reject: 'Выбранный согласующий, который никогда не является заявителем.',
+    errors: {
+      builtInLabel:
+        'Так уже называется стандартное поле. Выберите другое название.',
+      field: 'Не удалось сохранить поле.',
+      key: 'Не удалось сохранить поле. Обновите страницу и попробуйте снова.',
+      label: 'Введите название не длиннее 255 символов.',
+      type: 'Выберите тип.',
+      options: 'Введите от 1 до 100 вариантов, каждый не длиннее 255 символов.',
+      duplicateLabel: 'Поле с таким названием уже есть.',
+      typeChanged: 'Тип поля нельзя изменить после добавления.',
+      removed: 'Поле нельзя удалить — выключите его.',
+      tooMany: 'У объекта может быть не больше 30 пользовательских полей.',
     },
-    final:
-      'Запрос завершается в состояниях: {{states}}; чтобы запросить снова, создайте новый запрос на согласование.',
   },
   signals: {
     tab: 'Сигналы',
@@ -2617,7 +2557,6 @@ export const crmRuRU: CrmWording = {
       'Под наблюдением: новости компании проверяются в интернете каждую неделю. Нажмите, чтобы прекратить наблюдение.',
   },
   entities: {
-    followUps: 'Follow-ups',
     leads: 'Лиды',
     companies: 'Компании',
     contacts: 'Контакты',
@@ -2626,20 +2565,6 @@ export const crmRuRU: CrmWording = {
     approvals: 'Согласования',
   },
   fields: {
-    customerLevel: 'Customer level',
-    mainCategory: 'Main procurement category',
-    lastContactAt: 'Last contact',
-    nextFollowUpAt: 'Next follow-up',
-    followUpCycle: 'Follow-up cadence (days)',
-    requirementNotes: 'Requirement notes',
-    wechat: 'WeChat / social',
-    tradeTerm: 'Trade term',
-    paymentMethod: 'Payment method',
-    followUpAt: 'Follow-up date',
-    method: 'Method',
-    content: 'Follow-up content',
-    feedback: 'Customer feedback & next plan',
-    nextPlan: 'Next plan',
     id: 'ID записи',
     name: 'Имя',
     leadName: 'Имя',
@@ -2723,9 +2648,6 @@ export const crmRuRU: CrmWording = {
     timeZone: 'Рабочий часовой пояс',
     aiLanguage: 'Рабочий язык ИИ',
     businessGuidance: 'Бизнес-инструкции',
-    assistantDock: 'Поле вопроса внизу страниц',
-    assistantDockHint:
-      'Для всех. Если выключено, ИИ вызывается кнопкой ✨ в правом верхнем углу.',
     decision: 'Решение',
     comment: 'Комментарий',
     taskReminderMinutes: 'Напоминание о задаче (за сколько минут)',
@@ -2737,39 +2659,6 @@ export const crmRuRU: CrmWording = {
     companyType: 'Тип компании',
   },
   options: {
-    websiteInquiry: 'Website inquiry',
-    alibaba: 'Alibaba.com',
-    linkedin: 'LinkedIn',
-    coldEmail: 'Cold email',
-    socialMedia: 'Social media',
-    customsData: 'Customs data',
-    a: 'A',
-    b: 'B',
-    c: 'C',
-    FOB: 'FOB',
-    CIF: 'CIF',
-    EXW: 'EXW',
-    DDP: 'DDP',
-    tt: 'T/T',
-    lc: 'L/C',
-    dp: 'D/P',
-    da: 'D/A',
-    oa: 'O/A',
-    paypal: 'PayPal',
-    westernUnion: 'Western Union',
-    videoMeeting: 'Video meeting',
-    customerVisit: 'Customer visit',
-    sampleShipment: 'Sample shipment',
-    wechat: 'WeChat',
-    '3': 'Every 3 days',
-    '7': 'Every 7 days',
-    '14': 'Every 14 days',
-    '30': 'Every 30 days',
-    lead: 'Lead',
-    inquiry: 'Inquiry',
-    quotation: 'Quotation',
-    sampling: 'Sampling',
-    repurchase: 'Repeat order',
     manufacturing: 'Производство',
     technology: 'Технологии / ПО',
     telecommunications: 'Телекоммуникации',
@@ -2888,6 +2777,7 @@ export const crmRuRU: CrmWording = {
     merged: 'Лиды объединены',
   },
   errors: {
+    invalidCustomFields: 'Не удалось сохранить пользовательские поля.',
     demoReadOnly: 'Включён демо-режим. Данные нельзя изменять.',
     serverError: 'Что-то пошло не так. Повторите попытку.',
     invalidInput: 'Проверьте значения и повторите попытку.',
@@ -2922,6 +2812,8 @@ export const crmRuRU: CrmWording = {
     invalidOwner:
       'Выберите активного сотрудника отдела продаж в качестве ответственного.',
     convertedReadOnly: 'Конвертированные лиды доступны только для чтения.',
+    approvalsClosed:
+      'Согласования ещё не включены. Попросите администратора включить процесс в разделе «Настройки системы › Согласования».',
     approvalLocked: 'В текущем состоянии это согласование изменить нельзя.',
     relatedRecords:
       'Связанные записи не позволяют внести это изменение. Сначала отвяжите их.',
@@ -2933,16 +2825,14 @@ export const crmRuRU: CrmWording = {
       'У этой сделки есть задачи с текущей компанией, поэтому её нельзя перенести в другую компанию.',
     endBeforeStart: 'Время окончания должно быть позже времени задачи.',
     selfApproval:
-      'Согласовать могут другие, поэтому нельзя выбрать себя согласующим.',
+      'Запрос направлен и другим согласующим, поэтому решить его самостоятельно нельзя.',
     approvalOpportunity:
       'Запрос на согласование можно создать только для сделки, которую вы можете редактировать.',
-    invalidApprover:
-      'Выберите согласующего из тех, кто может согласовывать (задаётся в разделе Системные настройки → Процесс согласования).',
+    noApprover:
+      'Ни у кого нет роли «Руководитель продаж», чтобы согласовать запрос. Попросите администратора назначить её в разделе Системные настройки → Пользователи.',
     signalsUnavailable:
       'Для проверки компании в интернете нужен сервис модели, настройте его в разделе Системные настройки → AI → Модели.',
     signalsFailed: 'Поиск в интернете не удался. Повторите попытку позже.',
-    noApprovers:
-      'Никто из указанных не активен с разрешением «Решения по согласованиям», поэтому отправить запрос было бы невозможно.',
     conflict: 'Эта запись изменилась. Обновите страницу и повторите попытку.',
     aiBusy: 'Предыдущее сообщение ещё ждёт ответа.',
     aiDisabled: 'ИИ-ассистент отключён в системных настройках.',
@@ -2975,14 +2865,15 @@ export const crmRuRU: CrmWording = {
     noRecipient:
       'У этого клиента нет номера, на который WhatsApp может отправить сообщение.',
     demoAccounts: 'Не удалось создать демо-учётные записи.',
-  },
-  followUpReminders: 'Follow-up reminders',
-  todayFollowUps: 'Due today',
-  overdueFollowUps: 'Overdue',
-  noFollowUpsToday: 'Nothing due today.',
-  noOverdueFollowUps: 'Nothing overdue.',
-  writeFollowUp: 'Log follow-up',
-  followUpGroups: {
-    detail: 'Follow-up details',
+    emailNotReady: 'Сначала укажите получателя, тему и текст сообщения.',
+    noSendIdentity:
+      'У этого почтового ящика нет адреса, с которого можно отправлять.',
+    mailNotSent:
+      'Не удалось отправить письмо. Проверьте результат доставки в почтовом ящике.',
+    importTooLarge: 'Файл больше 5 МБ.',
+    importColumns:
+      'Каждый заголовок столбца должен быть ключом поля и встречаться один раз. Скачайте шаблон, чтобы их увидеть.',
+    invalidCsv:
+      'Не удалось прочитать файл: в каждой строке должно быть столько же ячеек, сколько в заголовке, а поля-списки должны содержать корректный JSON.',
   },
 };

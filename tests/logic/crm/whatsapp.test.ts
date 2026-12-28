@@ -118,6 +118,10 @@ describe('WhatsApp', () => {
     const ok = await check(toText(verifyToken));
     expect(ok.status).toBe(200);
     expect(await ok.text()).toBe('4242');
+    const token = toText(verifyToken);
+    const wrong = (token.startsWith('a') ? 'b' : 'a') + token.slice(1);
+    expect((await check(wrong)).status).toBe(403);
+    expect((await check(token + 'x')).status).toBe(403);
     expect((await check('wrong')).status).toBe(403);
     // The credentials are never returned, only that they are set.
     const view = await request('/whatsapp/connection', 'admin');
@@ -354,9 +358,7 @@ describe('WhatsApp', () => {
     expect((await service.get(actor('rep'), 'leads', lead.id)).status).toBe(
       'working',
     );
-    expect((await lastExchanges(database.query(), 'leads')).has(lead.id)).toBe(
-      true,
-    );
+    expect((await lastExchanges(database, 'leads')).has(lead.id)).toBe(true);
     // Nobody is told: replies are made on WhatsApp.
     expect(
       (await outbox('rep', 'whatsapp')).filter((r) => r.recordId === lead.id),
@@ -605,15 +607,44 @@ describe('WhatsApp', () => {
     expect(
       (await request(`/whatsapp/conversations/${id}`, 'outsider')).status,
     ).toBe(403);
-    // Another salesperson may not set aside a customer linked to a record
-    // they may not edit.
-    expect(
+    // Another salesperson may read a customer linked to a record they may
+    // not edit, is told they may not change the link, and is refused every
+    // change; the record's owner and a manager may make them.
+    const detail = async (user: string) =>
       (
-        await request(`/whatsapp/conversations/${id}/link`, 'other', 'POST', {
-          state: 'dismissed',
-        })
-      ).status,
-    ).not.toBe(200);
+        (await (
+          await request(`/whatsapp/conversations/${id}`, user)
+        ).json()) as { data: Row }
+      ).data;
+    expect(await detail('rep')).toMatchObject({ canChangeLink: true });
+    expect(await detail('manager')).toMatchObject({ canChangeLink: true });
+    expect(await detail('other')).toMatchObject({
+      canChangeLink: false,
+      record: { entity: 'leads', id: lead.id },
+    });
+    const own = await service.save(actor('other'), 'leads', {
+      name: 'Own Lead',
+      company: 'Own Co',
+      source: 'website',
+    });
+    for (const change of [
+      { leadId: own.id },
+      { state: 'dismissed' },
+      { state: 'spam' },
+    ])
+      expect(
+        (
+          await request(
+            `/whatsapp/conversations/${id}/link`,
+            'other',
+            'POST',
+            change,
+          )
+        ).status,
+      ).toBe(404);
+    expect(await detail('rep')).toMatchObject({
+      contact: { state: 'linked', leadId: lead.id },
+    });
     const company = await service.save(actor('rep'), 'companies', {
       name: 'Relink Company',
       source: 'website',

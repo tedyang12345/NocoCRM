@@ -17,14 +17,15 @@ export const enUS = {
   // repeats them (approval review, task preparation, opportunity
   // follow-up); the interface's own names for them.
   stageNames: {
-    inquiry: 'Inquiry',
-    lead: 'Lead',
-    lost: 'Lost',
+    contact: 'Initial contact',
+    qualification: 'Qualification',
+    validation: 'Validation',
+    proposal: 'Proposal',
     negotiation: 'Negotiation',
-    quotation: 'Quotation',
-    repurchase: 'Repeat order',
-    sampling: 'Sampling',
+    contract: 'Contract',
     won: 'Won',
+    lost: 'Lost',
+    paused: 'Paused',
   },
   topicNames: {
     discount: 'Discount',

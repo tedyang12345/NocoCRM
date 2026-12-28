@@ -493,6 +493,49 @@ describe('CRM lead evaluation', () => {
     enrich: [],
   };
 
+  it("gives a lead's follow-up its contact's and company's custom fields turned on", async () => {
+    const enabled = vi
+      .spyOn(service, 'assistantEnabled')
+      .mockResolvedValue(true);
+    try {
+      const size = { key: 'cf_aileadsz', label: 'AI lead size', type: 'text' };
+      const off = { key: 'cf_aileadof', label: 'AI lead off', type: 'text' };
+      const role = { key: 'cf_aileadrl', label: 'AI lead role', type: 'text' };
+      const current = await service.customFields();
+      const own = (list: { deleted?: boolean }[]) =>
+        list.filter((f) => !f.deleted);
+      await service.saveCustomFields(actor('admin'), {
+        companies: [...own(current.companies), size, off],
+        contacts: [...own(current.contacts), role],
+      });
+      const lead = await service.save(actor('rep'), 'leads', {
+        name: '自定义字段线索',
+        company: '自定义字段科技',
+        source: 'website',
+        customFields: {
+          [size.key]: '300 seats',
+          [off.key]: 'lead-off-canary',
+          [role.key]: 'CIO',
+        },
+      });
+      await service.saveCustomFields(actor('admin'), {
+        companies: [
+          ...own(current.companies),
+          size,
+          { ...off, archived: true },
+        ],
+      });
+      const { evaluator, prompts } = evaluating(follow);
+      await evaluator.request(actor('rep'), lead.id);
+      await evaluator.idle();
+      expect(prompts.at(-1)).toContain('AI lead size: 300 seats');
+      expect(prompts.at(-1)).toContain('AI lead role: CIO');
+      expect(prompts.at(-1)).not.toContain('lead-off-canary');
+    } finally {
+      enabled.mockRestore();
+    }
+  });
+
   for (const action of ['rerun', 'release'] as const) {
     it.each(['success', 'failure'] as const)(
       `ignores a late lead follow-up %s after ${action}`,
@@ -873,6 +916,29 @@ describe('CRM lead evaluation', () => {
         await pendingDecisions(service, actor('rep'), { state: 'all' })
       ).data.filter((e) => e.recordId === lead.id);
       expect(both.map((e) => e.status)).toEqual(['pending', 'accepted']);
+      // The handled ones alone, as the page reads them a batch at a time.
+      const handledOnly = await pendingDecisions(service, actor('rep'), {
+        state: 'handled',
+        pageSize: 1,
+      });
+      expect(handledOnly.data.map((e) => e.status)).toEqual(['accepted']);
+      expect(handledOnly.total).toBeGreaterThanOrEqual(1);
+      // Made more than 90 days ago, it stays on its record but leaves the list.
+      await database
+        .query()
+        .updateTable('crmHistory')
+        .set({
+          createdAt: new Date(
+            Date.now() - 91 * 24 * 60 * 60 * 1000,
+          ).toISOString(),
+        })
+        .where('id', '=', pending!.id)
+        .execute();
+      expect(
+        (
+          await pendingDecisions(service, actor('rep'), { state: 'handled' })
+        ).data.map((e) => e.id),
+      ).not.toContain(pending!.id);
       const rows = await database
         .query()
         .selectFrom('crmHistory')

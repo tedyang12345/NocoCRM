@@ -51,7 +51,7 @@ export interface ListFeedbackActionsProps {
   /**
    * The host's search or filters are applied. "Clear filters" then shows with
    * the rows too, not only when nothing matched, so a phone user can clear
-   * them without reopening the filter sheet (mobile.md M4.2).
+   * them without reopening the filter sheet (ui-rules.md T1.2).
    */
   readonly filtered?: boolean;
   readonly onRetry?: () => void;
@@ -166,29 +166,33 @@ export function ListFeedback({
   const showCustomEmpty =
     state === 'empty' && (empty !== undefined || emptyAction !== undefined);
 
+  const status = (
+    <Empty
+      role={isError ? 'alert' : 'status'}
+      className='min-h-24 flex-row flex-none gap-2 rounded-none border-0 px-4 py-6 text-pretty text-card-foreground'
+    >
+      <EmptyMedia className='mb-0 size-4 text-muted-foreground'>
+        <Icon aria-hidden='true' className='size-4' />
+      </EmptyMedia>
+      <EmptyTitle className='text-sm font-medium text-muted-foreground'>
+        {t(key, { defaultValue: fallback })}
+      </EmptyTitle>
+    </Empty>
+  );
+  if (!showCustomEmpty) return status;
+
+  // One element, so a host's `space-y-*` or `gap-*` spacing does not open a gap between the status and its content.
   return (
-    <>
-      <Empty
-        role={isError ? 'alert' : 'status'}
-        className='min-h-24 flex-row flex-none gap-2 rounded-none border-0 px-4 py-6 text-pretty text-card-foreground'
-      >
-        <EmptyMedia className='mb-0 size-4 text-muted-foreground'>
-          <Icon aria-hidden='true' className='size-4' />
-        </EmptyMedia>
-        <EmptyTitle className='text-sm font-medium text-muted-foreground'>
-          {t(key, { defaultValue: fallback })}
-        </EmptyTitle>
-      </Empty>
-      {showCustomEmpty ? (
-        <EmptyContent className='max-w-full px-4 pb-4 text-center'>
-          {empty !== undefined ? (
-            <EmptyDescription className='max-w-md wrap-anywhere'>
-              {empty}
-            </EmptyDescription>
-          ) : null}
-          {emptyAction}
-        </EmptyContent>
-      ) : null}
-    </>
+    <div className='min-w-0'>
+      {status}
+      <EmptyContent className='max-w-full px-4 pb-4 text-center'>
+        {empty !== undefined ? (
+          <EmptyDescription className='max-w-md wrap-anywhere'>
+            {empty}
+          </EmptyDescription>
+        ) : null}
+        {emptyAction}
+      </EmptyContent>
+    </div>
   );
 }

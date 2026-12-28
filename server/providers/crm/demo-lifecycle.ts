@@ -1,4 +1,5 @@
 import type { Application } from '@nocobase/app-server/application';
+import { removeDemoCustomFields } from './demo-custom-fields.js';
 import { driveManagerToken } from '@nocobase/app-server/drive';
 import { loggingToken } from '@nocobase/app-server/logging';
 import type { DemoImportContext } from '@nocobase/app-plugin-demo-mode/server/tokens';
@@ -16,6 +17,7 @@ import {
 } from './demo.js';
 import { DEMO_MAIL_ROW, setDemoMailLanguage } from './demo-mail.js';
 import { removeDemoMailboxes } from './demo-mail-cleanup.js';
+import { removeApprovalDocuments } from './approval-flow.js';
 import { whatsappToken } from './whatsapp/service.js';
 
 const DEMO_BATCH_SIZE = 200;
@@ -30,14 +32,16 @@ export async function generateDemo(
   const services = demoServices(app);
   // Create/reuse identities through the plugin before invoking the shared story.
   // It owns tracking and session preservation across reset.
+  const preparedAccounts = new Map<string, string>();
   for (const account of demoAccountsIn(language)) {
-    await context.createAccount({
+    const id = await context.createAccount({
       username: account.username,
       name: account.name,
       email: `${account.username}@demo.example`,
       password: demoPassword(account.username),
       roleScopes: { app: [roleKey(account.role)] },
     });
+    preparedAccounts.set(account.username, id);
   }
   await context.progress(0.05);
   await populateDemo(
@@ -50,7 +54,7 @@ export async function generateDemo(
     services.demoChats,
     app.container.resolve(whatsappToken),
     {
-      identitiesPrepared: true,
+      preparedAccounts,
       strict: true,
       inbox: services.demoInbox,
       progress: (fraction) => context.progress(0.05 + fraction * 0.9),
@@ -102,6 +106,8 @@ export async function clearDemoBusiness(app: Application): Promise<void> {
     .where('id', '=', DEMO_MARKER)
     .executeTakeFirst();
   if (marker) await restoreDemoImporter(crm, marker.value);
+  // The demo's custom fields, so the next import writes them again.
+  await removeDemoCustomFields(crm.database);
   if (app.container.has(mailServiceToken)) {
     const mail = app.container.resolve(mailServiceToken);
     const accounts = await query
@@ -159,6 +165,7 @@ export async function clearDemoBusiness(app: Application): Promise<void> {
     }
   }
   await crm.database.transaction(async ({ query: q }) => {
+    if (crm.approvalFlow) await removeApprovalDocuments(q);
     for (const table of [
       'crmPlanRows',
       'crmPlans',

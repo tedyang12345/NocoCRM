@@ -1,6 +1,7 @@
 import { driveManagerToken } from '@nocobase/app-server/drive';
+import { aggregateIso } from '../aggregate-time.js';
 import { usedFiles } from '../file-sweep.js';
-import { randomBytes, randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { servedLocale } from '../served-locale.js';
 import { loggingToken } from '@nocobase/app-server/logging';
 import type { QueryAdapter, Row } from '@nocobase/db';
@@ -11,7 +12,9 @@ import {
   type ServiceResolver,
   type ServiceToken,
 } from '@nocobase/service-provider';
+import { actionAccess } from '@nocobase/authorization/core';
 import { capability, crmActor, type Actor } from '../authorization.js';
+import { CRM_WHATSAPP_RESOURCE } from '../resources.js';
 import { normalizePhone } from '../phone.js';
 import { samePhone } from '../lead-merge.js';
 import { CrmError, toText, type Entity } from '../schema.js';
@@ -400,7 +403,10 @@ export class WhatsAppService {
       (await this.stored()).verifyToken,
       'verifyToken',
     );
-    return Boolean(expected) && expected === token;
+    if (!expected) return false;
+    const saved = Buffer.from(expected);
+    const supplied = Buffer.from(token);
+    return saved.length === supplied.length && timingSafeEqual(saved, supplied);
   }
   private async channel(number: Row): Promise<WhatsAppChannel> {
     if (this.channelFactory) return this.channelFactory(number);
@@ -1430,7 +1436,8 @@ export class WhatsAppService {
   // ---- Reading -----------------------------------------------------------
 
   // Whether the reader may read this customer's conversation: by the record
-  // it is linked to, or, while it is linked to none, by the WhatsApp page.
+  // it is linked to, or, while it is linked to none, by the `crm.whatsapp`
+  // view action.
   async mayRead(actor: Actor, contact: Row): Promise<boolean> {
     if (contact.state === 'linked') {
       const entity: Entity | undefined = contact.contactId
@@ -1450,13 +1457,10 @@ export class WhatsAppService {
         return false;
       }
     }
-    return this.hasPage(actor);
+    return this.seesUnlinked(actor);
   }
-  async hasPage(actor: Actor): Promise<boolean> {
-    return actor.scope.can({
-      resource: { type: 'page', id: WHATSAPP_PAGE },
-      action: 'access',
-    });
+  async seesUnlinked(actor: Actor): Promise<boolean> {
+    return actor.scope.can(actionAccess(CRM_WHATSAPP_RESOURCE, 'view'));
   }
 
   async conversations(
@@ -1497,14 +1501,14 @@ export class WhatsAppService {
 
     // Mirror mayRead before both count and pagination. A linked contact
     // takes precedence over a lead even when that contact isn't visible.
-    const [contacts, leads, hasPage] = await Promise.all([
+    const [contacts, leads, unlinked] = await Promise.all([
       this.service.readableIds(actor, 'contacts').catch(() => null),
       this.service.readableIds(actor, 'leads').catch(() => null),
-      this.hasPage(actor),
+      this.seesUnlinked(actor),
     ]);
     list = list.where((eb) =>
       eb.or([
-        ...(hasPage ? [eb('w.state', '!=', 'linked')] : []),
+        ...(unlinked ? [eb('w.state', '!=', 'linked')] : []),
         eb.and([
           eb('w.state', '=', 'linked'),
           eb.or([
@@ -1654,6 +1658,7 @@ export class WhatsAppService {
         (await this.numberLabels()).get(toText(conversation.numberId)) ?? null,
       contact: publicContact(contact),
       record: await this.recordOf(actor, contact),
+      canChangeLink: await this.canChangeLink(actor, contact),
       messages: rows
         .slice(0, options.pageSize)
         .reverse()
@@ -1836,6 +1841,37 @@ export class WhatsAppService {
     return this.conversation(actor, id, { pageSize: 50 });
   }
 
+  // A customer linked to a record is changed only by whoever may edit that
+  // record, as linking them to one asks; throws for anyone else. The reader
+  // may read the conversation already.
+  private async requireLinkChange(actor: Actor, contact: Row): Promise<void> {
+    if (contact.state !== 'linked') return;
+    const linked = contact.contactId
+      ? { entity: 'contacts' as const, id: toText(contact.contactId) }
+      : contact.leadId
+        ? { entity: 'leads' as const, id: toText(contact.leadId) }
+        : undefined;
+    if (linked)
+      await this.service.get(
+        actor,
+        linked.entity,
+        linked.id,
+        undefined,
+        'update',
+      );
+  }
+
+  // The same rule as an answer, for the pages to offer the changes by.
+  private async canChangeLink(actor: Actor, contact: Row): Promise<boolean> {
+    try {
+      await this.requireLinkChange(actor, contact);
+      return true;
+    } catch (error) {
+      if (error instanceof CrmError) return false;
+      throw error;
+    }
+  }
+
   // Links the customer to a lead or a contact the reader may edit, or sets
   // them aside; their lines move to the records they reach now.
   async link(
@@ -1849,23 +1885,7 @@ export class WhatsAppService {
     const { contact } = await this.contactOfConversation(id);
     if (!(await this.mayRead(actor, contact)))
       throw new CrmError('notFound', 404);
-    // A customer linked to a record is changed only by whoever may edit that
-    // record, as linking them to one asks.
-    if (contact.state === 'linked') {
-      const linked = contact.contactId
-        ? { entity: 'contacts' as const, id: toText(contact.contactId) }
-        : contact.leadId
-          ? { entity: 'leads' as const, id: toText(contact.leadId) }
-          : undefined;
-      if (linked)
-        await this.service.get(
-          actor,
-          linked.entity,
-          linked.id,
-          undefined,
-          'update',
-        );
-    }
+    await this.requireLinkChange(actor, contact);
     let changes: Row;
     if ('leadId' in to) {
       await this.service.get(actor, 'leads', to.leadId, undefined, 'update');
@@ -2042,7 +2062,11 @@ export class WhatsAppService {
     for (const row of counts) {
       const personId = whose.get(toText(row.conversationId)) ?? '';
       const before = tally.get(personId) ?? { count: 0, last: null };
-      const last = row.last == null ? null : toText(row.last);
+      // An aggregate's time, decoded for the dialect (aggregate-time.ts).
+      const last = aggregateIso(
+        this.service.database.connection().dialect,
+        row.last,
+      );
       tally.set(personId, {
         count: before.count + Number(row.count),
         last: before.last && last && before.last > last ? before.last : last,

@@ -192,19 +192,28 @@ describe('CRM forms and file interchange', () => {
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
   });
-  it("puts a contact's yes / no fields side by side in one cell", async () => {
+  it("picks a contact's yes / no fields as choices, each in its own cell", async () => {
     await render(<RecordForm entity='contacts' onClose={vi.fn()} />);
-    const employed = screen.getByRole('checkbox', { name: /^Employed/ });
-    const primary = screen.getByRole('checkbox', { name: /^Primary contact/ });
-    // The grid's cell that holds the box.
-    const cell = (box: HTMLElement): Element | null => {
-      let node: Element | null = box;
-      while (node && !node.parentElement?.classList.contains('grid'))
-        node = node.parentElement;
-      return node;
-    };
-    expect(cell(employed)).not.toBeNull();
-    expect(cell(employed)).toBe(cell(primary));
+    const employed = screen.getByRole('combobox', { name: 'Employed' });
+    const primary = screen.getByRole('combobox', { name: 'Primary contact' });
+    // Unpicked on a new contact.
+    expect(employed).not.toHaveTextContent(/Yes|No/);
+    expect(primary).not.toHaveTextContent(/Yes|No/);
+    expect(screen.queryByRole('checkbox')).toBeNull();
+  });
+  it("asks for a new contact's employment", async () => {
+    await render(<RecordForm entity='contacts' onClose={vi.fn()} />);
+    fireEvent.change(screen.getByRole('textbox', { name: /^Name/ }), {
+      target: { value: 'Jane Doe' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    const employed = screen.getByRole('combobox', { name: 'Employed' });
+    expect(
+      await screen.findAllByText('This field is required'),
+    ).not.toHaveLength(0);
+    expect(employed.closest('[data-field]')).toHaveTextContent(
+      'This field is required',
+    );
   });
   // Editing keeps the whole form, a task opened from a lead keeps its lead.
   it('keeps a lead task linked in the whole form when editing it', async () => {
@@ -249,17 +258,8 @@ describe('CRM forms and file interchange', () => {
     expect(onClose).toHaveBeenCalled();
   });
   // A new approval opens as a new task does: a title and a description
-  // over chips, saved as a draft or submitted to its approver at once.
-  it('creates an approval from a title and chips, submitting it once an approver is picked', async () => {
-    state.extraUsers = [
-      {
-        id: 'mgr',
-        name: 'Manager',
-        roles: ['sales-manager'],
-        disabled: false,
-        canApprove: true,
-      },
-    ];
+  // over chips, saved as a draft or submitted at once.
+  it('creates an approval from a title and chips, choosing no approver', async () => {
     state.reply = { data: { id: 'ap-1', name: 'Discount' } };
     const run = vi.fn().mockResolvedValue(undefined);
     await render(
@@ -286,12 +286,8 @@ describe('CRM forms and file interchange', () => {
       await screen.findByRole('button', { name: 'Discount' }),
     );
     expect(draft).toBeEnabled();
-    // Submitting needs an approver.
-    expect(submit).toBeDisabled();
-    await userEvent.click(screen.getByRole('button', { name: 'Approver' }));
-    await userEvent.click(
-      await screen.findByRole('button', { name: 'Manager' }),
-    );
+    // Who decides, the approval flow finds.
+    expect(screen.queryByRole('button', { name: 'Approver' })).toBeNull();
     expect(submit).toBeEnabled();
     await userEvent.click(submit);
     await waitFor(() =>
@@ -302,7 +298,6 @@ describe('CRM forms and file interchange', () => {
           name: '15% discount',
           topic: 'discount',
           opportunityId: 'deal-1',
-          approverId: 'mgr',
         }),
       }),
     );
@@ -412,10 +407,22 @@ describe('CRM forms and file interchange', () => {
     // A field with a value stays out; an empty one waits behind More.
     expect(screen.getByLabelText('City')).toHaveValue('Hangzhou');
     expect(screen.queryByLabelText('Website')).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: /^More:/ }));
+    // Two groups: the company's, then the contact's.
+    expect(screen.queryByLabelText('LinkedIn')).not.toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'More company details' }),
+    );
     expect(screen.getByLabelText('Website')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Fewer fields' }));
+    expect(screen.queryByLabelText('LinkedIn')).not.toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'More contact details' }),
+    );
+    expect(screen.getByLabelText('LinkedIn')).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Hide company details' }),
+    );
     expect(screen.queryByLabelText('Website')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('LinkedIn')).toBeInTheDocument();
   });
   it('preserves CSV text and neutralizes spreadsheet formulas', async () => {
     const values = [
@@ -470,7 +477,7 @@ describe('record form feedback, leaving and phone layout', () => {
     await render(
       <RecordForm
         entity='contacts'
-        initial={{ name: 'Ada', companyId: 'co-1' }}
+        initial={{ name: 'Ada', companyId: 'co-1', employed: true }}
         onClose={vi.fn()}
       />,
     );

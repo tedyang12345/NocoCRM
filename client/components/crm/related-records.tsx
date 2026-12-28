@@ -1,4 +1,7 @@
+import { colon } from '#components/crm/punctuation';
+import { GatedButton } from './gated.js';
 import { isDemoReadOnlyError } from '#lib/demo-mode';
+import { CustomFieldRows } from './custom-fields.js';
 import { FieldIcon } from './field-icons.js';
 import { recordTitle } from './lookups.js';
 import { AutoLoadMore } from './auto-load.js';
@@ -33,6 +36,8 @@ import {
   type Entity,
   type Field,
 } from './api.js';
+import { approves } from './approver-choices.js';
+import { useApproverNames } from './use-approver-names.js';
 import { ErrorNotice, RecordLink, Status, Value } from './common.js';
 import { InlineField } from './inline.js';
 import { LocationField } from './location-field.js';
@@ -59,6 +64,7 @@ export function RelatedList({
   base,
   titles,
   onCreate,
+  createBlocked,
 }: {
   entity: Entity;
   // The kind of the record whose tab it is, which its heading names.
@@ -69,6 +75,8 @@ export function RelatedList({
   base: string;
   titles: Record<string, string>;
   onCreate?: () => void;
+  // Why the reader may not create one (gate.ts, gated.tsx): the button stays, dimmed.
+  createBlocked?: string;
 }): ReactElement {
   const { text } = useCrmText();
   const { data: meta } = useMetadata();
@@ -117,10 +125,14 @@ export function RelatedList({
         })}
       >
         {onCreate && (
-          <Button variant='contrast' onClick={onCreate}>
+          <GatedButton
+            variant='contrast'
+            blocked={createBlocked}
+            onClick={onCreate}
+          >
             <Plus />
             {text('newRecord', { entity: text(`entity.${toText(entity)}`) })}
-          </Button>
+          </GatedButton>
         )}
       </TabHeading>
       {!records.length ? (
@@ -284,9 +296,17 @@ export function CompanyCard({
   // through the reader's own access.
   const { data } = useCrmQuery<CrmRecord[]>(
     `companies?ids=${encodeURIComponent(id ?? '')}`,
-    Boolean(id),
+    Boolean(id && meta?.permissions.companies?.read),
   );
-  const company = id ? data?.[0] : undefined;
+  const company =
+    id && meta?.permissions.companies?.read ? data?.[0] : undefined;
+  if (meta?.permissions.companies?.read === false) {
+    return id && standing.length ? (
+      <InfoGroup title={title ?? text('contactGroups.company')}>
+        {standing}
+      </InfoGroup>
+    ) : null;
+  }
   if (!company || !meta)
     return picker ? (
       <InfoGroup title={title ?? text('contactGroups.company')}>
@@ -364,6 +384,8 @@ export function CompanyCard({
           companyName={toText(company.name)}
         />
       )}
+      {/* The administrator's own fields, as the company's Profile ends. */}
+      <CustomFieldRows entity='companies' record={company} editable />
       {field('description')}
     </InfoGroup>
   );
@@ -627,9 +649,13 @@ export function OpportunityContacts({
   names,
   onSave,
   onCreate,
+  createBlocked,
+  blocked,
 }: {
   record: CrmRecord;
   editable: boolean;
+  // Why the reader may not change who is on the deal (gate.ts, gated.tsx).
+  blocked?: string;
   // The company's contacts, the first page read with the deal: who can be
   // on it. The rest come on request.
   contacts: CrmRecord[];
@@ -637,6 +663,8 @@ export function OpportunityContacts({
   names: Record<string, string>;
   onSave: (values: Data) => Promise<void>;
   onCreate?: () => void;
+  // Why the reader may not create one (gate.ts, gated.tsx): the button stays, dimmed.
+  createBlocked?: string;
 }): ReactElement {
   const { text } = useCrmText();
   const more = useMore(
@@ -691,10 +719,14 @@ export function OpportunityContacts({
       <ErrorNotice error={error} />
       <TabHeading scope={text('tabScope.dealContacts')}>
         {onCreate && (
-          <Button variant='contrast' onClick={onCreate}>
+          <GatedButton
+            variant='contrast'
+            blocked={createBlocked}
+            onClick={onCreate}
+          >
             <Plus />
             {text('newRecord', { entity: text('entity.contacts') })}
-          </Button>
+          </GatedButton>
         )}
       </TabHeading>
       <div className='space-y-2'>
@@ -754,17 +786,18 @@ export function OpportunityContacts({
                           </StatusBadge>
                         ) : null}
                       </span>
-                      {editable && (
-                        <Button
+                      {(editable || blocked) && (
+                        <GatedButton
                           size='icon-sm'
                           variant='ghost'
                           className='text-muted-foreground hover:text-destructive'
                           aria-label={`${toText(text('remove'))} ${nameOf(item.contactId)}`}
+                          blocked={editable ? undefined : blocked}
                           disabled={busy}
                           onClick={() => setRemoving(item.contactId)}
                         >
                           <X />
-                        </Button>
+                        </GatedButton>
                       )}
                     </span>
                   }
@@ -794,16 +827,17 @@ export function OpportunityContacts({
                 contact={c}
                 leading={<PrimaryStar contact={c} siblings={contactsOf} />}
                 trailing={
-                  editable ? (
-                    <Button
+                  editable || blocked ? (
+                    <GatedButton
                       size='sm'
                       variant='outline'
+                      blocked={editable ? undefined : blocked}
                       disabled={busy}
                       onClick={() => setJoining(c)}
                     >
                       <Plus />
                       {text('addToOpportunity')}
-                    </Button>
+                    </GatedButton>
                   ) : null
                 }
               />
@@ -977,13 +1011,14 @@ function PrimaryStar({
 // opens the approval in the page's drawer, the way a task does, where
 // it is edited and decided.
 export function ApprovalItem({ approval }: { approval: Data }): ReactElement {
-  const { text } = useCrmText();
+  const { text, language } = useCrmText();
   const approvalLink = useRecordLink('approvals', toText(approval.id));
   const { data: meta } = useMetadata();
   const status = toText(approval.status);
-  const mine = Boolean(meta && approval.approverId === meta.userId);
-  const nameOf = (id: unknown): string =>
-    meta?.users.find((u) => u.id === toText(id))?.name ?? '';
+  const mine = approves(approval, meta?.userId);
+  const applicant =
+    meta?.users.find((u) => u.id === toText(approval.ownerId))?.name ?? '';
+  const approvers = useApproverNames()(approval);
   const name = toText(approval.name);
   // One line, as a related deal's row: its topic, name and status, whose
   // side the reader is on, and who asks and who decides, muted at the
@@ -1016,21 +1051,30 @@ export function ApprovalItem({ approval }: { approval: Data }): ReactElement {
         <span className='flex shrink-0 flex-wrap gap-x-3 gap-y-1 text-xs whitespace-nowrap text-muted-foreground @xl:ml-auto'>
           {(
             [
-              ['fields.applicant', approval.ownerId, User],
-              ['fields.approverId', approval.approverId, ShieldCheck],
+              ['fields.applicant', applicant, applicant, User],
+              [
+                'fields.approverId',
+                approvers.short,
+                approvers.full,
+                ShieldCheck,
+              ],
             ] as const
-          ).map(([label, id, Icon]) =>
-            id ? (
+          ).map(([label, names, whole, Icon]) =>
+            names ? (
               <span
                 key={label}
                 className='flex items-center gap-1'
-                title={toText(text(label))}
+                title={
+                  names === whole
+                    ? toText(text(label))
+                    : toText(text(label)) + colon(language) + whole
+                }
               >
                 <Icon
                   className='size-3.5 shrink-0'
                   aria-label={toText(text(label))}
                 />
-                {nameOf(id)}
+                {names}
               </span>
             ) : null,
           )}

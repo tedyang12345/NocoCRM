@@ -7,6 +7,7 @@ import {
   type Fixture,
 } from './fixtures.js';
 import type { QualityState } from './seed.js';
+import { recordPath } from '../../providers/crm/record-path.js';
 
 export interface Related {
   table: string;
@@ -132,7 +133,7 @@ export function relatedRows(state: QualityState, extras: Fixture[]): Related[] {
   // date, SMTP recipient or job, even on a host with a mailer configured.
   for (const status of ['accepted', 'failed']) {
     const key = 'delivery-' + status;
-    const kind = 'crm.approval-pending';
+    const kind = 'crm.approval-withdrawn';
     const sourceType = 'crm.approvals';
     const notificationId = add('notificationDispatches', 'dispatch-' + status, {
       kind,
@@ -140,7 +141,7 @@ export function relatedRows(state: QualityState, extras: Fixture[]): Related[] {
       sourceReferenceId: approval,
       ...dates,
     });
-    const target = { type: 'route', path: '/approvals/' + approval };
+    const target = { type: 'route', path: recordPath('approvals', approval) };
     const body = label(key);
     const deliveryId = add('notificationDeliveries', key, {
       notificationId,
@@ -155,7 +156,9 @@ export function relatedRows(state: QualityState, extras: Fixture[]): Related[] {
         status === 'failed'
           ? {
               category: 'permanent',
-              code: 'QUALITY_FAILURE',
+              // The delivery log shows an error's code; the plugin replaces
+              // its message with a fixed one.
+              code: body,
               message: body,
             }
           : null,

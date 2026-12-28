@@ -1191,6 +1191,77 @@ describe('CRM opportunity follow-up', () => {
     }
   });
 
+  // 17:00 on 15 January in Los Angeles, 01:00 the next day in UTC: what a
+  // demo import before plain days, or the API, left as a close date.
+  it('reads a close date stored with a time as its business day', async () => {
+    const enabled = vi
+      .spyOn(service, 'assistantEnabled')
+      .mockResolvedValue(true);
+    const { timeZone } = await service.settings();
+    await service.saveSettings(actor('admin'), {
+      timeZone: 'America/Los_Angeles',
+    });
+    try {
+      const { opportunity } = await deal('带时间的成交日期');
+      const hold = (expectedCloseAt: string) =>
+        service.save(
+          actor('rep'),
+          'opportunities',
+          { expectedCloseAt },
+          opportunity.id,
+        );
+      const suggest = async (value: string) => {
+        const { evaluator, prompts } = following({
+          ...advance,
+          stage: null,
+          recommendation: 'continue',
+          updates: [
+            { field: 'expectedCloseAt', value, reason: '客户改了时间' },
+          ],
+          approvals: [],
+        });
+        await evaluator.request(actor('rep'), opportunity.id);
+        await evaluator.idle();
+        const card = await latestOpportunityEvaluation(
+          service,
+          actor('rep'),
+          opportunity.id,
+        );
+        return { evaluator, card: card!, prompt: prompts.at(-1) };
+      };
+      await hold('2027-01-16T01:00:00.000Z');
+      // The day it holds already: nothing to change.
+      const same = await suggest('2027-01-15');
+      expect(same.card.ai.result?.updates).toEqual([]);
+      expect(same.prompt).toContain('2027-01-15');
+      expect(same.prompt).not.toContain('2027-01-16');
+      // Another day: offered, from the day the record's page shows.
+      const next = await suggest('2027-01-16');
+      expect(next.card.ai.result?.updates).toMatchObject([
+        { value: '2027-01-16', current: '2027-01-15' },
+      ]);
+      await next.evaluator.decide(
+        actor('rep'),
+        opportunity.id,
+        next.card.id,
+        'accept',
+        ['expectedCloseAt'],
+      );
+      // The accepted day still stands when it is held with a time, so with
+      // nothing new another day is not offered.
+      await hold('2027-01-17T01:00:00.000Z');
+      expect((await suggest('2027-01-20')).card.ai.result?.updates).toEqual([]);
+      // Moved to another day by hand since, it no longer does.
+      await hold('2027-01-18T01:00:00.000Z');
+      expect(
+        (await suggest('2027-01-20')).card.ai.result?.updates,
+      ).toMatchObject([{ value: '2027-01-20', current: '2027-01-17' }]);
+    } finally {
+      await service.saveSettings(actor('admin'), { timeZone });
+      enabled.mockRestore();
+    }
+  });
+
   // The terms the model lists are checked by the code: an approval it names
   // covers a term only when that approval is approved (or pending); one it
   // names that was rejected marks the term rejected, which holds the deal
@@ -1406,6 +1477,7 @@ describe('CRM opportunity follow-up', () => {
         actor('manager'),
         toText(rejected.id),
         'reject',
+        'No',
       );
       const { evaluator: again } = following({
         ...advance,
@@ -1497,8 +1569,8 @@ describe('CRM opportunity follow-up', () => {
         'discount',
         'commitment',
       ]);
-      // The discount kept, sent to the default approver; the commitment
-      // left out.
+      // The discount kept, submitted for the flow to find who decides; the
+      // commitment left out.
       const accepted = await evaluator.decide(
         actor('rep'),
         opportunity.id,
@@ -1517,17 +1589,18 @@ describe('CRM opportunity follow-up', () => {
         status: 'pending',
         ownerId: 'rep',
       });
-      expect(approval.approverId).toBeTruthy();
-      expect(approval.approverId).not.toBe('rep');
+      // Without the Approvals plugin here, whom it waits on is set by hand.
+      await database
+        .query()
+        .updateTable('crmApprovals')
+        .set({ approverId: 'manager' })
+        .where('id', '=', approvalId)
+        .execute();
       // The decision asks for the deal to be followed up again.
       const decided = vi.fn();
       service.approvalDecided = decided;
       try {
-        await service.approvalAction(
-          actor(toText(approval.approverId)),
-          approvalId,
-          'approve',
-        );
+        await service.approvalAction(actor('manager'), approvalId, 'approve');
         expect(decided).toHaveBeenCalledWith(
           expect.anything(),
           expect.objectContaining({ id: approvalId, status: 'approved' }),
@@ -1571,6 +1644,74 @@ describe('CRM opportunity follow-up', () => {
       );
     },
   );
+
+  it('gives the follow-up and the review the custom fields turned on, as "Label: value"', async () => {
+    const enabled = vi
+      .spyOn(service, 'assistantEnabled')
+      .mockResolvedValue(true);
+    try {
+      const region = { key: 'cf_airegion', label: 'AI region', type: 'text' };
+      const hidden = { key: 'cf_aihidden', label: 'AI hidden', type: 'text' };
+      const nickname = {
+        key: 'cf_ainickn1',
+        label: 'AI nickname',
+        type: 'text',
+      };
+      const current = await service.customFields();
+      const own = (list: { deleted?: boolean }[]) =>
+        list.filter((f) => !f.deleted);
+      await service.saveCustomFields(actor('admin'), {
+        companies: [...own(current.companies), region, hidden],
+        contacts: [...own(current.contacts), nickname],
+      });
+      const { company, contact, opportunity } = await deal('自定义字段跟进');
+      await service.save(
+        actor('rep'),
+        'companies',
+        {
+          customFields: { [region.key]: 'North', [hidden.key]: 'off-canary' },
+        },
+        company.id,
+      );
+      await service.save(
+        actor('rep'),
+        'contacts',
+        { customFields: { [nickname.key]: 'Kim' } },
+        contact.id,
+      );
+      // Turned off: its value stays on the record but goes to no model.
+      await service.saveCustomFields(actor('admin'), {
+        companies: [
+          ...own(current.companies),
+          region,
+          { ...hidden, archived: true },
+        ],
+      });
+      const { evaluator, prompts } = following(advance);
+      await evaluator.request(actor('rep'), opportunity.id);
+      await evaluator.idle();
+      expect(prompts.at(-1)).toContain('AI region: North');
+      expect(prompts.at(-1)).toContain('AI nickname: Kim');
+      expect(prompts.at(-1)).not.toContain('off-canary');
+      const container = new ServiceContainer();
+      const reviewed = fakeModel(container, review);
+      const reviewer = new ApprovalReviewer(service, container);
+      const approval = await service.save(actor('rep'), 'approvals', {
+        name: '自定义字段审批',
+        opportunityId: opportunity.id,
+        topic: 'discount',
+        approverId: 'manager',
+      });
+      await service.approvalAction(actor('rep'), approval.id, 'submit');
+      await reviewer.request(actor('rep'), approval.id);
+      await reviewer.idle();
+      expect(reviewed.prompts.at(-1)).toContain('AI region: North');
+      expect(reviewed.prompts.at(-1)).toContain('AI nickname: Kim');
+      expect(reviewed.prompts.at(-1)).not.toContain('off-canary');
+    } finally {
+      enabled.mockRestore();
+    }
+  });
 
   it('reviews a submitted approval for its approver, who decides on the review', async () => {
     const enabled = vi
@@ -1734,7 +1875,12 @@ describe('CRM opportunity follow-up', () => {
       );
       // Two still wait: not yet.
       expect(await approvalsSettled(service, first)).toBeNull();
-      await service.approvalAction(actor('manager'), toText(b.id), 'reject');
+      await service.approvalAction(
+        actor('manager'),
+        toText(b.id),
+        'reject',
+        'No',
+      );
       const last = await service.approvalAction(
         actor('rep'),
         toText(c.id),
@@ -2027,6 +2173,39 @@ describe('opportunity signals', () => {
         Date.parse(daysAgo(2)),
       ),
     ).toBe(undefined);
+  });
+
+  it('takes a close or resume date as the business day it names', () => {
+    const signalAt = (
+      deal: Record<string, unknown>,
+      at: string,
+      timeZone: string,
+    ) =>
+      dealSignal(
+        { createdAt: at, ...deal },
+        [],
+        Date.parse(at),
+        undefined,
+        Date.parse(at),
+        timeZone,
+      );
+    const paused = { stage: 'paused', resumeAt: '2026-10-10T00:00:00.000Z' };
+    // The resume day starts at midnight in the business time zone, not at
+    // midnight UTC: 8:00 in Shanghai, 20:00 the evening before in New York.
+    for (const [timeZone, before, on] of [
+      ['Asia/Shanghai', '2026-10-09T15:59:00Z', '2026-10-09T16:01:00Z'],
+      ['America/New_York', '2026-10-10T03:59:00Z', '2026-10-10T04:01:00Z'],
+    ]) {
+      expect(signalAt(paused, before, timeZone)).toBe(undefined);
+      expect(signalAt(paused, on, timeZone)).toBe('resumeDue');
+      // Seven days ahead of a close date, by the same days.
+      const open = {
+        stage: 'proposal',
+        expectedCloseAt: '2026-10-17T00:00:00.000Z',
+      };
+      expect(signalAt(open, before, timeZone)).toBe(undefined);
+      expect(signalAt(open, on, timeZone)).toBe('closeDue');
+    }
   });
 
   it("puts the settings' days into the business guidance, in the AI language", () => {

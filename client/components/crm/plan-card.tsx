@@ -22,6 +22,11 @@ import {
 } from './api.js';
 import { ErrorNotice, RecordLink, Value } from './common.js';
 import { InlineField } from './inline.js';
+import {
+  customFieldAsField,
+  customFieldsOf,
+  isCustomFieldKey,
+} from './custom-field-values.js';
 import { Markdown } from './record-markdown.js';
 import { usePlanDecision, type PlanView } from './plans.js';
 
@@ -45,6 +50,9 @@ const TONES: Record<
   expired: 'muted',
   superseded: 'muted',
 };
+
+// The assistant as plans record it (server/providers/crm-agents/assistant.ts).
+const ASSISTANT_ID = 'crm-assistant';
 
 export function PlanCard({ plan }: { plan: PlanView }): ReactElement {
   const { text, language } = useCrmText();
@@ -97,10 +105,19 @@ export function PlanCard({ plan }: { plan: PlanView }): ReactElement {
       <div className='flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground'>
         <ClipboardList className='size-3.5' aria-hidden />
         <span>
-          {text('plans.meta', {
-            agent: plan.agentName ?? text('plans.agent'),
-            time: relativeTime(plan.createdAt, language, now, text('justNow')),
-          })}
+          {/* In the assistant's own conversation it needs no name. */}
+          {text(
+            plan.agentId === ASSISTANT_ID ? 'plans.ownMeta' : 'plans.meta',
+            {
+              agent: plan.agentName ?? text('plans.agent'),
+              time: relativeTime(
+                plan.createdAt,
+                language,
+                now,
+                text('justNow'),
+              ),
+            },
+          )}
         </span>
         <StatusBadge tone={TONES[plan.status]} className='ml-auto'>
           {text(`plans.status.${plan.status}`)}
@@ -280,6 +297,40 @@ function PlanStep({
       : fields.find((f) => f.key === key);
   const revisable = (key: string): boolean =>
     editable && (step.op !== 'lead.release' || key === 'reason');
+  // The custom fields a step writes (one `customFields` value, merged key
+  // by key into the record's), each a change of its own under its label;
+  // revising one writes it back among the others.
+  const custom = customFieldsOf(meta, entity, {
+    archived: true,
+    deleted: true,
+  });
+  const objectOf = (value: unknown): Record<string, unknown> =>
+    value && typeof value === 'object' && !Array.isArray(value)
+      ? (value as Record<string, unknown>)
+      : {};
+  const written = objectOf(
+    check?.changes.find((c) => c.field === 'customFields')?.to,
+  );
+  const changes = (check?.changes ?? []).flatMap((change) => {
+    if (change.field !== 'customFields') return [change];
+    const before = objectOf(change.from);
+    return Object.keys(written)
+      .filter(
+        (key) =>
+          JSON.stringify(written[key] ?? null) !==
+          JSON.stringify(before[key] ?? null),
+      )
+      .map((key) => ({
+        field: key,
+        from: before[key] ?? null,
+        to: written[key],
+      }));
+  });
+  const customOf = (key: string) => custom.find((f) => f.key === key);
+  const reviseCustom =
+    onRevise &&
+    (async (values: Record<string, unknown>) =>
+      onRevise({ customFields: { ...written, ...values } }));
   return (
     <li
       className={`flex gap-2.5 rounded-md border border-border bg-card p-3 ${removed ? 'opacity-55' : ''}`}
@@ -321,9 +372,9 @@ function PlanStep({
             <StepMail mail={check.mail} step={step} removed={removed} />
           </div>
         ) : null}
-        {check?.changes.length ? (
+        {changes.length ? (
           <dl className='contents'>
-            {check.changes.map((change, index) => (
+            {changes.map((change, index) => (
               <div key={change.field} className='contents'>
                 <dt
                   className={`text-muted-foreground ${index === 0 ? 'mt-1' : ''}`}
@@ -332,21 +383,35 @@ function PlanStep({
                     change.field,
                   )
                     ? text(`plans.${change.field}`)
-                    : text(fieldLabelKey(entity, change.field), {
-                        defaultValue: change.field,
-                      })}
+                    : isCustomFieldKey(change.field)
+                      ? // Its label once the definitions have loaded.
+                        (customOf(change.field)?.label ?? '')
+                      : text(fieldLabelKey(entity, change.field), {
+                          defaultValue: change.field,
+                        })}
                 </dt>
                 <dd
                   className={`min-w-0 break-words ${index === 0 ? 'mt-1' : ''}`}
                 >
                   <StepValue
                     entity={entity}
-                    field={fieldOf(change.field)}
+                    field={
+                      customOf(change.field)
+                        ? customFieldAsField(customOf(change.field)!)
+                        : fieldOf(change.field)
+                    }
                     name={change.field}
+                    label={customOf(change.field)?.label}
                     from={change.from}
                     to={change.to}
                     titles={titles}
-                    onRevise={revisable(change.field) ? onRevise : undefined}
+                    onRevise={
+                      !revisable(change.field)
+                        ? undefined
+                        : customOf(change.field)
+                          ? reviseCustom
+                          : onRevise
+                    }
                   />
                 </dd>
               </div>
@@ -416,6 +481,7 @@ function StepValue({
   entity,
   field,
   name,
+  label,
   from,
   to,
   titles,
@@ -424,6 +490,8 @@ function StepValue({
   entity: Entity;
   field: Field | undefined;
   name: string;
+  // A custom field's label, which no translation key holds.
+  label?: string;
   from: unknown;
   to: unknown;
   titles: Record<string, string>;
@@ -458,9 +526,10 @@ function StepValue({
             record={{ id: '', [name]: to } as unknown as CrmRecord}
             field={field}
             lookup={titles}
-            label={toText(
-              text(fieldLabelKey(entity, name), { defaultValue: name }),
-            )}
+            label={
+              label ??
+              toText(text(fieldLabelKey(entity, name), { defaultValue: name }))
+            }
             editable
             plain
             onSave={async (value) => onRevise({ [name]: value })}

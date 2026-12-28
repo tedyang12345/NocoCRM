@@ -26,14 +26,17 @@
 # i18n:
 #   defaultLocale: zh-CN
 
-# Limits every /api request meets before its route, each off until set. bodyLimit refuses a larger body with 413
-# BODY_TOO_LARGE; a route may set its own, usually smaller, limit. timeout answers 503 REQUEST_TIMEOUT when a handler
-# has not produced its response in time; a streaming response that has started is not cut off. rateLimit allows max
-# requests per window from each client address and answers 429 RATE_LIMITED with Retry-After; GET /api/healthz is
-# exempt. Counters live in each process, so every instance counts on its own, and behind a reverse proxy the proxy is
-# the client address. API_BODY_LIMIT and API_TIMEOUT set the first two.
+# The global /api bodyLimit (API_BODY_LIMIT) defaults to 27 MiB. It runs before route limits and returns
+# 413 BODY_TOO_LARGE. This allows a 25 MiB mail attachment plus 2 MiB for the multipart form.
+# CRM attachments and WhatsApp files still have a 20 MiB file limit. When raising a disk's maxFileSizeMb,
+# raise api.bodyLimit as needed to fit chat and approval attachments plus multipart overhead.
+# Capture requests have a tighter 4 MiB limit, WhatsApp webhooks 3 MiB. CSV imports submit rows as JSON.
+# timeout (API_TIMEOUT) is off by default. It returns 503 REQUEST_TIMEOUT before a response starts.
+# rateLimit is off by default. Each process counts requests per connection address, excluding GET /api/healthz.
+# Excess requests get 429 RATE_LIMITED with Retry-After. Behind a reverse proxy clients can share its address.
+# Prefer limiting at the proxy by trusted client address. Tune the example below to observed traffic before use.
 # api:
-#   bodyLimit: 10mb
+#   bodyLimit: 27mb
 #   timeout: 30s
 #   rateLimit:
 #     max: 600
@@ -43,8 +46,14 @@
 # autoDetect defaults to false, so only explicitly declared operations are recorded.
 # The file driver rotates at UTC midnight and at the size limit. Retention is measured
 # from the archive's last write. This path writes files such as logs/audit.2026-11-26.000000.jsonl.
+# Only one application instance may write to a given directory and file prefix: give each
+# instance or process its own path.
 # Remove the comment markers to enable this example.
+# Set AUDIT_RETENTION_DAYS or use retentionDays below (integer, 7 to 3650).
+# File destinations inherit this at startup unless options.retentionDays overrides it.
+# To enforce a baseline, set config.locked: [audit.retentionDays] as shown below.
 # audit:
+#   retentionDays: 180
 #   enabled: true
 #   autoDetect: false
 #   transports:
@@ -53,7 +62,6 @@
 #       options:
 #         path: logs/audit.jsonl
 #         maxFileSizeMB: 50
-#         retentionDays: 180
 
 # Realtime defaults to inMemory when broker is omitted. An explicit broker requires adapter.
 # For local-only selection: realtime: { broker: { adapter: inMemory } }.
@@ -82,14 +90,48 @@
 #     maxPendingMessagesPerConnection: 64
 
 # Values under client are public and embedded in the SPA HTML.
-# client:
-#   personalSettings:
-#     openMode: dialog # how the account menu opens personal settings: page (default) or dialog
-#   app:
-#     title: NocoCRM # the browser tab's title, NocoCRM by default
-#     # Defaults apply only when no valid browser-local choice is saved.
-#     defaultColorScheme: system # light | dark | system
-#     defaultTheme: compact # ID from client/theme/theme-presets.ts
+client:
+  # Open personal settings from the account menu as a page (default) or dialog.
+  personalSettings:
+    openMode: page
+  app:
+    title: NocoCRM
+    # Defaults apply only when no valid browser-local choice is saved.
+    # defaultColorScheme: system # light | dark | system
+    # defaultTheme: compact # ID from client/theme/theme-presets.ts
+    # The logo: one image for every place, or its variants. light and dark are the full logo of the expanded
+    # sidebar; mark and markDark the square mark of the collapsed sidebar and the sign-in pages. dark and mark fall
+    # back to light, markDark to mark, dark, then light. A path under public/ (/assets/...) or an https:// URL.
+    # The mark (else light) is also the image of links shared elsewhere; a path becomes a full URL there once the
+    # top-level app.publicOrigin is set.
+    # logo: /assets/custom-logo.svg
+    # logo:
+    #   light: /assets/logo.png
+    #   dark: /assets/logo-dark.png
+    #   mark: /assets/logo-mark.png
+    #   markDark: /assets/logo-mark-dark.png
+    # The browser tab's icon. It replaces index.html's <link rel="icon"> elements, recognized only in that ordinary
+    # spelling, or is added after <head> when there is none.
+    # favicon: /assets/favicon.svg
+    # watermark: /assets/watermark.svg # the image behind the content; '' for none, left out for the NocoBase geometry
+  # Where the System settings entry is: sidebar (bottom of the sidebar), header (beside the account menu, the
+  # default) or none (no entry; /settings still opens). enabled: false removes the /settings pages altogether.
+  systemSettings:
+    entry: header
+    # enabled: true
+  layout:
+    # The sidebar's footer: default (two compact lines with brand, CE/Pro/EE edition badge and version, built-in
+    # default when omitted), compact (one line with brand and edition badge), false (none), or your own text.
+    # Your own text is a Professional and Enterprise feature; a Community application ignores it and keeps the default.
+    # Leave unset (or use the object form below) to change custom footer text at runtime with `config set`.
+    # sidebarFooter: default
+    # sidebarFooter:
+    #   title: Acme Cloud
+    #   subtitle: Internal platform v3.2
+    #   href: https://example.com # optional; makes the title a link
+    # The sidebar's container: sidebar (against the edge), floating (a floating card) or inset (set into the
+    # sidebar's ground, with the page as a raised card beside it; the default).
+    sidebarVariant: inset
 
 users:
   # The first administrator, created only when seeding an empty user table. Changing these values later does not
@@ -177,6 +219,35 @@ secrets:
 #     provider: resend
 #     apiKey: replace-with-the-resend-api-key
 #     from: App <noreply@example.com>
+# The ways to sign in, by name. Changes apply without a restart. username, api-key, device and bearer are on by default;
+# enabled: false turns one off. A sign-in provider's callback URL is <public URL>/api/auth/callback/<name>, or
+# <provider> instead of <name> for type: social.
+# auth:
+#   authenticators:
+#     device:
+#       enabled: false # no sign-in from the command line
+#     github:
+#       type: social
+#       provider: github # or google, microsoft, apple, gitlab, discord, slack, wechat, line
+#       clientId: replace-with-the-client-id
+#       clientSecret: replace-with-the-client-secret
+#       signUp: existing
+#     okta:
+#       type: oidc
+#       discoveryUrl: https://example.okta.com/.well-known/openid-configuration
+#       clientId: replace-with-the-client-id
+#       clientSecret: replace-with-the-client-secret
+#       signUp: existing # only people who already have an account; create, the default, adds unknown ones
+
+# API key rules, also changed on System settings › API keys › Key rules, where a value saved there overrides this file
+# until it is restored. 0 means no limit for personalMaxDays and off for idleDisableDays. API_KEYS_ALLOW_SAME_AS_ME,
+# API_KEYS_PERSONAL_MAX_DAYS, API_KEYS_PERSONAL_DEFAULT_DAYS and API_KEYS_IDLE_DISABLE_DAYS set them from the
+# environment; to keep one fixed for the deployment, list it in config.locked, such as [apiKeys.personalMaxDays].
+# apiKeys:
+#   allowSameAsMe: false # whether a person may create a key that acts as them in full
+#   personalMaxDays: 90 # the longest a personal key with permissions may live, 1-365 days; 0 sets no limit
+#   personalDefaultDays: 30 # the expiry a new personal key starts with; 90 days, or personalMaxDays when shorter
+#   idleDisableDays: 60 # disable a key unused this many days, 8-365; 0 turns it off
 
 notification:
   # provider remains a compatibility alias for type; both must match when supplied.
@@ -223,6 +294,9 @@ notification:
     # ops-dingtalk:
     #   type: dingtalk-webhook
     #   webhookUrl: https://oapi.dingtalk.com/robot/send?access_token=replace-with-the-token
+    # team-wecom:
+    #   type: wecom-webhook
+    #   webhookUrl: https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=replace-with-the-key
 
 # Mail servers users connect their own mailboxes through, on the CRM's Mail accounts page. They are separate from the
 # notification channels above. Each key is a stable name its connected accounts keep: renaming one disconnects them.
@@ -231,10 +305,8 @@ notification:
 # <origin><base path>/mail/oauth/callback, to be registered with Google or Microsoft. Restart after editing.
 # The Mail plugin's Personal settings › Mail accounts and System settings › Mail are offered too; its own Mail and
 # Team mail pages give way to the CRM's mailbox (client/plugins.ts). Finished sync and send logs are kept 90 days
-# (logRetentionDays, 0 keeps them). The common international and Chinese services by IMAP/SMTP are offered without
-# any configuration (gmail-imap, yahoo-mail, icloud-mail, zoho-mail, fastmail, tencent-exmail, aliyun-qiye, qq-mail in
-# server/config/mail.ts); add others here, or name one of those to change it (enabled: false turns it
-# off). Outlook.com connects through OAuth alone, as microsoft-365 below.
+# (logRetentionDays, 0 keeps them). No service is offered until it is added, here or on System settings › Mail
+# (enabled: false turns one off). Outlook.com connects through OAuth alone, as microsoft-365 below.
 # mail:
 #   providers:
 #     company-mail:
@@ -282,6 +354,26 @@ database:
     # An existing database another system owns sets schemaManagement: external and runs no tasks. Its titles,
     # descriptions and relations are read from database/<connection>/metadata/<name>.json unless metadataStore says otherwise.
 
+# File storage. The built-in local disk keeps files under storage/. Add an object storage disk here and point
+# default at it to store new files there; every disk is listed on the file storage settings page, where it can be
+# checked. Remove the comment markers to enable this example. Leave credentials out to use the AWS SDK's default
+# chain, such as an IAM role. For Alibaba Cloud OSS use driver: oss with region: oss-<region> and
+# credentials.accessKeyId / credentials.accessKeySecret.
+# drive:
+#   default: s3
+#   disks:
+#     s3:
+#       driver: s3
+#       bucket: my-bucket
+#       region: us-east-1
+#       # endpoint: https://s3.example.com # For an S3-compatible service; set forcePathStyle: true if it needs it.
+#       forcePathStyle: false
+#       visibility: private
+#       maxFileSizeMb: 20
+#       credentials:
+#         accessKeyId: replace-with-the-access-key-id
+#         secretAccessKey: replace-with-the-secret-access-key
+
 # Optional backup settings. Disk exclusions are relative to a named filesystem Drive disk.
 # backup:
 #   disks:
@@ -328,27 +420,76 @@ database:
 #       # connection: { host: 127.0.0.1, port: 6379 }
 
 # The jobs configuration the Scheduler plugin's schedules run on, by name. Left out, they follow jobs.default.
+# History limits can also be changed in Schedules > Configuration.
+# Changes to jobs and autoPrune require a restart.
 # scheduler:
 #   jobs: redis
+#   retentionDays: 90
+#   maxOccurrencesPerSchedule: 1000
+#   autoPrune: true
 
-# Logging, by default at info, to logs/ (app and request files, kept 7 days, 10 MB a file and 500 MB in all) and to
-# the terminal, readable in development and JSON in production. File logging is independent of terminal formatting.
-# logging:
-#   level: debug
-#   file:
-#     retentionDays: 30
-#   console:
-#     pretty: false
+# Knowledge owns one global index shared by all spaces; these are server-only instance definitions.
+# Declaring instances does not enable indexing. Select an instance and Embedding model in Knowledge's
+# global index dialog, then explicitly confirm the all-space rebuild and possible model charges.
+# Agents supplies Embedding models only; its vector collections are not used.
+# When enabling the Knowledge plugin, register defineKnowledgeConfig() in server/config/index.ts.
+# knowledge:
+#   # Optional: select an existing host jobs configuration by name; omitted follows jobs.default.
+#   # jobs: redis
+#   indexing:
+#     local:
+#       name: Local semantic index
+#       type: sqlite-vec
+#       # Relative to application storage; use one shared file on one host, not separate pod-local files.
+#       file: knowledge/vectors.sqlite
+#     shared:
+#       name: Shared PostgreSQL index
+#       type: pgvector
+#       # Supply real credentials privately. An administrator must install vector and create this schema.
+#       url: postgresql://kb_user:replace-with-the-password@127.0.0.1:5432/knowledge
+#       schema: knowledge_index
+#       # Deployment-owned generation table prefix (default: knowledge); not a page setting.
+#       table: knowledge
+#       # Optional TLS settings; ca/cert/key are PEM contents, not file paths.
+#       # ssl:
+#       #   rejectUnauthorized: true
+#       #   ca: replace-with-the-ca-pem
+#       #   cert: replace-with-the-client-certificate-pem
+#       #   key: replace-with-the-client-private-key-pem
 
-# The runtime configuration store is off by default (none): set type to database (or APP_CONFIG_STORE=database) to save
-# settings changed at runtime through /api/config or `config set --target store` on the default database connection.
-# Configure this section only as a deployment operator.
+# Mail is registered by default with its own pages: Mailboxes in the navigation, with Team mailboxes and
+# Mail settings inside it, and System settings › Mailboxes. Administrators add mail providers in
+# System settings, and can change one written here there too. Finished sync and send logs are kept 90 days
+# (logRetentionDays, 0 keeps them).
+# See .agents/skills/nocobase-app-plugin-mail/references/configuration-and-accounts.md.
+mail:
+  providers: {}
+
+# File logging is independent of terminal formatting.
+logging:
+  level: info
+  file:
+    enabled: true
+    retentionDays: 7
+    name: app
+    maxFileSizeMB: 10
+    maxTotalSizeMB: 500
+  loggers:
+    request:
+      file:
+        name: request
+  console:
+    enabled: true
+    # Set true for human-readable terminal output.
+    pretty: false
+
+# The runtime configuration store is on by default (database): settings changed at runtime, by a plugin's settings page
+# or `config set --target store`, are saved on the default database connection. Set type to none, or APP_CONFIG_STORE=none,
+# to turn it off. Configure this section only as a deployment operator.
 # config:
 #   store:
-#     type: database # none (default), database, or file. Hosted configuration requires database or none.
-#     path: storage/config-store.yml
-#     shared: false
-#   locked: [logging.level]
+#     type: database # database (default), another registered store, or none.
+#   locked: [audit.retentionDays, apiKeys.personalMaxDays]
 #   notifier:
 #     adapter: inProcess # a registered adapter that reaches every instance, such as one a cluster plugin provides
 #   sync:

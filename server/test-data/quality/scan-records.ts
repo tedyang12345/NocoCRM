@@ -84,6 +84,9 @@ export function scanRecords(state: QualityState, password?: string) {
     key: 'quality/chat.txt',
     size: sampleText('chat-file').length,
     uploaderId: rep,
+    // Sent in a conversation: the Agents plugin deletes an old file that never
+    // was, a minute after the start.
+    conversationId: id('conversation-representative'),
   });
   add('agConversationLinks', 'link', {
     conversationId: id('conversation-representative'),
@@ -190,7 +193,7 @@ export function scanRecords(state: QualityState, password?: string) {
     const key = 'quality-' + kind.toLowerCase() + '-edit';
     const ruleId = add('authorization' + kind + 'Rules', key, {
       key,
-      resourceType: 'composite',
+      resourceType: 'resource',
       resourceId: 'crm.leads',
       actions: JSON.stringify([
         {

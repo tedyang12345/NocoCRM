@@ -9,6 +9,7 @@ import { WhatsAppComposer } from '../../client/components/crm/whatsapp/composer.
 import type { Metadata } from '../../client/components/crm/api.js';
 import { defaultSettings } from '../../server/providers/crm/schema.js';
 import { renderCrm } from '../helpers/crm-client.js';
+import { WhatsAppCount } from '../../client/components/crm/record-layout.js';
 
 // The WhatsApp pages (client/pages/crm-whatsapp/, components/crm/whatsapp/,
 // pages/crm-whatsapp/connection.tsx): the messages as bubbles with their media,
@@ -106,6 +107,7 @@ const conversation = {
   unreadCount: 0,
   contact: customer,
   record: null,
+  canChangeLink: true,
   messages: [message('m1', '2026-10-14T08:00:00.000Z')],
   more: false,
 };
@@ -387,22 +389,22 @@ describe('the workspace', () => {
     expect(within(row).getByText(crmEn.whatsapp.kind.image)).toBeTruthy();
     // The customer wrote last: it awaits a reply.
     expect(within(row).getByText(crmEn.whatsapp.awaiting)).toBeTruthy();
-    // The conversation: its customer, and the way to link them; no New
-    // lead without the right to create leads.
+    // The conversation: its customer, and the way to link them; New lead
+    // dimmed without the right to create leads, saying so on hover.
     expect(
       await screen.findByRole('heading', { name: 'Ana Souza' }),
     ).toBeTruthy();
     const link = screen.getByText(crmEn.whatsapp.link).closest('a');
     expect(link?.getAttribute('href')).toBe('/whatsapp/c1/link?view=unlinked');
-    expect(screen.queryByText(crmEn.whatsapp.newLead)).toBe(null);
-    expect(screen.getByText('Message m1')).toBeTruthy();
-    // The number's connection, from the page's header, for an administrator.
     expect(
       screen
-        .getByText(crmEn.whatsapp.manageConnection)
-        .closest('a')
-        ?.getAttribute('href'),
-    ).toBe('/whatsapp/connection');
+        .getByText(crmEn.whatsapp.newLead)
+        .closest('button')
+        ?.getAttribute('aria-disabled'),
+    ).toBe('true');
+    expect(screen.getByText('Message m1')).toBeTruthy();
+    // The numbers' connection is System settings', not the page's header's.
+    expect(screen.queryByText(crmEn.whatsapp.manageConnection)).toBeNull();
     // No reply box for a reader who may not send.
     expect(screen.getByText(crmEn.whatsapp.composer.noPermission)).toBeTruthy();
   });
@@ -550,6 +552,63 @@ describe('the workspace', () => {
     ).toBe(null);
   });
 
+  describe('on a customer linked to a record', () => {
+    const linked = (canChangeLink: boolean) => ({
+      data: {
+        ...conversation,
+        contact: { ...customer, state: 'linked', contactId: 'k1' },
+        // Named by the header alone, whose link needs the application shell.
+        record: null,
+        canChangeLink,
+      },
+    });
+    const changes = [
+      crmEn.whatsapp.changeLink,
+      crmEn.whatsapp.dismiss,
+      crmEn.whatsapp.spam,
+    ];
+
+    it('offers the changes to a reader who may make them', async () => {
+      const user = userEvent.setup();
+      state.meta = { ...state.meta, settingsAccess: false };
+      respond({ 'whatsapp/conversations/c1': linked(true) });
+      await routes('/whatsapp/c1');
+      await user.click(
+        await screen.findByRole('button', { name: 'Actions for Ana Souza' }),
+      );
+      for (const name of changes)
+        expect(await screen.findByRole('menuitem', { name })).toBeTruthy();
+    });
+
+    it('offers no menu to a reader who may neither change nor delete', async () => {
+      state.meta = { ...state.meta, settingsAccess: false };
+      respond({ 'whatsapp/conversations/c1': linked(false) });
+      await routes('/whatsapp/c1');
+      expect(
+        await screen.findByRole('heading', { name: 'Ana Souza' }),
+      ).toBeTruthy();
+      expect(
+        screen.queryByRole('button', { name: 'Actions for Ana Souza' }),
+      ).toBe(null);
+    });
+
+    it('leaves only deleting to a reader who may delete but not change', async () => {
+      const user = userEvent.setup();
+      respond({ 'whatsapp/conversations/c1': linked(false) });
+      await routes('/whatsapp/c1');
+      await user.click(
+        await screen.findByRole('button', { name: 'Actions for Ana Souza' }),
+      );
+      expect(
+        await screen.findByRole('menuitem', {
+          name: crmEn.whatsapp.deleteConversation,
+        }),
+      ).toBeTruthy();
+      for (const name of changes)
+        expect(screen.queryByRole('menuitem', { name })).toBe(null);
+    });
+  });
+
   it('says what each empty view holds', async () => {
     respond({
       'whatsapp/conversations?view=all&page=1&pageSize=50': {
@@ -624,6 +683,44 @@ describe('changing a link', () => {
       within(dialog).getByRole('radio', { name: crmEn.whatsapp.contact }),
     );
     expect(await within(dialog).findByText('Ana Souza')).toBeTruthy();
+    expect(
+      within(dialog).getByRole('button', { name: crmEn.whatsapp.linkSubmit }),
+    ).toBeTruthy();
+  });
+
+  it('says why in place of the form to a reader who may not, come by the address', async () => {
+    await show(
+      <Routes>
+        <Route
+          path='/whatsapp/:conversationId'
+          element={
+            <Outlet
+              context={{
+                conversation: {
+                  ...conversation,
+                  contact: { ...customer, state: 'linked', contactId: 'k1' },
+                  record: { entity: 'contacts', id: 'k1', name: 'Ana Souza' },
+                  canChangeLink: false,
+                },
+                settle: () => undefined,
+                focusName: () => undefined,
+              }}
+            />
+          }
+        >
+          <Route path='link' element={<LinkConversationDialog />} />
+        </Route>
+      </Routes>,
+      '/whatsapp/c1/link',
+    );
+    const dialog = await screen.findByRole('dialog');
+    expect(
+      within(dialog).getByText(crmEn.whatsapp.linkNotAllowed),
+    ).toBeTruthy();
+    expect(within(dialog).queryByRole('radio')).toBe(null);
+    expect(
+      within(dialog).queryByRole('button', { name: crmEn.whatsapp.linkSubmit }),
+    ).toBe(null);
   });
 });
 
@@ -695,9 +792,9 @@ describe("a record's WhatsApp tab", () => {
     // The latest to write first, the other a tab away.
     expect(await screen.findByText('Message m1')).toBeTruthy();
     expect(screen.queryByText('Message m2')).toBe(null);
-    // Laid out by its own head, out of the line tabs' shared rule.
-    expect(screen.getByRole('tablist').getAttribute('data-tabs-layout')).toBe(
-      'own',
+    // A segmented switch, unlike the record's own line tabs above it.
+    expect(screen.getByRole('tablist').getAttribute('data-variant')).toBe(
+      'default',
     );
     await user.click(screen.getByRole('tab', { name: /Bruno Lima/ }));
     expect(await screen.findByText('Message m2')).toBeTruthy();
@@ -713,11 +810,33 @@ describe("a record's WhatsApp tab", () => {
       await within(drawer).findByRole('heading', { name: 'Bruno Lima' }),
     ).toBeTruthy();
     expect(
-      within(drawer)
-        .getByText(crmEn.openFullPage)
-        .closest('a')
-        ?.getAttribute('href'),
+      within(drawer).getByLabelText(crmEn.openFullPage).getAttribute('href'),
     ).toBe('/whatsapp/c1?view=all');
+  });
+});
+
+describe("a record's WhatsApp tab's count", () => {
+  it("adds up its people's messages, and says 0 when there are none", async () => {
+    const answer = (counts: number[]) =>
+      state.api.mockImplementation(async () => ({
+        data: {
+          messages: [],
+          more: false,
+          people: counts.map((messageCount) => ({ messageCount })),
+          person: null,
+        },
+      }));
+    answer([3, 2]);
+    const first = await show(
+      <WhatsAppCount entity='opportunities' id='o1' />,
+      '/',
+    );
+    expect(await screen.findByText('5')).toBeTruthy();
+    expect(state.api).toHaveBeenCalledWith('opportunities/o1/whatsappMessages');
+    first.unmount();
+    answer([]);
+    await show(<WhatsAppCount entity='leads' id='l1' />, '/');
+    expect(await screen.findByText('0')).toBeTruthy();
   });
 });
 
@@ -788,7 +907,7 @@ describe('the connection settings', () => {
   const page = (path: string) =>
     show(
       <Routes>
-        <Route path='/whatsapp/connection' element={<WhatsAppSettingsPage />}>
+        <Route path='/settings/whatsapp' element={<WhatsAppSettingsPage />}>
           <Route path='numbers/new' element={<WhatsAppNumberDialog />} />
         </Route>
       </Routes>,
@@ -798,17 +917,9 @@ describe('the connection settings', () => {
   it('asks for the app secret until it is stored, and lists the numbers with their mode', async () => {
     const user = userEvent.setup();
     respond();
-    await page('/whatsapp/connection');
-    const save = await screen.findByRole('button', {
-      name: crmEn.whatsappSettings.save,
-    });
-    expect(screen.getByText(crmEn.whatsappSettings.tokenLater)).toBeTruthy();
-    // Nothing to do and nothing delivered yet: one line says so.
-    expect(
-      await screen.findByText(crmEn.whatsappSettings.noDeliveries),
-    ).toBeTruthy();
+    await page('/settings/whatsapp');
     // The number, its mode; one holding conversations is not removed.
-    expect(screen.getByText('+1 555 0100')).toBeTruthy();
+    expect(await screen.findByText('+1 555 0100')).toBeTruthy();
     expect(
       // The company's, and the demo's, which behaves as coexistence does.
       screen.getAllByText(crmEn.whatsappSettings.modes.coexistence),
@@ -816,16 +927,20 @@ describe('the connection settings', () => {
     // The demo's number, read-only: no Check, Edit or Remove of its own.
     expect(screen.getByText('+44 7700 900123')).toBeTruthy();
     expect(screen.getByText(crmEn.whatsappSettings.demoHint)).toBeTruthy();
-    expect(screen.getAllByRole('button', { name: crmEn.remove })).toHaveLength(
-      1,
-    );
+    const menus = screen.getAllByRole('button', {
+      name: crmEn.whatsappSettings.actions,
+    });
+    expect(menus).toHaveLength(1);
     expect(
       screen
         .getByText(crmEn.whatsappSettings.addNumber)
         .closest('a')
         ?.getAttribute('href'),
-    ).toBe('/whatsapp/connection/numbers/new');
-    await user.click(screen.getByRole('button', { name: crmEn.remove }));
+    ).toBe('/settings/whatsapp/numbers/new');
+    await user.click(menus[0]);
+    await user.click(
+      await screen.findByRole('menuitem', { name: crmEn.remove }),
+    );
     expect(
       await screen.findByText(crmEn.whatsappSettings.removeInUse),
     ).toBeTruthy();
@@ -840,6 +955,18 @@ describe('the connection settings', () => {
     await user.click(
       within(dialog).getByRole('button', { name: crmEn.cancel }),
     );
+    // The app, the webhook and the processing are the second tab's.
+    await user.click(
+      screen.getByRole('tab', { name: crmEn.whatsappSettings.setup }),
+    );
+    const save = await screen.findByRole('button', {
+      name: crmEn.whatsappSettings.save,
+    });
+    expect(screen.getByText(crmEn.whatsappSettings.tokenLater)).toBeTruthy();
+    // Nothing to do and nothing delivered yet: one line says so.
+    expect(
+      await screen.findByText(crmEn.whatsappSettings.noDeliveries),
+    ).toBeTruthy();
     await user.click(save);
     expect(
       await screen.findByText(crmEn.whatsappSettings.enterSecret),
@@ -865,7 +992,7 @@ describe('the connection settings', () => {
   it('adds a number, coexistence by default, asking for its id and token', async () => {
     const user = userEvent.setup();
     respond();
-    await page('/whatsapp/connection/numbers/new');
+    await page('/settings/whatsapp/numbers/new');
     const dialog = await screen.findByRole('dialog');
     await user.click(
       within(dialog).getByRole('button', {

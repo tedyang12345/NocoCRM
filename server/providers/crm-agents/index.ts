@@ -12,13 +12,14 @@ import { crmPlansToken } from '../crm/plans/engine.js';
 import { deliverPlanOutcome } from './plan-news.js';
 import { deliverAiWork } from './ai-work-news.js';
 import { crmPlansSkill } from './skill.js';
-import { provisionSkills } from './library.js';
+import { shipSkills } from './library.js';
 import { SKILLS_DIR } from '../crm/ai-model.js';
 import { registerContextKinds } from './context.js';
 import { assistantWake, configureAssistant } from './assistant.js';
 import { crmConversationRules } from './rules.js';
 import { databaseManagerToken } from '@nocobase/db';
 import type { CrmSettings } from '../crm/schema.js';
+import { provisionChatAgents } from './chat-agents.js';
 import { provisionModelServices } from './model-services.js';
 import { namePlaceholderModel } from './placeholder-model.js';
 import { AGENT_ACTIONS, agentActionOptions } from './actions.js';
@@ -106,9 +107,18 @@ export default class CrmAgentsProvider extends ServiceProvider<Application> {
       saved?.(settings);
     };
     // A read-only demo must not provision real model credentials.
-    if (!isDemoMode(this.app.container))
-      await provisionModelServices(this.app, agents);
-    await provisionSkills(
+    if (!isDemoMode(this.app.container)) {
+      const created = await provisionModelServices(this.app, agents);
+      await provisionChatAgents(agents, database, created).catch(
+        (error: unknown) => {
+          this.app.container
+            .resolve(loggingToken)
+            .getLogger('crm-agents')
+            .warn({ error }, 'chat agents not created');
+        },
+      );
+    }
+    await shipSkills(
       agents,
       database,
       // Beside the compiled server, as the background runs read them: a

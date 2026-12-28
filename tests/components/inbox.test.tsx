@@ -1,25 +1,12 @@
 import notificationInApp from '@nocobase/app-plugin-notification-in-app/client';
 import { renderWithApp } from '@nocobase/app-testing/client';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
-import { expect, it, vi } from 'vitest';
+import { expect, it } from 'vitest';
 import metadata from '../../package.json' with { type: 'json' };
 import enUS from '../../client/locales/en-US.js';
 
 // The CRM's /inbox (client/pages/inbox.tsx): the in-app notification plugin's
-// inbox page, since template 2.0.0-beta.7, with the CRM's registry and
-// source. The AI's suggestions are left out here (their registry is the
-// plugin's notifications alone), so the page lists the plugin's messages.
-
-vi.mock('../../client/components/crm/inbox-decisions.js', async () => {
-  const { infoCategory } =
-    await import('@nocobase/app-plugin-notification-in-app/client');
-  return {
-    useCrmInboxRegistry: () => ({
-      registry: { renderers: [], feeds: [], categories: [infoCategory] },
-      key: 'notifications',
-    }),
-  };
-});
+// inbox page in the CRM's record drawer, listing the plugin's messages.
 
 const { default: InboxPage } = await import('../../client/pages/inbox.js');
 
@@ -66,11 +53,6 @@ it("lists the plugin's messages and marks one read when it is opened", async () 
         return json({ data: { count: 1 } });
       if (url.pathname.endsWith('/notificationInApp/messages'))
         return json({ data: messages, meta: {} });
-      // What the CRM knows of the items (none of them is the CRM's) and what
-      // waits on the reader.
-      if (url.pathname.endsWith('/notices')) return json({ data: [] });
-      if (url.pathname.endsWith('/decisions'))
-        return json({ data: [], meta: { total: 0, pending: 0 } });
       return json({
         data: { ...messages[0], readAt: '2026-10-01T10:00:00.000Z' },
       });

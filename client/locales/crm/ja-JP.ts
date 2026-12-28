@@ -1,9 +1,24 @@
-import type { CrmWording } from './index.js';
+import { crmEn, type CrmWording } from './index.js';
 
 // The CRM's copy in ja-JP: the same keys as `wording` in ./index.ts,
 // a string each. A key added there is added here too, or the type check
 // fails.
 export const crmJaJP: CrmWording = {
+  // The foreign-trade desk (./index.ts). Its labels are the English copy
+  // until this language's own are written; what is written here is the page
+  // title, the four object names and the new-record heading.
+  trade: {
+    ...crmEn.trade,
+    title: '海外貿易',
+    objects: {
+      ...crmEn.trade.objects,
+      products: '製品',
+      quotations: '見積書',
+      orders: '注文',
+      payments: '入金',
+    },
+    newRecord: '{{object}}を新規作成',
+  },
   conversionRate: 'コンバート率',
   uncontacted: '初回連絡待ちのリード',
   uncontactedCard: '新規リード',
@@ -35,6 +50,21 @@ export const crmJaJP: CrmWording = {
   opportunityName: '{{name}}の商談',
   workspace: '営業ワークスペース',
   dashboard: 'ホーム',
+  gate: {
+    noPermission: 'あなたのロールではこの操作はできません。',
+    notOwn: {
+      leads: '自分が担当するリードでのみ操作できます。',
+      companies: '自分が担当する会社でのみ操作できます。',
+      contacts: '自分が担当する連絡先でのみ操作できます。',
+      opportunities: '自分が担当する商談でのみ操作できます。',
+      tasks: '自分が担当するタスクでのみ操作できます。',
+      approvals: '自分が申請した承認でのみ操作できます。',
+      record: '自分が担当するレコードでのみ操作できます。',
+    },
+  },
+  approvalCenter: {
+    openRequest: '申請を開く',
+  },
   greeting: {
     morning: 'おはようございます、{{name}}さん',
     afternoon: 'こんにちは、{{name}}さん',
@@ -49,71 +79,14 @@ export const crmJaJP: CrmWording = {
   reportSections: 'レポートのセクション',
   reportsTitle: 'レポート',
   keyFigures: '主要指標',
-  mailManageAccounts: 'メールアカウントを管理',
   dock: {
     placeholder: '何でも質問してください…',
     attach: 'ファイルを添付',
     model: 'モデル',
-    placeholderFor: {
-      leads: 'このリードについて何でも質問してください…',
-      opportunities: 'この商談について何でも質問してください…',
-      companies: 'この会社について何でも質問してください…',
-      contacts: 'この連絡先について何でも質問してください…',
-      tasks: 'このタスクについて何でも質問してください…',
-      approvals: 'この承認について何でも質問してください…',
-    },
-    open: 'AI に質問',
     suggestions: 'おすすめの質問',
     q: {
       home: {
         analyze: '営業状況を分析してレポートを作成',
-      },
-      leads: {
-        first: '最初に連絡すべき新規リードは？',
-        quiet: 'しばらく動きのないリードは？',
-      },
-      opportunities: {
-        closing: '今月クローズ予定の商談は？',
-        risk: 'リスクのある商談は？',
-      },
-      companies: {
-        quiet: '最近連絡していない会社は？',
-      },
-      contacts: {
-        quiet: '最近連絡を取っていない人は？',
-      },
-      tasks: {
-        overdue: '期限切れのタスクは？',
-        week: '今週の予定は？',
-      },
-      approvals: {
-        waiting: '自分の承認待ちは？',
-      },
-      lead: {
-        next: 'このリードは追う価値がありますか？次のステップは？',
-        summary: 'このリードを要約',
-        email: 'フォローアップメールを下書き',
-      },
-      opportunity: {
-        missing: 'この商談を進めるために足りないものは？',
-        risk: 'この商談のリスクは？',
-        progress: '最近の進捗を要約',
-      },
-      company: {
-        latest: 'この会社の最新状況は？',
-        contacts: '主要な連絡先は誰ですか？',
-        deals: '進行中の商談は？',
-      },
-      contact: {
-        exchanges: 'この人とのやり取りを要約',
-        deals: 'この人が関わっている商談は？',
-        email: 'フォローアップメールを下書き',
-      },
-      task: {
-        prepare: 'このタスクの準備を手伝って',
-      },
-      approval: {
-        decide: 'この申請は承認すべきですか？',
       },
     },
   },
@@ -129,6 +102,8 @@ export const crmJaJP: CrmWording = {
     retry: '再試行',
     showAllIn: '{{list}}のすべて（{{count}} 件）',
     answering: 'AI が回答中…',
+    noAnswer:
+      'AI から回答がありませんでした。検索結果に戻って、もう一度質問してください。',
     backToResults: '検索結果に戻る',
     continueAsking: '続けて質問',
     askAbout: 'AI に質問：{{text}}',
@@ -174,8 +149,6 @@ export const crmJaJP: CrmWording = {
     partial: 'メールプロバイダーが次の宛先を拒否しました：{{recipients}}。',
     unknown:
       'メールが送信されたか確認できませんでした。再送信する前にメールボックスを確認してください。',
-    failed:
-      'メールを送信できませんでした。メールボックスで配信結果を確認してください。',
     logFailed:
       'メールは送信されましたが、その後の処理を完了できませんでした。ページを更新してもう一度お試しください。',
     noAccount:
@@ -353,12 +326,12 @@ export const crmJaJP: CrmWording = {
       title: '設定',
       chatModels: '利用できるモデル',
       chatModelsHint:
-        '会話はこれらのモデルで回答します。選択しない場合は、有効なサービスのすべてのモデル（後から追加されたものも含む）が提供されます。',
-      allModels: '有効なすべてのモデル',
+        '会話はこれらのモデルで回答します。有効なモデルサービスのチャットモデルから選べます。',
+      chatModelsRequired: 'モデルを 1 つ以上選択してください。',
       startModel: '既定のモデル',
       startModelHint:
         '新しい会話はこのモデルで始まります。会話中に切り替えられます。',
-      startModelAuto: '自動（{{model}}）',
+      startModelAuto: '自動（最初に利用できるモデル）',
       noMatchingModels: '一致するモデルはありません',
       modelsSummary: '{{count}} 個のモデル · 既定 {{model}}',
       model: 'モデル',
@@ -378,7 +351,7 @@ export const crmJaJP: CrmWording = {
     manualNoteTasksAgent:
       'スイッチがオフでも、タスクの担当者または参加者はタスク上でいつでも {{agent}} を実行できます。',
     decides:
-      '提案のみを行い、採用するかどうかは担当者が受信トレイで判断します。',
+      '提案のみを行い、採用するかどうかは担当者が「判断待ち」で判断します。',
     decidesTasks:
       '何も変更しません。タスクの担当者と参加者がタスク上で内容を確認し、説明に書き込むことができます。',
     decidesSignals:
@@ -499,10 +472,8 @@ export const crmJaJP: CrmWording = {
     sent: 'メールを送信しました。提案は採用済みになりました。',
     openComposer: 'メール作成画面で編集',
     addCc: 'CC',
-    notReady: '先に宛先、件名、本文を入力してください。',
     noMailbox:
       'メールボックスを接続するとここから送信できます。今は下書きをコピーしてください。',
-    noIdentity: 'このメールボックスには送信に使えるアドレスがありません。',
   },
   approvalQuick: {
     titlePlaceholder: '承認の内容',
@@ -511,7 +482,6 @@ export const crmJaJP: CrmWording = {
     searchDeals: '商談を検索…',
     saveDraft: '下書きを保存',
     submit: '申請',
-    approverFirst: '申請するには承認者を選択してください',
   },
   companyGroups: {
     general: '概要',
@@ -535,9 +505,9 @@ export const crmJaJP: CrmWording = {
   regionSearch: '省・州または国を検索…',
   regionNoMatch: 'その名前の省・州または国は見つかりません',
   loadMore: 'さらに読み込む',
+  loadMoreFailed: 'これ以上読み込めませんでした。',
   justNow: 'たった今',
   tabScope: {
-    followUps: 'Follow-ups of this {{entity}}',
     tasks: 'この{{entity}}に関連するタスク',
     approvals: 'この{{entity}}の承認',
     contacts: 'この{{entity}}の連絡先',
@@ -547,7 +517,11 @@ export const crmJaJP: CrmWording = {
   },
   detailsGroup: '詳細',
   requiredField: 'この項目は必須です',
+  invalidEmail: '有効なメールアドレスを入力してください',
+  nonNegative: '0 以上の数値を入力してください',
+  invalidNumber: '数値を入力してください',
   openWebsite: 'Web サイトを新しいタブで開く',
+  openLink: 'リンクを新しいタブで開く',
   openLinkedin: 'LinkedIn を新しいタブで開く',
   noTasks: 'タスクはまだありません',
   noTasksOnDay: 'この日のタスクはありません',
@@ -635,6 +609,7 @@ export const crmJaJP: CrmWording = {
       accepted: '採用済み',
       dismissed: '無視済み',
       superseded: '置き換え済み',
+      lapsed: '無効',
       failed: '失敗',
       done: '対応済み',
     },
@@ -845,7 +820,17 @@ export const crmJaJP: CrmWording = {
   mine: '自分の担当',
   involved: '自分の',
   listScope: '対象範囲',
-  team: 'チーム',
+  approvalTabs: {
+    all: 'すべて',
+    asked: '自分の申請',
+    waiting: '承認待ち',
+    decided: '自分が判断済み',
+    empty: {
+      asked: 'まだ承認を申請していません。',
+      waiting: 'あなたの承認を待つ申請はありません。',
+      decided: 'まだ判断した申請はありません。',
+    },
+  },
   search: 'レコードを検索…',
   filterList: 'このリストを絞り込む',
   filterIn: '{{list}}を絞り込み…',
@@ -986,7 +971,6 @@ export const crmJaJP: CrmWording = {
     title: 'AI レビュー',
     running: 'AI が申請をレビューしています…',
     failed: 'AI はレビューできませんでした',
-    superseded: '承認画面で直接判断済み',
     working: 'レビュー中',
     again: 'AI レビューを再実行',
     retired: {
@@ -1052,7 +1036,7 @@ export const crmJaJP: CrmWording = {
   },
   decisionHint: {
     submit:
-      '{{approver}} に送られ、判断を待ちます。申請後は編集できず、取り下げのみ可能です。',
+      '営業マネージャーに送られ、いずれか 1 人が判断します。申請後は編集できず、取り下げのみ可能です。',
     withdraw:
       '承認者は対応しなくなります。申請は「取り下げ済み」に戻り、編集して再申請できます。',
     approve: 'コメントは任意です。判断は確定し、申請者に通知されます。',
@@ -1076,10 +1060,19 @@ export const crmJaJP: CrmWording = {
   leadConversionRate: 'リードのコンバート率',
   teamSection: 'チーム',
   scopeMine: '自分',
-  scopeTeam: 'チーム',
   newLeads: '今月の新規リード',
   convertedLeads: '今月のコンバート',
   pooledLeads: 'リードプール',
+  // Dragging a board's cards, for screen readers (board-drag.ts).
+  boardDrag: {
+    card: 'カード',
+    instructions:
+      'スペースキーでカードを持ち上げ、左右の矢印キーで列を移動し、もう一度スペースキーで置きます。Esc キーでキャンセルします。',
+    pickedUp: '{{name}} を {{column}} から持ち上げました',
+    movedOver: '{{name}} は {{column}} の上にあります',
+    dropped: '{{name}} を {{column}} に置きました',
+    cancelled: '{{name}} の移動をキャンセルしました',
+  },
   // The lead pool (lead-pool.tsx).
   pool: {
     tab: 'プール',
@@ -1144,7 +1137,7 @@ export const crmJaJP: CrmWording = {
       shown: '「{{title}}」に対する {{agent}} の提案',
     },
     replaced:
-      '「{{title}}」に対するこの提案は、より新しい提案に置き換えられました。新しい提案はレコードと受信トレイにあります。',
+      '「{{title}}」に対するこの提案は、より新しい提案に置き換えられました。新しい提案はレコードと「判断待ち」にあります。',
   },
   agentWork: {
     names: {
@@ -1196,8 +1189,6 @@ export const crmJaJP: CrmWording = {
   agentConversationSource: 'CRM',
   agentSearchSource: 'CRM 検索',
   authz: {
-    group: 'CRM',
-    capabilities: 'CRM の機能',
     sales: '営業の機能',
     roles: {
       salesManager: '営業マネージャー',
@@ -1217,25 +1208,25 @@ export const crmJaJP: CrmWording = {
     pages: {
       home: 'ホーム',
       record: 'レコードページ',
-      decisions: '受信トレイの AI 提案',
+      decisions: '判断待ち',
       agents: 'Agents',
       runnerAgents: 'エージェント（ランナーから）',
       reports: 'レポート',
-      agentChat: 'AI 会話',
       whatsapp: 'WhatsApp',
     },
   },
   inbox: {
-    suggestions: 'AI 提案',
-    showHandled: '対応済みの提案を表示',
-    hideHandled: '非表示',
-    noHandled: '対応済みの提案はまだありません。',
+    suggestions: '判断待ち',
   },
   decisions: {
-    empty: '対応待ちのものはありません。',
+    waiting: '未対応',
     handled: '対応済み',
+    handledWindow:
+      '直近 {{days}} 日分のみ表示しています。それより前のものは各レコードで確認できます。',
+    description:
+      'バックグラウンドで Agents が行った作業の成果です。あなたの判断を待っています。',
+    empty: '対応待ちのものはありません。',
   },
-  settings: '一般',
   leadCapture: {
     aiTab: 'AI で整理',
     formTab: 'フォームに入力',
@@ -1339,35 +1330,18 @@ export const crmJaJP: CrmWording = {
       'テキストが変更されました。整理し直すと商談が置き換えられます。',
     create: '商談を作成',
   },
-  settingsDescription: '既定値とリマインダー。',
   business: '既定値',
-  reminders: 'リマインダー',
+  timeLimits: '期限設定',
   guidance: '業務ガイダンス',
-  guidanceHint:
-    'すべての会話と、すべてのフォローアップ、レビュー、準備で AI が基にする内容です：自社について、エディションと価格、フォローアップのタイミング、承認を求めるタイミングなど。Markdown 対応。',
+  guidanceHint: 'Agent が従う自社情報、価格、フォローアップのルールです。',
   guidanceShipped:
-    '既定のガイダンスです。リマインダーの日数と AI 作業言語に従います。',
+    '既定のガイダンスです。期限設定の日数と AI 作業言語に従います。',
   guidanceCustom:
     '保存したガイダンスを使用中です。「既定に戻す」で既定のガイダンスに戻せます。',
   guidanceRestore: '既定に戻す',
   guidanceRestoreTitle: '業務ガイダンスを既定に戻しますか？',
   guidanceRestoreHint:
     'ここに書いた内容は既定のテンプレートに置き換えられ、すぐに保存されます。元に戻すことはできません。',
-  notifications: {
-    heading: 'アプリ内通知',
-    notifyApprovals: '承認の通知',
-    notifyApprovalsHint:
-      '申請が提出または取り下げられたときは承認者に、承認または却下されたときは申請者に通知します。',
-    notifyRecordChanges: 'レコード変更の通知',
-    notifyRecordChangesHint:
-      'レコードの担当者が変わったときは新しい担当者に、タスクの参加者が招待・削除されたときやタスクの日程変更・キャンセル時には参加者に、AI が会社のニュースを見つけたときはその会社を担当する営業に通知します。',
-    notifyComments: 'コメントの通知',
-    notifyCommentsHint:
-      'コメントで @メンションされた同僚と、スレッドに返信があったときはそのスレッドに書き込んだ全員に通知します。',
-    notifyTaskReminders: 'タスクのリマインダー',
-    notifyTaskRemindersHint:
-      '時刻が設定されたタスクの開始前に、担当者と参加者に通知します。日付のみのタスクは通知されません。',
-  },
   settingsSaved: '設定を保存しました',
   searchRecords: '入力して検索',
   noMatches: '一致するレコードがありません',
@@ -1398,7 +1372,8 @@ export const crmJaJP: CrmWording = {
   cancelTaskDescription:
     'キャンセル済みとしてマークされ、参加している同僚に通知されます。後で再開できます。',
   completeTaskOf: '完了：{{name}}',
-  newApproval: '承認を申請',
+  newApproval: '新規承認',
+  newApprovalOwnerOnly: 'この商談の担当者だけが承認を作成できます。',
   linkExisting: '既存のレコードを関連付け',
   opportunitySuffix: 'の商談',
   conversionImpact:
@@ -1415,8 +1390,7 @@ export const crmJaJP: CrmWording = {
     noOpenOpportunity: '見込みありまたは顧客で、進行中の商談なし',
     staleLeads: '{{days}} 日以上接触がなく、予定もなし',
     pooledLeads: '担当者がいないリード。誰でも引き受けられます',
-    staleLeadsRecall:
-      '{{days}} 日以上接触がなく、予定もなし。毎日プールに戻ります',
+    staleLeadsRecall: '{{days}} 日以上接触・予定なし。プールに戻ります',
     staleCompanies: '{{days}} 日以上接触なし',
     staleOpportunities: '{{days}} 日以上接触がなく、予定もなし',
     newLeads: '今月作成されたリード',
@@ -1448,6 +1422,8 @@ export const crmJaJP: CrmWording = {
   addToOpportunity: '追加',
   yourDecision: '自分の承認待ち',
   youApprove: 'あなたが承認者です',
+  approversAnyOne: '{{names}}（いずれか 1 名の承認で可）',
+  approversShort: '{{name}} ほか、計 {{total}} 名（いずれか）',
   joinOpportunityTitle: '{{name}} をこの商談に追加',
   joinOpportunityHint: 'この人物が商談で果たす役割を選択してください。',
   removeContactTitle: '{{name}} をこの商談から外しますか？',
@@ -1479,8 +1455,13 @@ export const crmJaJP: CrmWording = {
   editValue: 'この値を編集',
   copiedValue: 'コピーしました',
   refresh: '更新',
-  moreFields: 'その他：{{fields}}',
-  fewerFields: '折りたたむ',
+  moreGroups: {
+    company: { more: '会社情報をもっと見る', fewer: '会社情報を折りたたむ' },
+    contact: {
+      more: '連絡先情報をもっと見る',
+      fewer: '連絡先情報を折りたたむ',
+    },
+  },
   showLess: '折りたたむ',
   prompts: {
     analyzeSales:
@@ -1495,14 +1476,6 @@ export const crmJaJP: CrmWording = {
       'この承認申請を確認してください。判断は下さずに、リスクと不足している情報をまとめてください。',
   },
   agentPanel: {
-    title: 'AI',
-    history: '会話',
-    newConversation: '新しい会話',
-    openFullPage: '全画面で開く',
-    close: '閉じる',
-    attachHint:
-      'ファイルを添付：AI は画像を認識し、その他のファイルは名前のみ認識します',
-    model: 'モデル',
     removePin: '{{label}} を削除',
     notSetUp:
       'アシスタントは利用できません。システム設定 → AI → モデルでモデルサービスを設定するよう管理者に依頼してください。',
@@ -1514,42 +1487,13 @@ export const crmJaJP: CrmWording = {
       '1 つのメッセージに添付できるファイルは最大 {{count}} 個です。',
   },
   agentChat: {
-    // The conversations page while the assistant is switched off.
-    switchedOff: '管理者が {{name}} を無効にしました。',
-    new: '新しい会話',
-    collapse: '折りたたむ',
-    collapseHint: '元のページに戻り、サイドパネルで会話を続けます',
-    actions: '会話の操作',
-    lastYours: 'あなた：',
-    lastFrom: '{{name}}：',
     copy: 'コピー',
     copied: 'コピーしました',
-    list: '会話',
-    startedFrom: '会話の起点',
-    aiCard: 'AI 提案',
-    archivedList: 'アーカイブ済みの会話',
-    empty: '会話はまだありません',
-    emptyDescription:
-      'レコードについて Agent に質問できます。Agent が提案する変更は、あなたの確認後に実行されます。',
-    nothingOpen: '会話を選択するか、新しく開始してください',
-    noAgent: 'Agent がまだありません',
-    noAgentDescription:
-      'システム設定 → AI → モデルでモデルサービスを設定してください。',
     manageAgents: 'モデルを設定',
-    send: '送信',
-    sending: '送信中…',
-    notSent: '未送信',
-    sendAgain: '再送信',
-    archive: 'アーカイブ',
-    restore: '復元',
-    showArchived: 'アーカイブ済みを表示',
-    hideArchived: 'アーカイブ済みを非表示',
-    noArchived: 'アーカイブ済みの会話はありません',
-    archivedNote: 'この会話はアーカイブされています。',
     unread: '未読',
-    jumpToLatest: '最新へ移動',
     untitled: '無題の会話',
-    you: 'あなた',
+    lastYours: 'あなた：',
+    lastFrom: '{{name}}：',
     working: '{{agent}}：{{step}}',
     step: {
       thinking: '考えています…',
@@ -1568,14 +1512,6 @@ export const crmJaJP: CrmWording = {
       working: '処理しています…',
       plan: '変更をプランにまとめています…',
     },
-    notFound: 'この会話は存在しません。',
-    backToList: '会話一覧に戻る',
-    retry: '再試行',
-    outcome: {
-      failed: '回答が完了しませんでした。',
-      cancelled: '回答を停止しました。',
-      interrupted: '回答が中断されました。',
-    },
     offline: {
       agentMissing: 'この Agent はもう存在しません',
       agentArchived: 'この Agent はアーカイブされています',
@@ -1587,6 +1523,7 @@ export const crmJaJP: CrmWording = {
   },
   plans: {
     agent: 'Agent',
+    ownMeta: '提案された変更 · {{time}}',
     meta: '{{agent}} が提案した変更 · {{time}}',
     status: {
       pending: '判断待ち',
@@ -1671,7 +1608,6 @@ export const crmJaJP: CrmWording = {
     },
   },
   entity: {
-    followUps: 'follow-up',
     leads: 'リード',
     companies: '会社',
     contacts: '連絡先',
@@ -1757,6 +1693,8 @@ export const crmJaJP: CrmWording = {
       spam: 'スパムとして除外済み',
     },
     linkFailed: 'そのレコードは変更できないか、すでに存在しません',
+    linkNotAllowed:
+      'リンク先のレコードを編集する権限がないため、このリンクは変更できません。',
     updateFailed: '会話を更新できませんでした',
     gone: 'この会話はもう存在しません',
     loadFailed: 'WhatsApp の会話を読み込めませんでした',
@@ -1834,6 +1772,8 @@ export const crmJaJP: CrmWording = {
   whatsappSettings: {
     title: 'WhatsApp 接続',
     description: 'Meta の Cloud API を通じて会社の WhatsApp 番号を接続します。',
+    setup: '接続設定',
+    actions: '番号の操作',
     app: 'Meta アプリ',
     appBody:
       'すべての番号の接続に使うアプリです。そのシークレットで各配信を検証し、シークレットはサーバー上にのみ保存されます。',
@@ -1943,12 +1883,11 @@ export const crmJaJP: CrmWording = {
     },
   },
   navigation: {
+    businessSettings: '業務設定',
+    customFields: 'カスタム項目',
     reports: 'レポート',
-    inbox: '受信トレイ',
-    conversations: 'すべての会話',
     records: 'レコード',
     communication: 'コミュニケーション',
-    mailbox: 'メール',
     whatsapp: 'WhatsApp',
     settings: '設定',
     users: 'ユーザー',
@@ -1959,17 +1898,17 @@ export const crmJaJP: CrmWording = {
     demoData: 'デモデータ',
     agentWork: 'Agents',
     guidance: '業務ガイダンス',
-    general: '一般',
-    approvalFlow: '承認プロセス',
     agentList: 'Agent',
     models: 'モデル',
     skills: 'スキル',
     usage: '使用量',
   },
   settingsCards: {
-    general:
-      'CRM が使うタイムゾーン、通貨、AI の言語と、CRM が送るリマインダー。',
-    approvalFlow: '承認できるユーザーと、承認がたどるステータス。',
+    businessSettings: 'CRM の既定値と期限設定。',
+    customFields: '会社と連絡先に追加した独自の項目。',
+    defaults: 'CRM が使うタイムゾーン、通貨、AI の言語。',
+    timeLimits:
+      'どれだけ前に知らせるか、連絡がないまま何日で停滞とみなすか、何日後に見直すか。',
     demoEnvironment: 'デモサイトの架空データを生成、削除、リセットします。',
     users: 'アカウント、各ユーザーのロール、招待。',
     roles: '各ロールが開けるページ、実行できる操作、表示できるレコード。',
@@ -2177,9 +2116,8 @@ export const crmJaJP: CrmWording = {
         administration: '管理',
       },
       pages: {
-        'crm-agent-chat': 'Agent との会話',
         'crm-record': 'レコードページ',
-        'crm-decisions': 'AI 提案',
+        'crm-decisions': '判断待ち',
         agents: 'Runner エージェント',
         scheduler: {
           schedules: 'スケジュールタスク',
@@ -2419,14 +2357,11 @@ export const crmJaJP: CrmWording = {
       },
       categories: {
         accounts: 'アカウント',
-        records: 'レコード',
+        records: '担当割り当て',
         tasks: 'タスク',
         comments: 'コメント',
         signals: '会社のシグナル',
-        approvals: '承認',
       },
-      switchRule:
-        '設定 › 一般 › リマインダー の「{{switch}}」がオンのときに送信されます（既定はオン）。',
       always:
         '変更した本人、削除されたレコード、無効化されたアカウントには送信されません。また、受信者がそのレコードを閲覧できる場合にのみ届きます。',
       crmLanguage:
@@ -2476,7 +2411,7 @@ export const crmJaJP: CrmWording = {
         taskStarting: {
           name: 'タスクの開始前',
           trigger:
-            '日付だけでなく時刻が設定されたタスクの開始が近づいたとき。どれだけ前に通知するかは 設定 › 一般 › リマインダー で設定します。',
+            '日付だけでなく時刻が設定されたタスクの開始が近づいたとき。どれだけ前に通知するかは 設定 › 業務設定 › 期限設定 で設定します。',
           recipients: 'タスクの担当者と参加者。',
           rule: '同じタスク・同じ開始時刻につき、1 人 1 回のみ。',
         },
@@ -2501,25 +2436,10 @@ export const crmJaJP: CrmWording = {
           recipients: '会社の担当者と、その会社の進行中の商談の担当者。',
           rule: '同じニュースにつき、1 人 1 回のみ。開くと会社の「シグナル」タブが表示されます。',
         },
-        approvalPending: {
-          name: '承認の申請',
-          trigger: '承認申請が提出されたとき。',
-          recipients: '承認者。',
-        },
         approvalWithdrawn: {
           name: '承認申請の取り下げ',
           trigger: '申請者が提出済みの申請を取り下げたとき。',
           recipients: '承認者。',
-        },
-        approvalApproved: {
-          name: '承認申請の承認',
-          trigger: '承認者が申請を承認したとき。',
-          recipients: '申請者。',
-        },
-        approvalRejected: {
-          name: '承認申請の却下',
-          trigger: '承認者が申請を却下したとき。',
-          recipients: '申請者。',
         },
       },
       variableText: {
@@ -2531,35 +2451,56 @@ export const crmJaJP: CrmWording = {
       },
     },
   },
-  approvalFlow: {
-    title: '承認プロセス',
-    description:
-      '承認できるユーザーと、承認が下書きから決定までにたどるステータス。ステータスは製品で定義されており、承認できるユーザーはお客様が設定します。',
-    approvers: {
-      title: '承認できるユーザー',
-      configure: '承認者',
-      hint: '申請者はこれらのロールとユーザーの中から承認者を選びます。いずれか 1 つに該当すれば承認者になれます。変更はその後に作成される承認に適用され、既存の承認（下書きを含む）は作成時のルールのままです。',
-      roles: 'ロール',
-      people: 'ユーザー',
-      now: '現在の承認者: {{names}}。承認者は有効なユーザーで、「承認を決定」権限を持っている必要があります。',
-      nobody:
-        '現在、承認者はいません。指定されたユーザーの中に、有効で「承認を決定」権限を持つユーザーがいません。',
-      changed: 'バージョン {{revision}}、{{time}} に {{name}} が設定。',
-      default: 'デフォルト: 営業マネージャー。',
+  customFields: {
+    add: '項目を追加',
+    edit: '項目を編集',
+    label: '項目名',
+    type: '項目の種類',
+    options: '選択肢',
+    optionsHint: '1 行に 1 つ。',
+    required: '必須',
+    requiredHint:
+      'フォームで入力が求められ、編集で空にはできません。CRM が自動で作成するレコード（リードの変換で作られる会社など）は空のままでもかまいません。',
+    status: 'ステータス',
+    on: '有効',
+    off: '無効',
+    turnOn: '有効にする',
+    turnOff: '無効にする',
+    moveUp: '上へ移動',
+    moveDown: '下へ移動',
+    actions: '項目の操作',
+    empty: 'カスタム項目はまだありません。',
+    typeLocked: '項目の種類は追加後に変更できません。',
+    offHint:
+      '無効にした項目はどこにも表示されなくなります。値は保持され、再び有効にすると戻ります。',
+    drag: 'ドラッグして並べ替え',
+    delete: '削除',
+    deleteTitle: '「{{name}}」を削除しますか？',
+    deleteHint:
+      '{{count}} 件のレコードにこの項目の値があります。削除するとそれらの値も消去され、元に戻せません。変更履歴には項目名が引き続き表示されます。',
+    deleteHintEmpty:
+      'この項目に値があるレコードはありません。削除は元に戻せません。変更履歴には項目名が引き続き表示されます。',
+    types: {
+      text: 'テキスト',
+      textarea: '長いテキスト',
+      number: '数値',
+      date: '日付',
+      select: '単一選択',
+      multi: '複数選択',
+      url: 'リンク',
     },
-    diagram: '承認プロセス図',
-    end: '終了',
-    steps: 'ステップ',
-    and: 'と',
-    who: {
-      submit:
-        '申請者。承認できるユーザーから承認者を選んだ後に申請できます。取り下げた申請は変更して再申請できます。',
-      withdraw: '申請者。申請が決定を待っている間に限ります。',
-      approve: '選ばれた承認者。申請者本人は承認者になれません。',
-      reject: '選ばれた承認者。申請者本人は承認者になれません。',
+    errors: {
+      builtInLabel: '標準の項目と同じ名前です。別の名前にしてください。',
+      field: '項目を保存できませんでした。',
+      key: '項目を保存できませんでした。ページを再読み込みしてもう一度お試しください。',
+      label: '255 文字以内で名前を入力してください。',
+      type: '種類を選択してください。',
+      options: '選択肢を 1～100 個、各 255 文字以内で入力してください。',
+      duplicateLabel: '同じ名前の項目がすでにあります。',
+      typeChanged: '項目の種類は追加後に変更できません。',
+      removed: '項目は削除できません。代わりに無効にしてください。',
+      tooMany: 'カスタム項目は 1 つのオブジェクトにつき 30 個までです。',
     },
-    final:
-      '{{states}}になると申請は終了します。再度申請するには、新しい承認を作成してください。',
   },
   signals: {
     tab: 'シグナル',
@@ -2603,7 +2544,6 @@ export const crmJaJP: CrmWording = {
       'ウォッチ中: 毎週この会社のニュースをウェブでチェックしています。クリックするとウォッチを解除します。',
   },
   entities: {
-    followUps: 'Follow-ups',
     leads: 'リード',
     companies: '会社',
     contacts: '連絡先',
@@ -2612,20 +2552,6 @@ export const crmJaJP: CrmWording = {
     approvals: '承認',
   },
   fields: {
-    customerLevel: 'Customer level',
-    mainCategory: 'Main procurement category',
-    lastContactAt: 'Last contact',
-    nextFollowUpAt: 'Next follow-up',
-    followUpCycle: 'Follow-up cadence (days)',
-    requirementNotes: 'Requirement notes',
-    wechat: 'WeChat / social',
-    tradeTerm: 'Trade term',
-    paymentMethod: 'Payment method',
-    followUpAt: 'Follow-up date',
-    method: 'Method',
-    content: 'Follow-up content',
-    feedback: 'Customer feedback & next plan',
-    nextPlan: 'Next plan',
     id: 'レコード ID',
     name: '名前',
     leadName: '氏名',
@@ -2709,9 +2635,6 @@ export const crmJaJP: CrmWording = {
     timeZone: '業務タイムゾーン',
     aiLanguage: 'AI の作業言語',
     businessGuidance: '業務ガイダンス',
-    assistantDock: 'ページ下部の質問ボックス',
-    assistantDockHint:
-      '全員に適用されます。オフにすると、右上の ✨ ボタンから AI に質問します。',
     decision: '決定',
     comment: 'コメント',
     taskReminderMinutes: 'タスクのリマインダー（何分前）',
@@ -2723,39 +2646,6 @@ export const crmJaJP: CrmWording = {
     companyType: '会社の種類',
   },
   options: {
-    websiteInquiry: 'Website inquiry',
-    alibaba: 'Alibaba.com',
-    linkedin: 'LinkedIn',
-    coldEmail: 'Cold email',
-    socialMedia: 'Social media',
-    customsData: 'Customs data',
-    a: 'A',
-    b: 'B',
-    c: 'C',
-    FOB: 'FOB',
-    CIF: 'CIF',
-    EXW: 'EXW',
-    DDP: 'DDP',
-    tt: 'T/T',
-    lc: 'L/C',
-    dp: 'D/P',
-    da: 'D/A',
-    oa: 'O/A',
-    paypal: 'PayPal',
-    westernUnion: 'Western Union',
-    videoMeeting: 'Video meeting',
-    customerVisit: 'Customer visit',
-    sampleShipment: 'Sample shipment',
-    wechat: 'WeChat',
-    '3': 'Every 3 days',
-    '7': 'Every 7 days',
-    '14': 'Every 14 days',
-    '30': 'Every 30 days',
-    lead: 'Lead',
-    inquiry: 'Inquiry',
-    quotation: 'Quotation',
-    sampling: 'Sampling',
-    repurchase: 'Repeat order',
     manufacturing: '製造',
     technology: 'テクノロジー / ソフトウェア',
     telecommunications: '通信',
@@ -2874,6 +2764,7 @@ export const crmJaJP: CrmWording = {
     merged: 'リードの統合',
   },
   errors: {
+    invalidCustomFields: 'カスタム項目を保存できませんでした。',
     demoReadOnly: 'デモモードではデータを変更できません。',
     serverError: '問題が発生しました。もう一度お試しください。',
     invalidInput: '入力内容を確認して、もう一度お試しください。',
@@ -2907,6 +2798,8 @@ export const crmJaJP: CrmWording = {
     notFound: 'このレコードは利用できないか、アクセス権がありません。',
     invalidOwner: '担当者には有効な営業ユーザーを選択してください。',
     convertedReadOnly: 'コンバート済みのリードは読み取り専用です。',
+    approvalsClosed:
+      '承認フローはまだ有効になっていません。管理者に「システム設定 › 承認」で有効にするよう依頼してください。',
     approvalLocked: '現在のステータスでは、この承認は変更できません。',
     relatedRecords:
       '関連レコードがあるため変更できません。先に関連付けを解除してください。',
@@ -2917,16 +2810,14 @@ export const crmJaJP: CrmWording = {
     opportunityHasTasks:
       'この商談には現在の会社とのタスクがあるため、別の会社に移動できません。',
     endBeforeStart: '終了日時はタスクの日時より後にしてください。',
-    selfApproval: 'ほかに承認できる人がいる場合は、自分を承認者に選べません。',
+    selfApproval: 'ほかに承認者がいるため、自分の申請は判断できません。',
     approvalOpportunity: '承認は、編集権限のある商談に対してのみ申請できます。',
-    invalidApprover:
-      '承認できるユーザーの中から承認者を選択してください（システム設定 → 承認プロセスで設定）。',
+    noApprover:
+      '営業マネージャーのロールを持つユーザーがいないため、申請できません。システム設定 → ユーザーで割り当てるよう管理者に依頼してください。',
     signalsUnavailable:
       'ウェブで会社をチェックするにはモデルサービスが必要です。システム設定 → AI → モデルで設定してください。',
     signalsFailed:
       'ウェブ検索に失敗しました。しばらくしてからもう一度お試しください。',
-    noApprovers:
-      '指定されたユーザーの中に、有効で「承認を決定」権限を持つユーザーがいないため、申請を送信できなくなります。',
     conflict:
       'このレコードは変更されています。更新してもう一度お試しください。',
     aiBusy: '前のメッセージはまだ返信を待っています。',
@@ -2960,14 +2851,14 @@ export const crmJaJP: CrmWording = {
       '24 時間の返信可能期間が終了しました。WhatsApp では承認済みのテンプレートしか送れません。',
     noRecipient: 'このお客様には送信先の WhatsApp 番号がありません。',
     demoAccounts: 'デモアカウントを作成できませんでした。',
-  },
-  followUpReminders: 'Follow-up reminders',
-  todayFollowUps: 'Due today',
-  overdueFollowUps: 'Overdue',
-  noFollowUpsToday: 'Nothing due today.',
-  noOverdueFollowUps: 'Nothing overdue.',
-  writeFollowUp: 'Log follow-up',
-  followUpGroups: {
-    detail: 'Follow-up details',
+    emailNotReady: '先に宛先、件名、本文を入力してください。',
+    noSendIdentity: 'このメールボックスには送信に使えるアドレスがありません。',
+    mailNotSent:
+      'メールを送信できませんでした。メールボックスで配信結果を確認してください。',
+    importTooLarge: 'ファイルが 5 MB を超えています。',
+    importColumns:
+      '列見出しはフィールドキーで、重複できません。テンプレートをダウンロードして確認してください。',
+    invalidCsv:
+      'ファイルを読み込めません。各行のセル数を見出しと揃え、配列フィールドには有効な JSON を入力してください。',
   },
 };

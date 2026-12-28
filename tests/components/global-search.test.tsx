@@ -244,7 +244,7 @@ describe('the global search', () => {
     expect(chatFake.created[0]).toMatchObject({
       agentId: 'online',
       source: 'crm-search',
-      config: { scope: ['crm'] },
+      showInChatList: false,
     });
     expect(chatFake.sent[0]).toMatchObject({ content: 'orbit' });
     expect(screen.getByRole('dialog')).toBeTruthy();

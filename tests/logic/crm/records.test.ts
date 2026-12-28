@@ -62,6 +62,141 @@ describe('CRM decision and detail queries', () => {
     return { ...user, decisions };
   };
 
+  it('filters contacts by employment and includes both creation time boundaries', async () => {
+    const manager = actor('manager');
+    const company = await service.save(manager, 'companies', {
+      name: 'Employment filter',
+    });
+    const ids: string[] = [];
+    for (const day of [1, 2, 3]) {
+      const contact = await service.save(manager, 'contacts', {
+        name: 'Contact ' + day,
+        companyId: company.id,
+        employed: day !== 2,
+      });
+      ids.push(contact.id);
+      await database
+        .query()
+        .updateTable('crmContacts')
+        .set({ createdAt: new Date(Date.UTC(2026, 0, day)) })
+        .where('id', '=', contact.id)
+        .execute();
+    }
+    const contacts = async (filters: {
+      employed?: string;
+      from?: string;
+      to?: string;
+    }) => {
+      const result = await service.list(manager, 'contacts', {
+        ids: ids.join(','),
+        ...filters,
+      });
+      return result.data.map((contact) => contact.id).sort();
+    };
+    expect(await contacts({ employed: 'true' })).toEqual(
+      [ids[0], ids[2]].sort(),
+    );
+    expect(await contacts({ employed: 'false' })).toEqual([ids[1]]);
+    const boundary = '2026-01-02T00:00:00.000Z';
+    expect(await contacts({ from: boundary })).toEqual(ids.slice(1).sort());
+    expect(await contacts({ to: boundary })).toEqual(ids.slice(0, 2).sort());
+  });
+
+  it('limits visible tasks to those the reader owns or participates in', async () => {
+    const manager = actor('manager');
+    const task = (owner: string, internalParticipants: string[] = []) =>
+      service.save(actor(owner), 'tasks', {
+        name: randomUUID(),
+        dueAt: '2026-02-02T10:00:00.000Z',
+        internalParticipants,
+      });
+    const owned = await task(manager.id);
+    const shared = await task('rep', [manager.id]);
+    const unrelated = await task('rep');
+    const ids = [owned.id, shared.id, unrelated.id].join(',');
+    expect((await service.list(manager, 'tasks', { ids })).total).toBe(3);
+    const involved = await service.list(manager, 'tasks', {
+      ids,
+      involvedId: manager.id,
+    });
+    expect(involved.data.map((row) => row.id).sort()).toEqual(
+      [owned.id, shared.id].sort(),
+    );
+  });
+
+  it('pages visible tasks newest first with ascending ids on ties', async () => {
+    const ids: string[] = [];
+    for (const [i, user] of ['rep', 'rep', 'rep', 'other'].entries()) {
+      const task = await service.save(actor(user), 'tasks', {
+        name: 'Task order 731 ' + i,
+        dueAt:
+          i === 0 ? '2026-02-01T10:00:00.000Z' : '2026-02-02T10:00:00.000Z',
+      });
+      ids.push(task.id);
+      await database
+        .query()
+        .updateTable('crmTasks')
+        .set({
+          createdAt: new Date(
+            i === 0 ? '2026-01-01' : i === 3 ? '2026-01-03' : '2026-01-02',
+          ),
+        })
+        .where('id', '=', task.id)
+        .execute();
+    }
+    const rep = await reader('rep');
+    rep.decisions['tasks.read'] = {
+      ...rep.decisions['tasks.read']!,
+      scope: matches('ownerId', rep.id),
+    };
+    const expected = [...ids.slice(1, 3).sort(), ids[0]];
+    for (const [i, id] of expected.entries()) {
+      const page = await service.list(rep, 'tasks', {
+        ids: ids.join(','),
+        pageSize: 1,
+        page: i + 1,
+      });
+      expect(page.total).toBe(3);
+      expect(page.data.map((task) => task.id)).toEqual([id]);
+    }
+    const client = await database.connection().client<Knex>();
+    const reads: string[] = [];
+    const capture = ({ sql }: { sql: string }) => {
+      if (/\bcrm_tasks\b/i.test(sql)) reads.push(sql);
+    };
+    client.on('query', capture);
+    try {
+      // The fourth task matches both date bounds but lies outside the reader's scope.
+      const result = await service.list(rep, 'tasks', {
+        ids: ids.join(','),
+        status: 'open',
+        dueFrom: '2026-02-02T10:00:00.000Z',
+        dueTo: '2026-02-02T10:00:00.000Z',
+        search: '731',
+      });
+      expect(result.data.map((task) => task.id)).toEqual(expected.slice(0, 2));
+      expect(result.total).toBe(2);
+      // A numeric term needs no extra case-insensitive lookup on PostgreSQL.
+      expect(reads).toHaveLength(2);
+      for (const [filter, total] of [
+        [ids[3], 0],
+        [ids.join(','), 3],
+      ] as const) {
+        reads.length = 0;
+        const page = total + 1;
+        const result = await service.list(rep, 'tasks', {
+          ids: filter,
+          pageSize: 1,
+          page,
+        });
+        expect(result).toEqual({ data: [], total, page, pageSize: 1 });
+        expect(reads).toEqual([expect.stringMatching(/\bcount\(/i)]);
+      }
+    } finally {
+      client.off('query', capture);
+    }
+  });
+
   it('batches pending cards by update scope and keeps handled cards on read-only leads', async () => {
     const rep = await reader('rep');
     const read = rep.decisions['leads.read']!;
@@ -166,7 +301,34 @@ describe('CRM decision and detail queries', () => {
       name: lead.name,
       status: lead.status,
     });
-    expect(detail.permissions).toMatchObject({ edit: true, delete: false });
+    expect(detail.permissions).toMatchObject({
+      edit: true,
+      delete: false,
+      editRefusal: null,
+      // The manager deletes their own leads only.
+      deleteRefusal: 'notOwn',
+    });
+    // Not held at all: the role lacks it.
+    const withoutDelete = { ...user.decisions };
+    delete withoutDelete['leads.delete'];
+    expect(
+      (
+        await service.detail(
+          { ...user, decisions: withoutDelete },
+          'leads',
+          lead.id,
+        )
+      ).permissions,
+    ).toMatchObject({ delete: false, deleteRefusal: 'noPermission' });
+    // Held on a scope this lead is outside: the button stays, saying whose.
+    user.decisions['leads.update'] = {
+      ...read,
+      action: 'update',
+      scope: matches('ownerId', 'manager'),
+    };
+    expect(
+      (await service.detail(user, 'leads', lead.id)).permissions,
+    ).toMatchObject({ edit: false, editRefusal: 'notOwn' });
     user.decisions['leads.read'] = {
       ...read,
       scope: matches('ownerId', 'manager'),
@@ -182,7 +344,94 @@ describe('CRM decision and detail queries', () => {
       .execute();
     expect(
       (await service.detail(actor('admin'), 'leads', lead.id)).permissions,
-    ).toMatchObject({ edit: false, delete: false });
+    ).toMatchObject({
+      edit: false,
+      delete: false,
+      editRefusal: 'state',
+      deleteRefusal: 'state',
+    });
+  });
+
+  it('keeps detail and history readable with only the subject grant', async () => {
+    const manager = actor('manager');
+    const company = await service.save(manager, 'companies', {
+      name: 'Visible account',
+    });
+    const contact = await service.save(manager, 'contacts', {
+      name: 'Private person',
+      companyId: company.id,
+    });
+    const deal = await service.save(manager, 'opportunities', {
+      name: 'Private deal',
+      companyId: company.id,
+    });
+    const lead = await service.save(manager, 'leads', { name: 'Private lead' });
+    await database
+      .query()
+      .updateTable('crmLeads')
+      .set({
+        convertedCompanyId: company.id,
+        convertedContactId: contact.id,
+        convertedOpportunityId: deal.id,
+      })
+      .where('id', '=', lead.id)
+      .execute();
+    const task = {
+      name: 'Private task',
+      companyId: company.id,
+      dueAt: '2026-09-01T09:00:00.000Z',
+    };
+    const removed = await service.save(manager, 'tasks', task);
+    await service.remove(manager, 'tasks', removed.id);
+    await service.save(manager, 'tasks', task);
+    for (const [entity, subject] of [
+      ['leads', lead],
+      ['companies', company],
+      ['contacts', contact],
+      ['opportunities', deal],
+    ] as const) {
+      const user = await reader('manager');
+      for (const key of Object.keys(user.decisions))
+        if (key !== entity + '.read') delete user.decisions[key];
+      const detail = await service.detail(user, entity, subject.id);
+      expect(detail.record).toMatchObject({ id: subject.id });
+      expect(detail.related).toEqual({});
+      expect(detail.relatedTotals).toEqual({});
+      const history = await service.historyOf(user, entity, subject.id);
+      expect(history.data).toEqual(detail.history);
+      expect(history.total).toBeGreaterThan(0);
+      expect(JSON.stringify(history)).not.toContain('Private task');
+      if (entity === 'companies')
+        expect(JSON.stringify(detail)).not.toContain('Private');
+      await expect(
+        service.detail(actor('outsider'), entity, subject.id),
+      ).rejects.toMatchObject({ code: 'forbidden' });
+      await expect(
+        service.historyOf(actor('outsider'), entity, subject.id),
+      ).rejects.toMatchObject({ code: 'forbidden' });
+    }
+    const limited = await reader('manager');
+    delete limited.decisions['tasks.read'];
+    delete limited.decisions['leads.read'];
+    limited.decisions['companies.delete'] = await conditions(
+      manager,
+      'companies',
+      'delete',
+    );
+    const partial = await service.detail(limited, 'companies', company.id);
+    expect(partial.related).toMatchObject({
+      contacts: [{ id: contact.id }],
+      opportunities: [{ id: deal.id }],
+    });
+    expect(partial.blockers).toMatchObject({ leads: 1 });
+    const full = await service.detail(manager, 'companies', company.id);
+    expect(full.related).toMatchObject({
+      leads: [{ id: lead.id }],
+      tasks: [{ name: task.name }],
+    });
+    expect(full.history).toContainEqual(
+      expect.objectContaining({ action: 'taskDeleted' }),
+    );
   });
 
   it('counts every blocker beyond the first page and outside the visible scope', async () => {
@@ -263,6 +512,15 @@ describe('CRM decision and detail queries', () => {
     expect(dealView.history).not.toContainEqual(
       expect.objectContaining({ entity: 'approvals' }),
     );
+    delete restricted.decisions['approvals.read'];
+    const hidden = await service.detail(restricted, 'opportunities', deal.id);
+    expect(hidden.related).not.toHaveProperty('approvals');
+    expect(hidden.blockers).toEqual({ approvals: 1 });
+    expect(
+      JSON.stringify(
+        await service.historyOf(restricted, 'opportunities', deal.id),
+      ),
+    ).not.toContain(approval.id);
     await expect(
       service.remove(restricted, 'opportunities', deal.id),
     ).rejects.toMatchObject({ code: 'relatedRecords' });
@@ -434,11 +692,18 @@ describe('CRM API security and domain rules', () => {
       companyId: company.id,
       contacts: [{ contactId: contact.id, role: 'other' }],
     });
-    const contactDetail = await service.detail(
-      actor('manager'),
-      'contacts',
-      toText(contact.id),
-    );
+    const client = await database.connection().client<Knex>();
+    const taskReads: string[] = [];
+    const capture = ({ sql }: { sql: string }) => {
+      if (/\bcrm_tasks\b/i.test(sql)) taskReads.push(sql);
+    };
+    client.on('query', capture);
+    const contactDetail = await service
+      .detail(actor('manager'), 'contacts', toText(contact.id))
+      .finally(() => client.off('query', capture));
+    expect(taskReads).toEqual([]);
+    expect(contactDetail.related).toMatchObject({ tasks: [] });
+    expect(contactDetail.relatedTotals).toMatchObject({ tasks: 0 });
     expect(contactDetail.blockers).toEqual({});
     expect(contactDetail.unlinks).toEqual({ opportunities: 1 });
     await service.remove(actor('manager'), 'contacts', toText(contact.id));
@@ -1580,7 +1845,7 @@ describe('tasks', () => {
     expect(
       taskGrants([
         {
-          resource: { type: 'composite', id: 'crm.activities' },
+          resource: { type: 'resource', id: 'crm.activities' },
           actions: [scoped],
         },
         {
@@ -1597,7 +1862,7 @@ describe('tasks', () => {
         },
       ] as never),
     ).toEqual([
-      { resource: { type: 'composite', id: 'crm.tasks' }, actions: [scoped] },
+      { resource: { type: 'resource', id: 'crm.tasks' }, actions: [scoped] },
       {
         resource: { type: 'page', id: 'crm-tasks' },
         actions: [{ action: 'access' }],
@@ -1707,9 +1972,7 @@ describe('tasks', () => {
       source: 'website',
     });
     const id = toText(lead.id);
-    expect((await lastExchanges(database.query(), 'leads')).has(id)).toBe(
-      false,
-    );
+    expect((await lastExchanges(database, 'leads')).has(id)).toBe(false);
     const ahead = new Date(Date.now() + 86_400_000).toISOString();
     await service.save(actor('rep'), 'tasks', {
       name: 'Call back',
@@ -1718,12 +1981,10 @@ describe('tasks', () => {
     });
     expect((await upcomingTasks(database.query(), 'leads')).has(id)).toBe(true);
     // Planned is not contact.
-    expect((await lastExchanges(database.query(), 'leads')).has(id)).toBe(
-      false,
-    );
+    expect((await lastExchanges(database, 'leads')).has(id)).toBe(false);
     await service.addComment(actor('rep'), 'leads', id, 'Spoke on the phone.');
-    expect(
-      (await lastExchanges(database.query(), 'leads')).get(id),
-    ).toBeGreaterThan(Date.now() - 60_000);
+    expect((await lastExchanges(database, 'leads')).get(id)).toBeGreaterThan(
+      Date.now() - 60_000,
+    );
   });
 });

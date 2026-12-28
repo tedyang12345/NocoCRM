@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { expect, it } from 'vitest';
@@ -10,6 +10,7 @@ import {
 import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
 import { crmActor } from '../../server/providers/crm/authorization.js';
 import { crmToken } from '../../server/providers/crm/index.js';
+import { createCrmUserRoleScope } from '../../server/providers/crm/user-roles.js';
 import {
   definitions,
   stages,
@@ -19,9 +20,11 @@ import { objectNames } from '../../server/routes/schemas/records.js';
 import { aiWorkers } from '../../server/routes/context.js';
 import { QUALITY_ENTITIES } from '../../server/test-data/quality/identities.js';
 import {
+  QUALITY_MARKER,
   qualityValues,
   seedQualityData,
   type QualityManifest,
+  type QualityState,
 } from '../../server/test-data/quality/seed.js';
 import { createStandaloneAppTest } from '../helpers/standalone-app.js';
 
@@ -211,20 +214,17 @@ function checkManifestOperations(
       action: operation['x-cli']?.action,
     })),
   );
-  for (const op of operations) {
-    if (
-      op.action &&
-      !manifest.authentication.signedInActions.includes(op.action)
-    )
-      continue;
-    expect(
-      manifest.declarations.some(
+  const undeclared = operations.filter(
+    (op) =>
+      (!op.action ||
+        manifest.authentication.signedInActions.includes(op.action)) &&
+      !manifest.declarations.some(
         (d) =>
           (d.action || (d.access && d.reason)) &&
           d.on.some((pattern) => matches(pattern, op)),
       ),
-    ).toBe(true);
-  }
+  );
+  expect(undeclared.map((op) => op.key)).toEqual([]);
   // The scanner indexes markers by the base record, then applies matching overrides.
   const base = manifest.protected.filter((entry) => !entry.on);
   const ids = new Set(base.map((entry) => entry.id));
@@ -270,8 +270,9 @@ test(
       expect.arrayContaining([
         'crm.leads/view',
         'crm.sales/sendWhatsApp',
-        'page:mail.workspace/access',
+        'mail.workspace/use',
         'page:crm-whatsapp/access',
+        'resource:crm.whatsapp/view',
         'crm.leads/edit.related',
         'crm.approvals/delete.related',
       ]),
@@ -293,16 +294,16 @@ test(
     const admin = identity('administrator').grants;
     expect(admin).toEqual(
       expect.arrayContaining([
-        'config.application/read',
-        'config.application/update',
-        'user/read',
+        'users/view',
         'agents.agents/view',
-        'page:mail.workspace/access',
-        'settings:mail.admin/manage',
-        'mail:mail.management/view',
-        'mail:mail.management/process',
-        'settings:crm/manage',
-        'user/manage',
+        'mail.workspace/use',
+        'mail.admin/read',
+        'mail.team/view',
+        'mail.team/process',
+        'resource:mail.admin/manage',
+        'resource:config.appearance/manage',
+        'resource:crm.settings/manage',
+        'resource:users/edit',
       ]),
     );
     expect(new Set(admin).size).toBe(admin.length);
@@ -340,6 +341,30 @@ test(
       convertedContactId: manifest.bindings.values.contactId,
     });
     expect(manifest.disposableIdentities).toHaveLength(8);
+    // Preserve the seed's record order, action overrides and representative bindings.
+    const tables: string[] = QUALITY_ENTITIES.map(
+      (entity) => definitions[entity].table,
+    );
+    const permissions = manifest.protected.filter((entry) =>
+      tables.includes(entry.entity),
+    );
+    const targets = QUALITY_ENTITIES.map(
+      (entity) => manifest.bindings.values[objectNames[entity].param],
+    );
+    expect(
+      createHash('sha256')
+        .update(JSON.stringify([manifest.seed, permissions, targets]))
+        .digest('hex'),
+    ).toBe('1b1e6a1c7cb7c07da9cbb63b3a74ae59a176eea6ad1597a43cecc4e0df40eaf2');
+    const accessFor = (table: string, kind: string) => {
+      const id = manifest.entities[table].find((row) => row.kind === kind)!.id;
+      return permissions.filter((p) => p.id === id).map((p) => p.write);
+    };
+    expect(accessFor('crmLeads', 'converted').slice(0, 2)).toEqual([[], []]);
+    expect(accessFor('crmApprovals', 'approve').slice(0, 2)).toEqual([
+      [],
+      ['administrator'],
+    ]);
     const serialized = JSON.stringify(manifest);
     expect(serialized).not.toContain(password);
     const leadOf = (owner: string) =>
@@ -466,6 +491,42 @@ test(
     const again = await seedQualityData(app, password);
     expect(again.reused).toBe(true);
     expect(again.manifest).toEqual(manifest);
+    // The importer `demo.restore-roles` starts from holds both roles before
+    // any demo import. A dataset from before the account gains it alone.
+    const roleScope = createCrmUserRoleScope(authz);
+    const [importer] = manifest.scenarioIdentities;
+    expect(importer).toMatchObject({
+      key: 'demoImporter',
+      scenario: 'demo.restore-roles',
+    });
+    const importerRoles = async () =>
+      [...(await roleScope.get(importer.id, crm.database.connection()))].sort();
+    expect(await importerRoles()).toEqual(['crm-sales-manager', 'root']);
+    await crm.database.transaction(async (connection) => {
+      const { query: q } = connection;
+      await roleScope.replace(importer.id, [], connection);
+      await q.deleteFrom('account').where('userId', '=', importer.id).execute();
+      await q.deleteFrom('user').where('id', '=', importer.id).execute();
+      const marker = await q
+        .selectFrom('crmSettings')
+        .select('value')
+        .where('id', '=', QUALITY_MARKER)
+        .executeTakeFirstOrThrow();
+      const { demoImporter: _, ...older } = (
+        typeof marker.value === 'string'
+          ? JSON.parse(marker.value)
+          : marker.value
+      ) as QualityState;
+      await q
+        .updateTable('crmSettings')
+        .set({ value: JSON.stringify(older) })
+        .where('id', '=', QUALITY_MARKER)
+        .execute();
+    });
+    const upgraded = await seedQualityData(app, password);
+    expect(upgraded.reused).toBe(false);
+    expect(upgraded.manifest).toEqual(manifest);
+    expect(await importerRoles()).toEqual(['crm-sales-manager', 'root']);
     const deliveries = await query
       .selectFrom('notificationDeliveries')
       .select(['channelType', 'status', 'nextRunAt'])
@@ -503,27 +564,29 @@ test(
       if (!action || action.startsWith('crm.') || path.includes('{')) continue;
       for (const { key, grants } of manifest.identities) {
         const response = await call(key, 'GET', path);
-        expect([200, 401, 403]).toContain(response.status);
-        agree(`${key} GET ${path}`, grants.includes(action), response.ok);
+        // Demo Mode is off here: its routes answer 404 to whoever may use them.
+        if (response.status === 404 && path.startsWith('/api/demoMode/'))
+          continue;
+        // A read that needs a query (a search) refuses the bare address
+        // only after letting the caller in.
+        const allowed = response.ok || response.status === 400;
+        expect([200, 400, 401, 403], `${key} GET ${path}`).toContain(
+          response.status,
+        );
+        agree(`${key} GET ${path}`, grants.includes(action), allowed);
       }
     }
-    const expectedRevision = app.config.revisions?.().store;
     for (const { key, grants } of manifest.identities) {
-      const preview = await call(key, 'PATCH', '/api/config', {
-        expectedRevision,
-        dryRun: true,
-        changes: [{ op: 'set', path: 'logging.level', value: 'warn' }],
-      });
-      expect(preview.status).toBe(key === 'administrator' ? 200 : 403);
+      const appearance = await call(key, 'GET', '/api/config/appearance');
+      expect(appearance.status).toBe(key === 'administrator' ? 200 : 403);
       agree(
-        `${key} PATCH /api/config`,
-        grants.includes('config.application/update'),
-        preview.ok,
+        `${key} GET /api/config/appearance`,
+        grants.includes('resource:config.appearance/manage'),
+        appearance.ok,
       );
       const colleagues = await call(key, 'GET', '/api/colleagues');
       expect(colleagues.ok).toBe(grants.includes('crm.leads/view'));
     }
-    expect(app.config.revisions?.().store).toBe(expectedRevision);
     // The scanner recognizes IDs in paths and read queries. Check foreign
     // IDs in write bodies directly with a real, signed-in nonowner.
     for (const action of ['update', 'delete']) {

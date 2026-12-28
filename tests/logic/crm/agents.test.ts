@@ -8,8 +8,8 @@ import {
 } from '../../../server/providers/crm/agents.js';
 import { toText, entities } from '../../../server/providers/crm/schema.js';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
-import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
+import packageMetadata from '../../../package.json' with { type: 'json' };
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
 import { OnlineAgentConfigurator } from '@nocobase/app-plugin-agents/server/online-agent';
 import { ServiceContainer } from '@nocobase/service-provider';
@@ -20,7 +20,13 @@ import {
 } from '../../../server/providers/crm/authorization.js';
 import { registerContextKinds } from '../../../server/providers/crm-agents/context.js';
 import { defaultSettings } from '../../../server/providers/crm/schema.js';
-import { crmConversationRules } from '../../../server/providers/crm-agents/rules.js';
+import { WEB_SEARCH_TOOL } from '@nocobase/app-plugin-agents/shared/web-search';
+import {
+  crmConversationRules,
+  crmRuleLines,
+} from '../../../server/providers/crm-agents/rules.js';
+import { provisionChatAgents } from '../../../server/providers/crm-agents/chat-agents.js';
+import { crmPlansSkill } from '../../../server/providers/crm-agents/skill.js';
 import {
   ASSISTANT_SCOPE,
   assistantActor,
@@ -30,7 +36,7 @@ import {
   namePlaceholderModel,
   placeholderModel,
 } from '../../../server/providers/crm-agents/placeholder-model.js';
-import { provisionSkills } from '../../../server/providers/crm-agents/library.js';
+import { shipSkills } from '../../../server/providers/crm-agents/library.js';
 import {
   saveWorkAgent,
   WORK_AGENTS_SETTINGS,
@@ -53,7 +59,6 @@ import {
   fakeAgents,
   request,
   service,
-  warn,
   startCrmServer,
 } from '../../helpers/crm-server.js';
 
@@ -147,118 +152,81 @@ describe('agents', () => {
     expect(await agentOn(service, 'leads', 'taskDone')).toBe(true);
   });
 
-  it("offers the assistant's conversations the models an administrator picks, the default first", async () => {
-    const agents = fakeAgents as unknown as Record<string, unknown>;
-    // The enabled services' chat models, as the gateway's catalog lists
-    // them; a test may take one away.
-    let services = [
-      {
-        name: 'deepseek',
-        provider: 'deepseek',
-        models: [{ value: 'deepseek-flash', kind: 'chat' }],
-      },
-      {
-        name: 'ollama-cloud',
-        provider: 'ollama',
-        models: [
-          { value: 'deepseek-v4.1-flash', kind: 'chat' },
-          { value: 'glm-5.4', kind: 'chat' },
-        ],
-      },
-    ];
-    agents.models = {
-      gateway: { catalog: () => Promise.resolve({ services }) },
-    };
-    type Setting = {
-      models: string[];
-      defaultModel: string | null;
-      offered: string[];
-    };
-    const read = async (response: Response) =>
-      ((await response.json()) as { data: Setting }).data;
-    const offered = async () =>
-      (
-        (await (await request('/workspace', 'rep')).json()) as {
-          data: { assistantModels: string[] };
-        }
-      ).data.assistantModels;
-    const put = (body: unknown) =>
-      request('/aiAgents/assistant/models', 'admin', 'PUT', body);
-    try {
-      expect((await request('/aiAgents/assistant/models')).status).toBe(401);
-      expect((await request('/aiAgents/assistant/models', 'rep')).status).toBe(
-        403,
-      );
-      expect(
-        (
-          await request('/aiAgents/assistant/models', 'rep', 'PUT', {
-            models: [],
-            defaultModel: null,
-          })
-        ).status,
-      ).toBe(403);
-      // None picked: every chat model, in the services' order.
-      expect(
-        await read(await request('/aiAgents/assistant/models', 'admin')),
-      ).toEqual({
-        models: [],
-        defaultModel: null,
-        offered: [
-          'deepseek/deepseek-flash',
-          'ollama-cloud/deepseek-v4.1-flash',
-          'ollama-cloud/glm-5.4',
-        ],
-      });
-      // A model no service offers, or a default outside those picked: refused.
-      for (const [body, field] of [
-        [{ models: ['nowhere/x'], defaultModel: null }, 'models'],
-        [
-          {
-            models: ['ollama-cloud/glm-5.4'],
-            defaultModel: 'deepseek/deepseek-flash',
-          },
-          'defaultModel',
-        ],
-      ] as const) {
-        const refused = await put(body);
-        expect(refused.status).toBe(400);
-        expect(
-          (
-            (await refused.json()) as {
-              error: { fieldViolations: { field: string }[] };
-            }
-          ).error.fieldViolations[0]?.field,
-        ).toBe(field);
-      }
-      // Two picked, the second the default: offered first, the others out.
-      const saved = await put({
-        models: ['deepseek/deepseek-flash', 'ollama-cloud/glm-5.4'],
-        defaultModel: 'ollama-cloud/glm-5.4',
-      });
-      expect(saved.status).toBe(200);
-      expect(await read(saved)).toMatchObject({
-        offered: ['ollama-cloud/glm-5.4', 'deepseek/deepseek-flash'],
-      });
-      expect(await offered()).toEqual([
-        'ollama-cloud/glm-5.4',
-        'deepseek/deepseek-flash',
-      ]);
-      // The default's service gone: the others picked, the default passed over.
-      services = services.filter((item) => item.name !== 'ollama-cloud');
-      expect(await offered()).toEqual(['deepseek/deepseek-flash']);
-      // None picked offered any more: every model, so a conversation has one.
-      await put({ models: ['deepseek/deepseek-flash'], defaultModel: null });
-      services = [
+  it('makes the models the assistant offered its Chat Agents, once, the default first', async () => {
+    const query = service.database.query();
+    const catalog = {
+      services: [
         {
-          name: 'qwen',
-          provider: 'alibaba',
-          models: [{ value: 'qwen-max', kind: 'chat' }],
+          name: 'deepseek',
+          provider: 'deepseek',
+          models: [{ value: 'deepseek-flash', kind: 'chat' }],
         },
-      ];
-      expect(await offered()).toEqual(['qwen/qwen-max']);
+        {
+          name: 'ollama-cloud',
+          provider: 'ollama',
+          models: [{ value: 'org/glm-5.4', kind: 'chat' }],
+        },
+      ],
+    };
+    const made: string[] = [];
+    const settings = { defaultAgentId: null as string | null };
+    const agents = {
+      models: { gateway: { catalog: () => Promise.resolve(catalog) } },
+      agents: {
+        createChatAgents: async (input: {
+          modelService: string;
+          agents: { model: string }[];
+        }) => {
+          const id = `chat-${String(made.length + 1)}`;
+          made.push(`${input.modelService}|${input.agents[0].model}`);
+          await query
+            .insertInto('agAgents')
+            .values({ id, source: 'service' })
+            .execute();
+          return [{ id }];
+        },
+      },
+      chat: {
+        settings: () => Promise.resolve(settings),
+        updateSettings: (_by: string, patch: { defaultAgentId: string }) =>
+          Promise.resolve(Object.assign(settings, patch)),
+      },
+    } as never;
+    await query
+      .insertInto('crmSettings')
+      .values({
+        id: 'ai-assistant-models',
+        value: JSON.stringify({
+          models: ['deepseek/deepseek-flash', 'ollama-cloud/org/glm-5.4'],
+          defaultModel: 'ollama-cloud/org/glm-5.4',
+        }),
+        updatedAt: new Date(),
+      })
+      .execute();
+    try {
+      await provisionChatAgents(agents, service.database, []);
+      // A model's own name may hold a slash; its service's does not.
+      expect(made).toEqual([
+        'ollama-cloud|org/glm-5.4',
+        'deepseek|deepseek-flash',
+      ]);
+      expect(settings.defaultAgentId).toBe('chat-1');
+      // An administrator has them in hand now: nothing is added again, but
+      // for a service the configuration has just created.
+      await provisionChatAgents(agents, service.database, []);
+      expect(made).toHaveLength(2);
+      await provisionChatAgents(agents, service.database, ['deepseek']);
+      expect(made).toHaveLength(3);
+      expect(settings.defaultAgentId).toBe('chat-1');
     } finally {
-      await put({ models: [], defaultModel: null }).catch(() => undefined);
-      delete agents.models;
+      await query
+        .deleteFrom('agAgents')
+        .where('source', '=', 'service')
+        .execute();
+      await query
+        .deleteFrom('crmSettings')
+        .where('id', '=', 'ai-assistant-models')
+        .execute();
     }
   });
 
@@ -993,6 +961,14 @@ describe("The assistant's conversations on the Agents plugin", () => {
     ).toBe(0);
   });
 
+  it('tells the assistant to search the web when the conversation has the tool', () => {
+    const said = (mode: 'shell' | 'tool') =>
+      JSON.stringify(crmRuleLines(null, null, mode));
+    expect(said('tool')).toContain(`\`${WEB_SEARCH_TOOL}\``);
+    expect(said('tool')).toContain('crm companies check-signals');
+    expect(said('shell')).not.toContain(WEB_SEARCH_TOOL);
+  });
+
   it('gives every conversation the business guidance and the time zone', async () => {
     const rules = crmConversationRules(() => ({
       ...defaultSettings,
@@ -1006,7 +982,15 @@ describe("The assistant's conversations on the Agents plugin", () => {
     // The mail it writes is signed by the person it works for.
     const named = await rules({} as never, { ownerName: '赵敏' } as never);
     expect(named.rules?.[0]).toContain('You work for 赵敏');
-    expect(lines.rules?.some((rule) => rule.includes('web search'))).toBe(true);
+    expect(lines.rules?.some((rule) => rule.includes('search the web'))).toBe(
+      true,
+    );
+    // A value said in passing goes into its field, an administrator's own
+    // included, whose keys only this command names.
+    expect(
+      lines.rules?.some((rule) => rule.includes('crm custom-fields list')),
+    ).toBe(true);
+    expect(crmPlansSkill('tool')).toContain('crm custom-fields list');
     // The guidance's headings each lead a section.
     expect(lines.sections?.length).toBeGreaterThan(1);
     expect(
@@ -1059,7 +1043,7 @@ describe("The assistant's conversations on the Agents plugin", () => {
     }
   });
 
-  it("gives the assistant's conversations the CRM's prompt, its tools and every chat model, in the services' order", async () => {
+  it("gives the assistant's conversations the CRM's prompt and its tools, the model left to the Chat Agent picked", async () => {
     const configurator = new OnlineAgentConfigurator();
     const resolvers: unknown[] = [];
     const container = new ServiceContainer();
@@ -1114,8 +1098,8 @@ describe("The assistant's conversations on the Agents plugin", () => {
     expect(scope).toMatchObject({
       agentId: 'online',
       tool: ['crm', 'crm_skill'],
-      model: ['qwen/max', 'deepseek/flash'],
     });
+    expect(scope.model ?? []).toEqual([]);
     const prompt = scope.systemPrompt;
     // Who it works for, how it reaches the CRM, how changes are proposed,
     // and the time where the CRM works.
@@ -1241,233 +1225,64 @@ describe("The assistant's conversations on the Agents plugin", () => {
     ).toEqual({ modelService: 'placeholder', model: 'placeholder' });
   });
 
-  it('puts the method skills into the library once, keeping one a person added', async () => {
-    const created: string[] = [];
-    const fakeAgents = {
-      skills: {
-        // A person added a lead follow-up skill of their own already.
-        list: () => Promise.resolve([{ id: 'mine', slug: 'lead-follow-up' }]),
-        get: () => Promise.reject(new Error('not found')),
-        create: (_by: null, input: { content: string }) => {
-          created.push(/^name:\s*(\S+)$/mu.exec(input.content)?.[1] ?? '');
-          return Promise.resolve({ id: `skill-${String(created.length)}` });
-        },
-      },
-    } as never;
-    await database
-      .query()
-      .deleteFrom('crmSettings')
-      .where('id', '=', 'agents-skills-v1')
-      .execute();
+  it('declares the method skills, naming the ones an older release put into the library', async () => {
+    const query = database.query();
+    const marker = { id: 'agents-skills-v1', updatedAt: new Date() };
+    const clear = () =>
+      query.deleteFrom('crmSettings').where('id', '=', marker.id).execute();
+    await clear();
+    onTestFinished(async () => void (await clear()));
+    const declareShipped = vi.fn(() => Promise.resolve([]));
+    const agents = { skills: { declareShipped } } as never;
     const dir = resolve(process.cwd(), 'ai/skills');
-    await provisionSkills(fakeAgents, database, dir, { warn });
-    await provisionSkills(fakeAgents, database, dir, { warn });
-    expect(created).toEqual([
-      'opportunity-follow-up',
-      'approval-review',
-      'task-preparation',
-      'company-signals',
-      'form-capture',
-    ]);
-    const marker = await database
-      .query()
-      .selectFrom('crmSettings')
-      .select('value')
-      .where('id', '=', 'agents-skills-v1')
-      .executeTakeFirst();
-    expect(JSON.parse(toText(marker?.value)).skillIds['lead-follow-up']).toBe(
-      'mine',
-    );
-  });
+    const logger = { warn: vi.fn() };
 
-  it('adds the skills a start without their files missed, and never one already put there', async () => {
-    const created: string[] = [];
-    const fakeAgents = {
-      skills: {
-        list: () => Promise.resolve([]),
-        get: () => Promise.reject(new Error('not found')),
-        create: (_by: null, input: { content: string }) => {
-          created.push(/^name:\s*(\S+)$/mu.exec(input.content)?.[1] ?? '');
-          return Promise.resolve({ id: `skill-${String(created.length)}` });
-        },
-        attached: () => Promise.resolve([]),
-        attach: (_target: unknown, ids: string[]) => Promise.resolve(ids),
-      },
-    } as never;
-    await database
-      .query()
-      .deleteFrom('crmSettings')
-      .where('id', '=', 'agents-skills-v1')
-      .execute();
-    // A deployment built without the files: nothing to add, but the marker
-    // is written.
-    const missing = vi.fn();
-    await provisionSkills(
-      fakeAgents,
-      database,
-      resolve(process.cwd(), 'no-such-dir'),
-      { warn: missing },
-    );
-    expect(missing).toHaveBeenCalledWith(
-      expect.objectContaining({ slug: 'lead-follow-up' }),
-      expect.stringContaining('shipped CRM skill'),
-    );
-    expect(created).toEqual([]);
-    // An administrator's deleted skill keeps its id in the marker.
-    await database
-      .query()
-      .updateTable('crmSettings')
-      .set({
-        value: JSON.stringify({
-          version: 1,
-          skillIds: { 'lead-follow-up': 'deleted-one' },
-        }),
-      })
-      .where('id', '=', 'agents-skills-v1')
-      .execute();
-    // The next start finds the files: the four never put there are added.
-    const dir = resolve(process.cwd(), 'ai/skills');
-    await provisionSkills(fakeAgents, database, dir, { warn });
-    await provisionSkills(fakeAgents, database, dir, { warn });
-    expect(created).toEqual([
-      'opportunity-follow-up',
-      'approval-review',
-      'task-preparation',
-      'company-signals',
-      'form-capture',
-    ]);
-    const marker = await database
-      .query()
-      .selectFrom('crmSettings')
-      .select('value')
-      .where('id', '=', 'agents-skills-v1')
-      .executeTakeFirst();
-    expect(JSON.parse(toText(marker?.value))).toEqual({
-      version: 1,
-      skillIds: {
-        'lead-follow-up': 'deleted-one',
-        'opportunity-follow-up': 'skill-1',
-        'approval-review': 'skill-2',
-        'task-preparation': 'skill-3',
-        'company-signals': 'skill-4',
-        'form-capture': 'skill-5',
-      },
+    // A new deployment recorded none.
+    await shipSkills(agents, database, dir, logger);
+    expect(declareShipped).toHaveBeenLastCalledWith({
+      app: { id: 'nococrm', name: 'NocoCRM' },
+      version: packageMetadata.version,
+      directory: dir,
+      names: [
+        'lead-follow-up',
+        'opportunity-follow-up',
+        'approval-review',
+        'task-preparation',
+        'company-signals',
+        'form-capture',
+      ],
+      previousIds: {},
     });
-  });
 
-  it("brings the skills nobody changed up to the shipped SKILL.md, and leaves a person's edits alone", async () => {
-    const dir = resolve(process.cwd(), 'ai/skills');
-    const shipped = (slug: string): Promise<string> =>
-      readFile(resolve(dir, slug, 'SKILL.md'), 'utf8');
-    const old = (slug: string): string => `---\nname: ${slug}\n---\nOld`;
-    // In the library: lead follow-up and task preparation as an earlier
-    // release put them; opportunity follow-up edited by a person; approval
-    // review renamed; company signals already current.
-    const library: Record<
-      string,
-      { slug: string; content: string; version: number; by: (string | null)[] }
-    > = {
-      lead: {
-        slug: 'lead-follow-up',
-        content: old('lead-follow-up'),
-        version: 1,
-        by: [null],
-      },
-      task: {
-        slug: 'task-preparation',
-        content: old('task-preparation'),
-        version: 2,
-        by: [null, null],
-      },
-      opp: {
-        slug: 'opportunity-follow-up',
-        content: old('opportunity-follow-up'),
-        version: 2,
-        by: [null, 'u1'],
-      },
-      approval: {
-        slug: 'our-approvals',
-        content: old('our-approvals'),
-        version: 1,
-        by: [null],
-      },
-      signals: {
-        slug: 'company-signals',
-        content: await shipped('company-signals'),
-        version: 1,
-        by: [null],
-      },
-    };
-    const saved: string[] = [];
-    const fakeAgents = {
-      skills: {
-        list: () => Promise.resolve([]),
-        // Form capture, shipped later, is added as new.
-        create: () => Promise.resolve({ id: 'added' }),
-        get: (id: string) => {
-          const skill = library[id];
-          return skill
-            ? Promise.resolve({ ...skill, id, files: [] })
-            : Promise.reject(new Error('not found'));
-        },
-        versions: (id: string) =>
-          Promise.resolve(
-            (library[id]?.by ?? []).map((createdById, i) => ({
-              version: i + 1,
-              createdById,
-            })),
-          ),
-        save: (
-          id: string,
-          by: string | null,
-          input: {
-            content: string;
-            files: unknown[];
-            expectedRevision: number;
-          },
-        ) => {
-          const skill = library[id];
-          expect(by).toBeNull();
-          expect(input.expectedRevision).toBe(skill.version);
-          skill.content = input.content;
-          skill.version += 1;
-          skill.by.push(null);
-          saved.push(id);
-          return Promise.resolve({ ...skill, id, files: [] });
-        },
-      },
-    } as never;
-    await database
-      .query()
-      .deleteFrom('crmSettings')
-      .where('id', '=', 'agents-skills-v1')
-      .execute();
-    await database
-      .query()
+    await query
       .insertInto('crmSettings')
       .values({
-        id: 'agents-skills-v1',
+        ...marker,
         value: JSON.stringify({
           version: 1,
-          skillIds: {
-            'lead-follow-up': 'lead',
-            'task-preparation': 'task',
-            'opportunity-follow-up': 'opp',
-            'approval-review': 'approval',
-            'company-signals': 'signals',
-          },
+          skillIds: { 'lead-follow-up': 's1', 'form-capture': '', other: 's2' },
         }),
-        updatedAt: new Date(),
       })
       .execute();
-    await provisionSkills(fakeAgents, database, dir, { warn });
-    expect(saved).toEqual(['lead', 'task']);
-    expect(library.lead.content).toBe(await shipped('lead-follow-up'));
-    expect(library.task.content).toBe(await shipped('task-preparation'));
-    expect(library.opp.content).toBe(old('opportunity-follow-up'));
-    expect(library.approval.content).toBe(old('our-approvals'));
-    // Current now, so the next start saves nothing.
-    await provisionSkills(fakeAgents, database, dir, { warn });
-    expect(saved).toEqual(['lead', 'task']);
+    await shipSkills(agents, database, dir, logger);
+    expect(declareShipped).toHaveBeenLastCalledWith(
+      expect.objectContaining({ previousIds: { 'lead-follow-up': 's1' } }),
+    );
+    expect(logger.warn).not.toHaveBeenCalled();
+  });
+
+  it('starts without the skills when they cannot be declared', async () => {
+    const logger = { warn: vi.fn() };
+    const agents = {
+      skills: {
+        declareShipped: () =>
+          Promise.reject(Object.assign(new Error('text'), { code: 'ENOENT' })),
+      },
+    } as never;
+    await shipSkills(agents, database, 'no-such-dir', logger);
+    expect(logger.warn).toHaveBeenCalledWith(
+      { code: 'ENOENT' },
+      'Could not ship the CRM skills',
+    );
   });
 });

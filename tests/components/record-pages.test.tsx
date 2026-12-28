@@ -21,6 +21,7 @@ const state = {
   entity: 'companies' as string,
   record: {} as Record<string, unknown>,
   related: {} as Record<string, unknown>,
+  blockers: {} as Record<string, number>,
   canDelete: true,
   canApprove: true,
   userId: 'rep',
@@ -85,6 +86,7 @@ const metadata = (): Partial<Metadata> => ({
 // to and a comment's files, no evaluation; every change answers as done.
 const api = vi.fn((call: ApiCall): unknown => {
   const { method, path, query } = call;
+  if (path === 'attachments/upload') return { data: [{ id: 'f1' }] };
   if (method !== 'GET') return { data: {} };
   if (path === `${state.entity}/rec-1`)
     return {
@@ -93,6 +95,7 @@ const api = vi.fn((call: ApiCall): unknown => {
         titles: { 'company-1': '沃格光电', 'opp-1': '沃格光电 / 供应链' },
         names: {},
         related: state.related,
+        blockers: state.blockers,
         relatedTotals: {},
         history: state.history,
         historyTotal: state.history.length,
@@ -188,6 +191,7 @@ beforeEach(() => {
   state.userId = 'rep';
   state.canApprove = true;
   state.related = {};
+  state.blockers = {};
   state.history = [];
   state.review = null;
 });
@@ -210,6 +214,7 @@ describe('the company page', () => {
       ...stamps,
     };
     state.related = {
+      tasks: [],
       contacts: [],
       opportunities: [],
       leads: [{ id: 'lead-1', name: '张伟', company: '海康' }],
@@ -226,6 +231,33 @@ describe('the company page', () => {
     // The region and the street address are one row, the location.
     expect(screen.getByText('地址')).toBeTruthy();
     expect(screen.queryByText('地区')).toBeNull();
+  });
+
+  it('counts hidden blockers but links only to visible tabs', async () => {
+    state.blockers = { contacts: 6, opportunities: 2 };
+    state.related = {
+      contacts: Array.from({ length: 6 }, (_, i) => ({
+        id: 'contact-' + i,
+        name: 'Contact ' + i,
+      })),
+    };
+    await renderPage();
+    await userEvent.click(screen.getByRole('button', { name: '更多…' }));
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: '删除公司' }),
+    );
+    const dialog = within(await screen.findByRole('dialog'));
+    expect(dialog.getByText('商机（2）')).toBeTruthy();
+    expect(dialog.queryByText(/等 2 个/)).toBeNull();
+    expect(
+      dialog.getByRole('button', { name: '确认' }).hasAttribute('disabled'),
+    ).toBe(true);
+    await userEvent.click(dialog.getByRole('button', { name: /等 1 个/ }));
+    await waitFor(() =>
+      expect(screen.getByTestId('where').textContent).toBe(
+        '/companies/rec-1/contacts',
+      ),
+    );
   });
 
   it('lists the leads it came from', async () => {
@@ -342,7 +374,9 @@ describe('the approval page', () => {
       id: 'rec-1',
       name: '华策精密 企业版折扣特批',
       ownerId: 'applicant',
-      approverId: 'rep',
+      approverId: null,
+      // Asked with another leader: either decides.
+      approverIds: ['rep', 'boss'],
       status: 'pending',
       topic: 'discount',
       opportunityId: 'opp-1',
@@ -355,7 +389,7 @@ describe('the approval page', () => {
 
   it('gives the approver the decision and the marker, created and updated among its details', async () => {
     await renderPage();
-    expect(await screen.findByRole('button', { name: /通过/ })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: /同意/ })).toBeTruthy();
     expect(screen.getByText('待我审批')).toBeTruthy();
     // When it was created and last changed close its details; the rest of
     // its times are the timeline's.
@@ -389,7 +423,7 @@ describe('the approval page', () => {
     // The chip names it; what it recommends and where it stands are in
     // its name and on hover.
     expect(
-      await screen.findByRole('button', { name: /建议有条件批准 · 待处理/ }),
+      await screen.findByRole('button', { name: /建议有条件同意 · 待决定/ }),
     ).toBeTruthy();
     expect(
       screen.getAllByRole('button', { name: '重新运行 AI 辅助审批' }),
@@ -398,7 +432,7 @@ describe('the approval page', () => {
     expect(screen.queryByRole('button', { name: 'AI 辅助审批' })).toBeNull();
     expect(
       await screen.findByRole('button', {
-        name: /^AI 辅助审批 · 建议有条件批准/,
+        name: /^AI 辅助审批 · 建议有条件同意/,
       }),
     ).toBeTruthy();
     cleanup();
@@ -508,6 +542,66 @@ describe("a comment's thread", () => {
     state.record = { id: 'rec-1', name: '杭州海康威视', ownerId: 'rep' };
   });
 
+  async function submitDraft(box: HTMLElement, replyTo?: string) {
+    await userEvent.type(box, '@李{Enter}已安排演示');
+    fireEvent.drop(box, {
+      dataTransfer: {
+        files: [new File(['f'], 'f1.pdf', { type: 'application/pdf' })],
+      },
+    });
+    await screen.findByText('f1.pdf');
+
+    const post = Promise.withResolvers<void>();
+    const refresh = Promise.withResolvers<void>();
+    const respond = api.getMockImplementation()!;
+    const path = 'companies/rec-1/comments';
+    api.mockClear();
+    await api.withImplementation(
+      async (call) => {
+        if (call.path === path) await post.promise;
+        if (call.path === 'companies/rec-1') await refresh.promise;
+        return respond(call);
+      },
+      async () => {
+        const shortcut = () =>
+          fireEvent.keyDown(box, { key: 'Enter', ctrlKey: true });
+        if (replyTo) shortcut();
+        else
+          await userEvent.click(screen.getByRole('button', { name: '评论' }));
+        await waitFor(() =>
+          expect(api).toHaveBeenCalledWith({
+            method: 'POST',
+            path,
+            json: {
+              text: '@李明 已安排演示',
+              mentions: ['manager'],
+              attachments: ['f1'],
+              ...(replyTo ? { replyTo } : {}),
+            },
+          }),
+        );
+        shortcut();
+        post.resolve();
+        await waitFor(() =>
+          expect(api).toHaveBeenCalledWith(
+            expect.objectContaining({ method: 'GET', path: 'companies/rec-1' }),
+          ),
+        );
+        expect(
+          api.mock.calls.filter(([call]) => call.path === path),
+        ).toHaveLength(1);
+        if (replyTo) {
+          expect(box).toBeInTheDocument();
+          expect(box).toHaveValue('@李明 已安排演示');
+        } else {
+          await waitFor(() => expect(box).toHaveValue(''));
+          expect(screen.queryByText('f1.pdf')).toBeNull();
+        }
+        refresh.resolve();
+      },
+    );
+  }
+
   it('reads the replies under the comment and posts a reply to it', async () => {
     state.history = [
       {
@@ -530,20 +624,35 @@ describe("a comment's thread", () => {
     // It opens empty: the reply says whom it answers without a mention.
     const box = screen.getByRole('textbox', { name: '回复' });
     expect((box as HTMLTextAreaElement).value).toBe('');
-    await userEvent.type(box, '好的');
-    await userEvent.keyboard('{Control>}{Enter}{/Control}');
-    await waitFor(() =>
-      expect(api).toHaveBeenCalledWith({
-        method: 'POST',
-        path: 'companies/rec-1/comments',
-        json: {
-          text: '好的',
-          mentions: [],
-          replyTo: 'n1',
-        },
-      }),
-    );
+    await submitDraft(box, 'n1');
+    await waitFor(() => expect(box).not.toBeInTheDocument());
   });
+
+  it('posts a top-level comment without a reply target and clears the editor', async () => {
+    await renderPage();
+    const box = screen.getByRole('textbox', { name: '评论' });
+    await submitDraft(box);
+    expect(box).toBeInTheDocument();
+  });
+
+  it.each([
+    [1280, '写评论… 输入 @ 提及同事'],
+    [390, '添加评论'],
+  ])(
+    'hints at the comment box in one line at %i px',
+    async (width, placeholder) => {
+      vi.stubGlobal('innerWidth', width);
+      try {
+        await renderPage();
+        expect(screen.getByRole('textbox', { name: '评论' })).toHaveAttribute(
+          'placeholder',
+          placeholder,
+        );
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    },
+  );
 
   it('asks before taking a file off a comment being edited', async () => {
     state.history = [

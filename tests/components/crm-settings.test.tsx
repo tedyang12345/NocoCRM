@@ -7,9 +7,8 @@ import { crmText, renderCrm } from '../helpers/crm-client.js';
 
 const { text } = await crmText();
 
-// The settings page's in-app notification switches: each kind of message
-// the CRM sends, on by default, saved by the reminders card's own Save with
-// that card's settings alone; and the business guidance page, the shipped
+// Business settings' Defaults and Time limits tabs, each saving its own
+// settings alone; and the business guidance page, the shipped
 // guidance until an administrator writes over it.
 
 // The application's languages, outside the application's root here.
@@ -28,7 +27,11 @@ const api = vi.fn((call: ApiCall): unknown => {
   if (call.method === 'GET' && call.path === 'scheduler/schedules')
     return {
       data: [
-        { id: 's-recall', key: 'crm.lead-pool-recall', enabled: recallEnabled },
+        {
+          id: 's-recall',
+          jobName: 'crm.lead-pool-recall',
+          enabled: recallEnabled,
+        },
       ],
       meta: { total: 1 },
     };
@@ -40,7 +43,7 @@ const options = {
   metadata: { settingsAccess: true },
   grants: [
     {
-      resource: { type: 'settings', id: 'scheduler.schedules' },
+      resource: { type: 'resource', id: 'scheduler.schedules' },
       actions: ['manage'],
     },
   ],
@@ -64,44 +67,34 @@ beforeEach(() => {
 
 const { default: SettingsPage } =
   await import('../../client/pages/crm-settings.js');
+const { default: TimeLimitsPage } =
+  await import('../../client/pages/settings/time-limits.js');
 const { default: GuidancePage } =
   await import('../../client/pages/crm-guidance.js');
 
 describe('the settings page', () => {
-  it("switches a kind of in-app message off and saves it with the reminders card's settings", async () => {
+  it('saves the time limits alone, with no switch for the in-app notifications', async () => {
     const user = userEvent.setup();
-    await renderCrm(<SettingsPage />, {
+    await renderCrm(<TimeLimitsPage />, {
       ...options,
-      route: '/settings/general',
+      route: '/settings/time-limits',
     });
-    const approvals = await screen.findByRole('switch', {
-      name: text('notifications.notifyApprovals'),
-    });
-    for (const name of [
-      text('notifications.notifyApprovals'),
-      text('notifications.notifyRecordChanges'),
-      text('notifications.notifyTaskReminders'),
-    ])
-      expect(
-        screen.getByRole('switch', { name }).getAttribute('aria-checked'),
-      ).toBe('true');
-    const card = document.getElementById('settings-reminders') as HTMLElement;
-    const save = within(card).getByRole('button', { name: text('save') });
-    // Nothing to save until something on the card changes.
+    const days = await screen.findByLabelText(text('fields.closeReminderDays'));
+    expect(screen.queryByRole('switch')).toBeNull();
+    const save = screen.getByRole('button', { name: text('save') });
+    // Nothing to save until something changes.
     expect(save).toHaveProperty('disabled', true);
-    await user.click(approvals);
-    expect(approvals.getAttribute('aria-checked')).toBe('false');
+    await user.type(days, '1');
     await user.click(save);
     await waitFor(() =>
       expect(saves()).toEqual([
         expect.objectContaining({
-          notifyApprovals: false,
-          notifyRecordChanges: true,
-          notifyTaskReminders: true,
+          closeReminderDays: Number(`${defaultSettings.closeReminderDays}1`),
+          staleDays: defaultSettings.staleDays,
         }),
       ]),
     );
-    // The business card's settings are its own Save's.
+    // The defaults are their own tab's.
     expect(saves().at(-1)).not.toHaveProperty('currency');
   });
 
@@ -119,9 +112,7 @@ describe('the settings page', () => {
     await user.click(
       await screen.findByRole('switch', { name: text('pool.recallSetting') }),
     );
-    // In the defaults card, saved by its Save.
-    const card = document.getElementById('settings-business') as HTMLElement;
-    await user.click(within(card).getByRole('button', { name: text('save') }));
+    await user.click(screen.getByRole('button', { name: text('save') }));
     await waitFor(() =>
       expect(saves()).toContainEqual(
         expect.objectContaining({ leadPoolRecall: true }),
@@ -135,49 +126,58 @@ describe('the settings page', () => {
     );
   });
 
-  it("keeps only the lead pool's switch in the defaults card, the ask box's being on the assistant's page", async () => {
+  it("keeps only the lead pool's switch in the defaults, the ask box's being on the assistant's page", async () => {
     await renderCrm(<SettingsPage />, {
       ...options,
       route: '/settings/general',
     });
-    await screen.findByText(text('business'));
-    const card = document.getElementById('settings-business') as HTMLElement;
-    expect(within(card).getByText(text('business'))).toBeTruthy();
+    await screen.findByRole('switch', { name: text('pool.recallSetting') });
     expect(
-      within(card)
+      screen
         .getAllByRole('switch')
         .map((item) => item.getAttribute('aria-label')),
     ).toEqual([text('pool.recallSetting')]);
+    // The reminders are the other tab's.
+    expect(screen.queryByText(text('fields.staleDays'))).toBeNull();
   });
 
   it('shows the shipped business guidance, saves one written over it, and restores the default', async () => {
     const user = userEvent.setup();
-    await renderCrm(<GuidancePage />, { ...options, route: '/guidance' });
-    const box = await screen.findByRole('textbox', { name: text('guidance') });
-    // Under the Agents page, an arrow ahead of its heading leads back there.
-    expect(
-      screen.getByRole('button', { name: /back/iu }).getAttribute('href'),
-    ).toBe('/agents');
-    // The shipped guidance, in the AI language (English by default).
-    expect((box as HTMLTextAreaElement).value).toContain('Company: (fill in)');
-    expect(screen.getByText(text('guidanceShipped'))).toBeTruthy();
-    const restore = screen.getByRole('button', {
-      name: text('guidanceRestore'),
+    await renderCrm(<GuidancePage />, {
+      ...options,
+      route: '/settings/guidance',
     });
-    expect(restore).toHaveProperty('disabled', true);
+    // The shipped guidance, laid out, in the AI language (English by default).
+    expect(await screen.findByText(/Company: \(fill in\)/u)).toBeTruthy();
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.getByText(text('guidanceShipped'))).toBeTruthy();
+    const button = (name: string) => screen.getByRole('button', { name });
+    expect(button(text('guidanceRestore'))).toHaveProperty('disabled', true);
+    // Its source while edited; cancelled, nothing changes.
+    await user.click(button(text('edit')));
+    let box = screen.getByRole('textbox', { name: text('guidance') });
+    expect((box as HTMLTextAreaElement).value).toContain('Company: (fill in)');
+    await user.clear(box);
+    await user.click(button(text('cancel')));
+    expect(await screen.findByText(/Company: \(fill in\)/u)).toBeTruthy();
+    await user.click(button(text('edit')));
+    box = screen.getByRole('textbox', { name: text('guidance') });
     await user.clear(box);
     await user.type(box, '# Our rules{Enter}- Quote list prices only');
-    expect(screen.getByText(text('guidanceCustom'))).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: text('save') }));
+    await user.click(button(text('save')));
     await waitFor(() =>
       expect(saves().at(-1)).toMatchObject({
         businessGuidance: '# Our rules\n- Quote list prices only',
       }),
     );
+    expect(
+      await screen.findByRole('heading', { name: 'Our rules' }),
+    ).toBeTruthy();
+    expect(screen.getByText(text('guidanceCustom'))).toBeTruthy();
     // Back to the shipped one, after a confirmation: cancelled, nothing
     // changes; confirmed, it is saved as empty at once.
     const calls = saves().length;
-    await user.click(restore);
+    await user.click(button(text('guidanceRestore')));
     let dialog = screen.getByRole('dialog', {
       name: text('guidanceRestoreTitle'),
     });
@@ -185,9 +185,9 @@ describe('the settings page', () => {
       within(dialog).getByRole('button', { name: text('cancel') }),
     );
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect((box as HTMLTextAreaElement).value).toContain('# Our rules');
+    expect(screen.getByRole('heading', { name: 'Our rules' })).toBeTruthy();
     expect(saves()).toHaveLength(calls);
-    await user.click(restore);
+    await user.click(button(text('guidanceRestore')));
     dialog = screen.getByRole('dialog', { name: text('guidanceRestoreTitle') });
     await user.click(
       within(dialog).getByRole('button', { name: text('guidanceRestore') }),
@@ -195,7 +195,7 @@ describe('the settings page', () => {
     await waitFor(() =>
       expect(saves().at(-1)).toMatchObject({ businessGuidance: '' }),
     );
-    expect((box as HTMLTextAreaElement).value).toContain('Company: (fill in)');
+    expect(await screen.findByText(/Company: \(fill in\)/u)).toBeTruthy();
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 });

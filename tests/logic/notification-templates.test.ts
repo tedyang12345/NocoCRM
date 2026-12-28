@@ -78,10 +78,7 @@ describe('the CRM notification templates', () => {
       'crm.comment-mentioned',
       'crm.comment-replied',
       'crm.company-signal',
-      'crm.approval-pending',
       'crm.approval-withdrawn',
-      'crm.approval-approved',
-      'crm.approval-rejected',
     ]);
     for (const item of registry.list()) {
       expect(item.contributor).toBe('crm');
@@ -97,7 +94,13 @@ describe('the CRM notification templates', () => {
     // The inbox filters by these.
     expect(
       [...new Set(registry.list().map((item) => item.categoryKey))].sort(),
-    ).toEqual(['approvals', 'comments', 'company-signals', 'records', 'tasks']);
+    ).toEqual([
+      'approvalFlows',
+      'comments',
+      'company-signals',
+      'records',
+      'tasks',
+    ]);
     release();
     expect(registry.list()).toEqual([]);
   });
@@ -116,7 +119,10 @@ describe('the CRM notification templates', () => {
         expect(content.title).not.toContain('{{');
         expect(content.title).not.toMatch(/^titles\./);
         expect(content.body).not.toContain('{{');
-        expect(content.body).toMatch(/Example|Sample/);
+        // The made-up records, named in the preview's language.
+        expect(content.body).toMatch(
+          locale === 'en-US' ? /Example|Sample/ : /示例/,
+        );
         expect(definition.body).toBe('{{name}}');
         expect(definition.title).not.toMatch(/^titles\./);
       }
@@ -131,7 +137,7 @@ describe('the CRM notification templates', () => {
       (await registry.preview('crm.record-assigned', 'zh-CN'))?.content,
     ).toEqual({
       title: '线索已分配给你',
-      body: 'Avery Sample / Example Trading Co.',
+      body: '张示例 / 示例贸易有限公司',
     });
     expect(
       (await registry.preview('crm.record-assigned', 'en-US'))?.definition,
@@ -143,8 +149,8 @@ describe('the CRM notification templates', () => {
       body: 'Example Trading Co. / Sample renewal',
     });
     expect(
-      (await registry.preview('crm.approval-pending', 'zh-CN'))?.content,
-    ).toEqual({ title: '待审批申请', body: 'Sample discount request' });
+      (await registry.preview('crm.approval-withdrawn', 'zh-CN'))?.content,
+    ).toEqual({ title: '审批已撤回', body: '示例折扣申请' });
     // A language the messages are not written in shows the first, English.
     expect(await registry.preview('crm.task-starting', 'xx-XX')).toMatchObject({
       effectiveLocale: 'en-US',
@@ -170,7 +176,70 @@ describe('the CRM notification templates', () => {
     release();
   });
 
-  it('builds exactly what the delivery pass sent before the builder was shared', async () => {
+  it('uses the nominative in German assignment previews and deliveries', async () => {
+    const { registry, release } = await directory();
+    const id = 'crm.record-assigned';
+    expect((await registry.preview(id, 'de-DE'))?.content.title).toBe(
+      'Ihnen wurde ein Lead zugewiesen',
+    );
+    for (const [entity, subject] of Object.entries({
+      leads: 'ein Lead',
+      companies: 'ein Unternehmen',
+      contacts: 'ein Kontakt',
+      opportunities: 'eine Verkaufschance',
+      tasks: 'eine Aufgabe',
+      approvals: 'eine Genehmigung',
+    })) {
+      expect(
+        await registry.kind(id)?.render('de-DE', { entity, name: 'Sample' }),
+      ).toEqual({
+        title: `Ihnen wurde ${subject} zugewiesen`,
+        body: 'Sample',
+      });
+    }
+    release();
+  });
+
+  it('agrees the participle with the object in Brazilian Portuguese assignments', async () => {
+    const { registry, release } = await directory();
+    const id = 'crm.record-assigned';
+    expect((await registry.preview(id, 'pt-BR'))?.content.title).toBe(
+      'Lead atribuído a você',
+    );
+    for (const [entity, title] of Object.entries({
+      leads: 'Lead atribuído a você',
+      companies: 'Empresa atribuída a você',
+      contacts: 'Contato atribuído a você',
+      opportunities: 'Oportunidade atribuída a você',
+      tasks: 'Tarefa atribuída a você',
+      approvals: 'Aprovação atribuída a você',
+    })) {
+      expect(
+        await registry.kind(id)?.render('pt-BR', { entity, name: 'Sample' }),
+      ).toEqual({ title, body: 'Sample' });
+    }
+    release();
+  });
+
+  it('keeps the German dative after in and zu', async () => {
+    const { runtime, release } = await directory();
+    await runtime.ensureLocaleLoaded('de-DE');
+    const t = runtime.getFixedT('crm-notifications', 'de-DE');
+    for (const [event, title] of Object.entries({
+      mentioned: 'Jemand erwähnt Sie in einem Unternehmen',
+      replied: 'Neue Antwort in einem Unternehmen',
+      signal: 'Neuigkeiten zu einem Unternehmen',
+      whatsapp: 'Neue WhatsApp-Nachricht zu einem Unternehmen',
+    })) {
+      const labels = crmNotificationLabels(t, 'companies', event);
+      expect(crmNotificationContent(t, event, labels, 'Sample').title).toBe(
+        title,
+      );
+    }
+    release();
+  });
+
+  it('preserves the original wording for every other event and locale', async () => {
     const { runtime, release } = await directory();
     const events = Object.keys((await notificationLocales['en-US']()).titles);
     const entities = Object.keys(
@@ -181,6 +250,8 @@ describe('the CRM notification templates', () => {
       const t = runtime.getFixedT('crm-notifications', locale);
       for (const event of events) {
         for (const entity of entities) {
+          if (['de-DE', 'pt-BR'].includes(locale) && event === 'assigned')
+            continue;
           // The delivery pass's inline wording until the builder was shared.
           const title = t(`titles.${event}`, {
             entity: t(`entities.${entity}`),
@@ -190,7 +261,7 @@ describe('the CRM notification templates', () => {
             crmNotificationContent(
               t,
               event,
-              crmNotificationLabels(t, entity),
+              crmNotificationLabels(t, entity, event),
               'Quinn Sample / Example & Sons',
             ),
           ).toEqual({
@@ -264,7 +335,7 @@ test('lists and previews for an administrator and refuses everyone else', async 
   expect(body.meta.total).toBe(body.data.length);
   // The configured in-app channel, which the kind requires.
   expect(
-    body.data.find((item) => item.id === 'crm.approval-pending')?.channels,
+    body.data.find((item) => item.id === 'crm.approval-withdrawn')?.channels,
   ).toEqual([
     expect.objectContaining({
       name: 'inbox',
@@ -277,11 +348,22 @@ test('lists and previews for an administrator and refuses everyone else', async 
     await admin.fetch('/notifications/kinds?category=Approvals')
   ).json()) as { data: { id: string }[] };
   expect(filtered.data.map((item) => item.id)).toEqual([
-    'crm.approval-pending',
     'crm.approval-withdrawn',
-    'crm.approval-approved',
-    'crm.approval-rejected',
+    // The Approvals plugin's, which tells of the rest of a deal's approval.
+    'approvalFlows.todo',
+    'approvalFlows.cc',
+    'approvalFlows.approved',
+    'approvalFlows.rejected',
+    'approvalFlows.returned',
+    'approvalFlows.terminated',
   ]);
+  // One group on the settings page, which groups by the category's text.
+  const category = (id: string) =>
+    (body.data.find((item) => item.id === id) as { category?: unknown })
+      .category;
+  expect(category('crm.approval-withdrawn')).toEqual(
+    category('approvalFlows.todo'),
+  );
   expect(
     (await admin.fetch('/notifications/kinds/crm.task-starting')).status,
   ).toBe(200);
@@ -316,7 +398,7 @@ test('lists and previews for an administrator and refuses everyone else', async 
   ).json()) as { data: { content: unknown } };
   expect(signal.data.content).toEqual({
     title: '公司有新动态',
-    body: 'Example Trading Co.',
+    body: '示例贸易有限公司',
   });
   // Previewing sends nothing.
   expect(await (await admin.fetch('/notifications/logs')).json()).toEqual(

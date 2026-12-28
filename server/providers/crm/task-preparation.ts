@@ -1,4 +1,5 @@
 import { AiWorker, askWorker, dealPeople } from './ai-worker.js';
+import { customFieldLines } from './custom-fields.js';
 import { loggingToken } from '@nocobase/app-server/logging';
 import type { QueryAdapter, Row } from '@nocobase/db';
 import {
@@ -35,7 +36,7 @@ import {
 } from './schema.js';
 import type { CrmService } from './service.js';
 import { doesTask } from './task-participants.js';
-import { endOfDay, isEndOfDay, dayIn } from './zone-time.js';
+import { calendarDay, endOfDay, isEndOfDay, dayIn } from './zone-time.js';
 
 // The AI's preparation of a task for its owner: on the morning of a timed
 // task that concerns a lead, a deal or a company, or when the owner asks,
@@ -122,9 +123,6 @@ Return only the one JSON object below, with no Markdown and no other text:
   "agenda": ["a point to cover"]
 }`;
 
-const day = (value: unknown): string | null =>
-  value ? toText(value).slice(0, 10) : null;
-
 // The record a task concerns: its deal (which carries its company), else
 // its company, else its lead.
 type Linked =
@@ -209,6 +207,7 @@ async function contextOf(
   let record: Row | null = null;
   let company: CrmRecord | null = null;
   let people: Row[] = [];
+  let companyCustomFields: string[] = [];
   let approvals: Row[] = [];
   let deals: Row[] = [];
   let mail: MailTarget = { addresses: [] };
@@ -223,7 +222,7 @@ async function contextOf(
         stage: STAGE_NAMES[toText(deal.stage)] ?? toText(deal.stage),
         amount: deal.amount ?? null,
         currency: deal.currency ?? null,
-        expectedCloseAt: day(deal.expectedCloseAt),
+        expectedCloseAt: calendarDay(deal.expectedCloseAt, timeZone) || null,
         owner: who(deal.ownerId),
         description: toText(deal.description ?? '').slice(0, 1500) || null,
       };
@@ -255,11 +254,17 @@ async function contextOf(
         companyId: linked.id,
         pageSize: 50,
       });
+      const custom = await service.customFields();
       people = contacts.map((c) => ({
         name: c.name,
         jobTitle: c.jobTitle ?? null,
         primary: Boolean(c.primary),
+        customFields: customFieldLines(custom.contacts, c.customFields),
       }));
+      companyCustomFields = customFieldLines(
+        custom.companies,
+        company.customFields,
+      );
       deals = (
         await service.list(actor, 'opportunities', {
           companyId: linked.id,
@@ -318,6 +323,8 @@ async function contextOf(
             website: company.website ?? null,
             description:
               toText(company.description ?? '').slice(0, 800) || null,
+            // The administrator's own fields, "Label: value" each.
+            customFields: companyCustomFields,
           }
         : null,
       people,

@@ -51,7 +51,8 @@ export function SearchHeaderButton(): ReactElement | null {
 }
 
 // The collapsed sidebar has no room beside its mark, so there the search is
-// the menu's item under the overview (NavigationMenu's `after`).
+// the menu's item under the overview (ComposedNavigation's
+// `after`).
 export function SearchNavButton(): ReactElement | null {
   const search = useGlobalSearch();
   const { text } = useCrmText();
